@@ -1,16 +1,26 @@
 {
-  "name": "@poster-parlour-api/source",
+  "name": "@poster-parlor-api/source",
   "version": "0.0.0",
   "license": "MIT",
-  "scripts": {},
+  "scripts": {
+    "dev": "npx nx run api:serve:development --no-inspect",
+    "start": "npx nx run api:serve:production --no-inspect",
+    "build": "npx nx run api:build",
+    "lint": "npx nx run api:lint",
+    "clear": "npx nx reset && npx nx rm rf dist node_modules  && npx nx install",
+    "format": "npx nx format:write"
+  },
   "private": true,
   "dependencies": {
     "@nestjs/common": "^11.0.0",
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
     "axios": "^1.6.0",
+    "nest-winston": "^2.0.0",
     "reflect-metadata": "^0.2.0",
-    "rxjs": "^7.8.0"
+    "rxjs": "^7.8.0",
+    "winston": "^3.19.0",
+    "winston-daily-rotate-file": "^5.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.8.0",

@@ -1,0 +1,15 @@
+{
+    "keep": {
+        "days": true,
+        "amount": 14
+    },
+    "auditLog": "logs\\.7d138f90cdad6f79d0d276a9cde1c4f58787a306-audit.json",
+    "files": [
+        {
+            "date": 1789640187728,
+            "name": "logs\\PosterParlor-error-2026-09-17.log",
+            "hash": "8fe2697ae53bd8af761355d1561b2e8735fce23c24b79eafd8e5e3a8d2083784"
+        }
+    ],
+    "hashType": "sha256"
+}
