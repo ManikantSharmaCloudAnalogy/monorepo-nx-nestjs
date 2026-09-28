@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigModule as NestConfigModule } from '@nestjs/config';
 import * as path from 'path';
 import { AppConfigService } from './config.service';
+import { validateEnv } from './config.validation';
 
 const env = process.env['NODE_ENV'] || 'development';
 const envFilePath = path.resolve(process.cwd(), 'libs/config/src/env', `${env}.env`);
@@ -15,6 +16,7 @@ const envFilePath = path.resolve(process.cwd(), 'libs/config/src/env', `${env}.e
       envFilePath,
       cache: true,
       expandVariables: true,
+      validate: validateEnv,
     }),
   ],
   providers: [AppConfigService],

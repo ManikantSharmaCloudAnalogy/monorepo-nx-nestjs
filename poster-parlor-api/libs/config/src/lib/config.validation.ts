@@ -54,4 +54,5 @@ export function validateEnv(config: Record<string, unknown>) {
   }
 
   logger.log('✓ Environment variable validated successfully');
+  return validatedConfig;
 }
