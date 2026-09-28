@@ -1,0 +1,20 @@
+{
+    "keep": {
+        "days": true,
+        "amount": 14
+    },
+    "auditLog": "logs\\.7d138f90cdad6f79d0d276a9cde1c4f58787a306-audit.json",
+    "files": [
+        {
+            "date": 1789642401228,
+            "name": "logs\\PosterParlor-error-2026-09-17.log",
+            "hash": "bca3c46017ef1d542b82bd699622e4c880e7a8356b2a54f89b69987eb5253b65"
+        },
+        {
+            "date": 1790578680495,
+            "name": "logs\\PosterParlor-error-2026-09-28.log",
+            "hash": "2e2b787e04840c16dda1747116227697806518e30778a522bb508cb543fea24f"
+        }
+    ],
+    "hashType": "sha256"
+}
