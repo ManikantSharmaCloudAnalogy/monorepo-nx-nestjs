@@ -4,7 +4,8 @@ import * as path from 'path';
 import { AppConfigService } from './config.service';
 import { validateEnv } from './config.validation';
 
-const env = process.env['NODE_ENV'] || 'development';
+process.env['NODE_ENV'] = process.env['NODE_ENV'] || 'development';
+const env = process.env['NODE_ENV'];
 const envFilePath = path.resolve(process.cwd(), 'libs/config/src/env', `${env}.env`);
 
 @Global()

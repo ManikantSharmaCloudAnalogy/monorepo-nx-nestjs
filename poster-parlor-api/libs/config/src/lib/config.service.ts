@@ -10,6 +10,13 @@ export class AppConfigService {
             port: this.configService.getOrThrow<number>('PORT'),
         };
      }
+     get dbConfig(){
+      return {
+        dbname:this.configService.getOrThrow<string>('DB_NAME'),
+        dburl:this.configService.getOrThrow<string>('DB_URL'),
+        poolsize:this.configService.getOrThrow<number>('POOL_SIZE'),
+      }
+     }
      get isDevelopment(): boolean {
        return this.appConfig.nodeEnv === 'development';
      }
