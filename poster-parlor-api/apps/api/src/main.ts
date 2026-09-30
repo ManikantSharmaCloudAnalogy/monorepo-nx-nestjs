@@ -7,6 +7,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app/app.module';
 import { AppLogger } from '@poster-parlor-api/logger';
 import { AppConfigService } from '@poster-parlor-api/config';
+import { GlobalExceptionFilter } from '@poster-parlor-api/utils';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
@@ -16,9 +17,11 @@ async function bootstrap() {
 
   const globalPrefix = 'api';
   app.setGlobalPrefix(globalPrefix);
-  const config=app.get(AppConfigService);
 
+  const config = app.get(AppConfigService);
   const port = config.appConfig.port;
+
+  app.useGlobalFilters(new GlobalExceptionFilter(logger));
 
   await app.listen(port);
   logger.log(
