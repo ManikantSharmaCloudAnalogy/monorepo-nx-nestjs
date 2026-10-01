@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { AppConfig } from "@poster-parlor-api/shared";
+import { AppConfig, AuthConfig } from "@poster-parlor-api/shared";
 @Injectable()
 export class AppConfigService {
     constructor(private readonly configService:ConfigService ) {}
@@ -16,6 +16,27 @@ export class AppConfigService {
         dburl:this.configService.getOrThrow<string>('DB_URL'),
         poolsize:this.configService.getOrThrow<number>('POOL_SIZE'),
       }
+     }
+     get authConfig(): AuthConfig {
+      return {
+        clientId: this.configService.getOrThrow<string>('GOOGLE_CLIENT_ID'),
+        clientSecret: this.configService.getOrThrow<string>(
+          'GOOGLE_CLIENT_SECRET',
+        ),
+        callbackUrl: this.configService.getOrThrow<string>('GOOGLE_CALLBACK_URL'),
+        jwtAccessTokenSecret: this.configService.getOrThrow<string>(
+          'JWT_ACCESS_TOKEN_SECRET',
+        ),
+        jwtAccessTokenExpiry: this.configService.getOrThrow<string>(
+          'JWT_ACCESS_TOKEN_EXPIRES_IN',
+        ),
+        jwtRefreshTokenSecret: this.configService.getOrThrow<string>(
+          'JWT_REFRESH_TOKEN_SECRET',
+        ),
+        jwtRefreshTokenExpiry: this.configService.getOrThrow<string>(
+          'JWT_REFRESH_TOKEN_EXPIRES_IN',
+        ),
+      };
      }
      get isDevelopment(): boolean {
        return this.appConfig.nodeEnv === 'development';

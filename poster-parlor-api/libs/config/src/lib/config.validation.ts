@@ -39,6 +39,34 @@ class EnvironomentVariable {
   @Min(1, { message: 'POOL_SIZE must be atleast 1' })
   @Max(30, { message: 'POOL_SIZE must be less than 30' })
   POOL_SIZE!: number;
+
+  @IsString({ message: 'GOOGLE_CLIENT_ID must be a valid string' })
+  @IsNotEmpty({ message: 'GOOGLE_CLIENT_ID is required' })
+  GOOGLE_CLIENT_ID!: string;
+
+  @IsString({ message: 'GOOGLE_CLIENT_SECRET must be a valid string' })
+  @IsNotEmpty({ message: 'GOOGLE_CLIENT_SECRET is required' })
+  GOOGLE_CLIENT_SECRET!: string;
+
+  @IsString({ message: 'GOOGLE_CALLBACK_URL must be a valid string' })
+  @IsNotEmpty({ message: 'GOOGLE_CALLBACK_URL is required' })
+  GOOGLE_CALLBACK_URL!: string;
+
+  @IsString({ message: 'JWT_ACCESS_TOKEN_SECRET must be a valid string' })
+  @IsNotEmpty({ message: 'JWT_ACCESS_TOKEN_SECRET is required' })
+  JWT_ACCESS_TOKEN_SECRET!: string;
+
+  @IsString({ message: 'JWT_ACCESS_TOKEN_EXPIRES_IN must be a valid string' })
+  @IsNotEmpty({ message: 'JWT_ACCESS_TOKEN_EXPIRES_IN is required' })
+  JWT_ACCESS_TOKEN_EXPIRES_IN!: string;
+
+  @IsString({ message: 'JWT_REFRESH_TOKEN_SECRET must be a valid string' })
+  @IsNotEmpty({ message: 'JWT_REFRESH_TOKEN_SECRET is required' })
+  JWT_REFRESH_TOKEN_SECRET!: string;
+
+  @IsString({ message: 'JWT_REFRESH_TOKEN_EXPIRES_IN must be a valid string' })
+  @IsNotEmpty({ message: 'JWT_REFRESH_TOKEN_EXPIRES_IN is required' })
+  JWT_REFRESH_TOKEN_EXPIRES_IN!: string;
 }
 const logger = new Logger('ConfigValidation');
 const formatValidationError = (errors: ValidationError[]): string => {
