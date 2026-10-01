@@ -29,3 +29,20 @@ export interface stackFrame{
   column?:number;
   
 }
+export interface SuccessResponse<T>{
+  success:boolean;
+  message:string;
+  data:T;
+  timestamp:string;
+  path:string;
+}
+
+export interface APIResponse<T> {
+  success: boolean;
+  message: string;
+  data?: T;
+  error?: Error;
+  statusCode: number;
+  path?: string;
+  timestamp: string;
+}

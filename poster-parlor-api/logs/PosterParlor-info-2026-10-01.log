@@ -1,0 +1,390 @@
+{"@timestamp":"2026-Oct-01 14:35:52","level":"info","message":"MongoDB disconnected from  poster_parlor","context":"MongoConnection"}
+{"@timestamp":"2026-Oct-01 14:36:03","level":"info","message":"MongoDB connected to  poster_parlor","context":"MongoConnection"}
+{"@timestamp":"2026-Oct-01 14:36:03","level":"info","message":"MongoDB is  reconnected to  poster_parlor","context":"MongoConnection"}
+{"@timestamp":"2026-Oct-01 14:54:38","level":"info","message":"MongoDB disconnected from  poster_parlor","context":"MongoConnection"}
+{"@timestamp":"2026-Oct-01 14:57:33","level":"info","message":"MongoDB connected to  poster_parlor","context":"MongoConnection"}
+{"@timestamp":"2026-Oct-01 14:57:34","level":"info","message":"MongoDB is  reconnected to  poster_parlor","context":"MongoConnection"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 15:10:00","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 15:14:48","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 15:19:17","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 15:20:12","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 15:20:57","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 15:42:36","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 15:45:08","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 15:45:21","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 15:45:43","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 15:46:02","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 15:46:20","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 15:46:56","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 15:47:21","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 15:48:12","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 15:48:32","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 15:53:56","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 15:54:22","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 17:23:57","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 17:24:25","level":"error","message":"✗ GET /api 500 - 1ms","context":"Http","error":"for testing only ","metadata":{"method":"GET","url":"/api","statusCode":500,"duration":"1ms","ip":"::1","userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.139.1 Chrome/150.0.7871.250 Electron/43.6.0 Safari/537.36","controller":"AppController","handler":"getData"}}
+{"@timestamp":"2026-Oct-01 17:24:25","level":"error","message":"GET /api - 500 - Something went wrong","context":"Http","error":{"name":"Error","message":"for testing only "},"trace":[{"function":"AppService.getData","file":"src/app/app.service.ts","line":6,"column":7},{"function":"AppController.getData","file":"src/app/app.controller.ts","line":10,"column":28},{"function":"anonymous","file":"core/router/router-execution-context.js","line":39,"column":29}],"metadata":{"statusCode":500,"errorCode":"INTERNAL_ERROR","path":"/api","method":"GET","details":"for testing only "}}
+{"@timestamp":"2026-Oct-01 17:24:25","level":"error","message":"GET /favicon.ico - 404 - Cannot GET /favicon.ico","context":"Http","error":{"name":"NotFoundException","message":"Cannot GET /favicon.ico"},"trace":[{"function":"callback","file":"core/router/routes-resolver.js","line":77,"column":19},{"function":"anonymous","file":"core/router/router-proxy.js","line":9,"column":23},{"function":"Layer.handleRequest","file":"router/lib/layer.js","line":152,"column":17}],"metadata":{"statusCode":404,"errorCode":"Not Found","path":"/favicon.ico","method":"GET"}}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 17:25:23","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-01 17:25:24","level":"info","message":"✓ GET /api 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-01 17:26:15","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
