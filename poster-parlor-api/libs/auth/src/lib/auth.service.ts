@@ -19,6 +19,18 @@ export interface Token {
     refreshToken: string;
 }
 
+export interface AuthUser {
+    id: string;
+    email: string;
+    name: string;
+    role: User['role'];
+}
+
+export interface AuthResponse {
+    accessToken: string;
+    user: AuthUser;
+}
+
 @Injectable()
 export class AuthService {
     private readonly client: OAuth2Client;
@@ -86,5 +98,97 @@ export class AuthService {
             maxAge: 15 * 60 * 60 * 1000,
             path: '/',
         });
+    }
+async loginWithGoogle(idToken: string, res: Response): Promise<AuthResponse> {
+        const googlePayload = await this.verifyGoogleToken(idToken);
+        const { email, name, sub: googleId } = googlePayload;
+
+        if (!email || !name) {
+            throw new UnauthorizedException('Missing required user information');
+        }
+
+        let user = await this.userModel.findOne({ email }).exec();
+
+        if (!user) {
+            user = await this.userModel.create({
+                name,
+                email,
+                googleId,
+                lastLogin: new Date(),
+                isActive: true,
+            });
+        } else {
+            if (!user.isActive) {
+                throw new UnauthorizedException('Account is temporarily disabled');
+            }
+
+            user.lastLogin = new Date();
+            await user.save();
+        }
+
+        const tokens = await this.generateTokens(user);
+        this.setCookies(res, tokens.refreshToken);
+
+        return {
+            accessToken: tokens.accessToken,
+            user: {
+                id: String(user._id),
+                email: user.email,
+                name: user.name,
+                role: user.role,
+            },
+        };
+    }
+
+    async logout(res: Response): Promise<{ message: string }> {
+        res.clearCookie('refreshToken', {
+            httpOnly: true,
+            secure: this.config.isProduction,
+            sameSite: 'strict',
+            path: '/',
+        });
+
+        return { message: 'Logged out successfully' };
+    }
+
+    async refreshAccessToken(refreshToken: string): Promise<{ accessToken: string }> {
+        try {
+            const refreshTokenSecret = this.authConfig.jwtRefreshTokenSecret;
+            if (!refreshTokenSecret) {
+                throw new Error('JWT refresh token secret is not configured');
+            }
+
+            const payload = await this.jwtService.verifyAsync<JwtTokenPayload>(refreshToken, {
+                secret: refreshTokenSecret,
+            });
+
+            const user = await this.userModel.findById(payload.sub).exec();
+            if (!user) {
+                throw new UnauthorizedException('User not found');
+            }
+            if (!user.isActive) {
+                throw new UnauthorizedException('Account is temporarily disabled');
+            }
+
+            const accessTokenSecret = this.authConfig.jwtAccessTokenSecret;
+            if (!accessTokenSecret) {
+                throw new Error('JWT access token secret is not configured');
+            }
+
+            const newPayload: JwtTokenPayload = {
+                sub: String(user._id),
+                email: user.email,
+                role: user.role,
+            };
+
+            const accessToken = await this.jwtService.signAsync(newPayload, {
+                secret: accessTokenSecret,
+                expiresIn: this.authConfig.jwtAccessTokenExpiry as JwtSignOptions['expiresIn'],
+            });
+
+            return { accessToken };
+        } catch (error) {
+            throw new UnauthorizedException('Invalid Refresh Token');
+        }
     }
 }
