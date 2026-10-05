@@ -31,11 +31,10 @@ export class GoogleAuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async googleLogin(
-    @Body('token') dto: GoogleLoginDto,
+    @Body() dto: GoogleLoginDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.GoogleauthService.loginWithGoogle(dto.idToken, res);
-    return result;
+    return this.GoogleauthService.loginWithGoogle(dto.idToken, res);
   }
 
   @Post('refresh')

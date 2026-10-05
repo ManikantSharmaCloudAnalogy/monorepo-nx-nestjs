@@ -90,12 +90,19 @@ export class AuthService {
         return { accessToken, refreshToken };
     }
 
-    setCookies(res: Response, refreshToken: string): void {
+    setCookies(res: Response, accessToken: string, refreshToken: string): void {
         res.cookie('refreshToken', refreshToken, {
             httpOnly: true,
             secure: this.config.isProduction,
             sameSite: this.config.isProduction ? 'strict' : 'lax',
             maxAge: 15 * 60 * 60 * 1000,
+            path: '/',
+        });
+          res.cookie('accessToken', accessToken, {
+            httpOnly: true,
+            secure: this.config.isProduction,
+            sameSite: this.config.isProduction ? 'strict' : 'lax',
+                maxAge: 15 * 60 * 1000,
             path: '/',
         });
     }
@@ -127,7 +134,7 @@ async loginWithGoogle(idToken: string, res: Response): Promise<AuthResponse> {
         }
 
         const tokens = await this.generateTokens(user);
-        this.setCookies(res, tokens.refreshToken);
+        this.setCookies(res, tokens.accessToken, tokens.refreshToken);
 
         return {
             accessToken: tokens.accessToken,
