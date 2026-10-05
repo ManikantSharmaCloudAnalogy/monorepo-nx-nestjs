@@ -1,12 +1,14 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { LoggerModule } from '@poster-parlor-api/logger';
 import { ConfigModule } from '@poster-parlor-api/config';
 import { DatabaseModule } from '@poster-parlor-api/database';
+import { AuthModule, JwtAuthGuard } from '@poster-parlor-api/auth';
 @Module({
-  imports: [LoggerModule, ConfigModule,DatabaseModule,],
+  imports: [LoggerModule, ConfigModule, DatabaseModule, AuthModule],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, { provide: APP_GUARD, useClass: JwtAuthGuard }],
 })
 export class AppModule {}

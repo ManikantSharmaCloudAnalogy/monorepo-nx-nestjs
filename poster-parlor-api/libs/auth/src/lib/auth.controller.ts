@@ -8,10 +8,13 @@ import {
   Req,
   Res,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { GoogleLoginDto } from '../../../models/src/dto/user.dto';
+import { JwtAuthGuard } from '../guards/jwt-auth.guard';
+import { Public } from '../decorators/auth.decorator';
 
 type RequestUser = {
   id: string;
@@ -25,10 +28,12 @@ type RequestWithCookies = Request & {
 };
 
 @Controller('auth/google')
+@UseGuards(JwtAuthGuard)
 export class GoogleAuthController {
   constructor(private readonly GoogleauthService: AuthService) {}
 
   @Post('login')
+  @Public()
   @HttpCode(HttpStatus.OK)
   async googleLogin(
     @Body() dto: GoogleLoginDto,
@@ -38,6 +43,7 @@ export class GoogleAuthController {
   }
 
   @Post('refresh')
+  @Public()
   @HttpCode(HttpStatus.OK)
   async refresh(@Req() req: RequestWithCookies) {
     const token = req.cookies?.refreshToken;
@@ -57,6 +63,7 @@ export class GoogleAuthController {
   }
 
   @Post('logout')
+  @Public()
   @HttpCode(HttpStatus.OK)
   async logout(@Res({ passthrough: true }) res: Response) {
     const result = await this.GoogleauthService.logout(res);

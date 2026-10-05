@@ -9,6 +9,7 @@ import { AppLogger } from '@poster-parlor-api/logger';
 import { AppConfigService } from '@poster-parlor-api/config';
 import { GlobalExceptionFilter, ResponseInterceptor } from '@poster-parlor-api/utils';
 import { ValidationPipe } from '@nestjs/common/pipes/validation.pipe';
+import cookieParser from 'cookie-parser';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
@@ -19,14 +20,23 @@ async function bootstrap() {
   const globalPrefix = 'api';
   app.setGlobalPrefix(globalPrefix);
 
-app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, transformOptions: { enableImplicitConversion: true }  }));
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      transform: true,
+      transformOptions: { enableImplicitConversion: true },
+    }),
+  );
   app.useGlobalFilters(new GlobalExceptionFilter(logger));
   app.useGlobalInterceptors(new ResponseInterceptor(logger));
   const config = app.get(AppConfigService);
-
+  app.use(cookieParser());
+  app.enableCors({
+    origin: process.env.CORS_ORIGIN ?? false,
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
+    credentials: true,
+  });
   const port = config.appConfig.port;
-
-  app.useGlobalFilters(new GlobalExceptionFilter(logger));
 
   await app.listen(port);
   logger.log(
