@@ -14,7 +14,12 @@ import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { GoogleLoginDto } from '../../../models/src/dto/user.dto';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
-import { Public } from '../decorators/auth.decorator';
+import {
+  Auth,
+  AuthenticatedUser,
+  CurrentUser,
+  Public,
+} from '../decorators/auth.decorator';
 
 type RequestUser = {
   id: string;
@@ -55,15 +60,13 @@ export class GoogleAuthController {
     const result = await this.GoogleauthService.refreshAccessToken(token);
     return result;
   }
-
+@Auth()
   @Get('me')
-  async getCurrentUser(@Req() req: Request & { user: RequestUser }) {
-    const result = req.user;
-    return result;
+  async getCurrentUser(@CurrentUser() user: AuthenticatedUser) {
+    return user;
   }
-
+@Auth()
   @Post('logout')
-  @Public()
   @HttpCode(HttpStatus.OK)
   async logout(@Res({ passthrough: true }) res: Response) {
     const result = await this.GoogleauthService.logout(res);

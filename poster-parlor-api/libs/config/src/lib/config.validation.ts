@@ -67,6 +67,18 @@ class EnvironomentVariable {
   @IsString({ message: 'JWT_REFRESH_TOKEN_EXPIRES_IN must be a valid string' })
   @IsNotEmpty({ message: 'JWT_REFRESH_TOKEN_EXPIRES_IN is required' })
   JWT_REFRESH_TOKEN_EXPIRES_IN!: string;
+
+  @IsString({ message: 'CLOUDINARY_CLOUD_NAME must be a valid string' })
+  @IsNotEmpty({ message: 'CLOUDINARY_CLOUD_NAME is required' })
+  CLOUDINARY_CLOUD_NAME!: string;
+
+  @IsString({ message: 'CLOUDINARY_API_KEY must be a valid string' })
+  @IsNotEmpty({ message: 'CLOUDINARY_API_KEY is required' })
+  CLOUDINARY_API_KEY!: string;
+
+  @IsString({ message: 'CLOUDINARY_API_SECRET must be a valid string' })
+  @IsNotEmpty({ message: 'CLOUDINARY_API_SECRET is required' })
+  CLOUDINARY_API_SECRET!: string;
 }
 const logger = new Logger('ConfigValidation');
 const formatValidationError = (errors: ValidationError[]): string => {

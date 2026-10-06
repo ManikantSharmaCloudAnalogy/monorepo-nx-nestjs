@@ -3,3 +3,4 @@ export * from './interface/config.interface';
 export * from './interface/auth.interface';
 export * from './interface/db.interface';
 export * from './interface/utils.interface';
+export * from './interface/inventory.interface';

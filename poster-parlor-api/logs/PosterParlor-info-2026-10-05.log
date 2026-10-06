@@ -200,3 +200,70 @@
 {"@timestamp":"2026-Oct-05 20:29:48","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
 {"@timestamp":"2026-Oct-05 20:29:48","level":"error","message":"GET /api/health - 404 - Cannot GET /api/health","context":"Http","error":{"name":"NotFoundException","message":"Cannot GET /api/health"},"trace":[{"function":"callback","file":"core/router/routes-resolver.js","line":77,"column":19},{"function":"anonymous","file":"core/router/router-proxy.js","line":9,"column":23},{"function":"Layer.handleRequest","file":"router/lib/layer.js","line":152,"column":17}],"metadata":{"statusCode":404,"errorCode":"Not Found","path":"/api/health","method":"GET"}}
 {"@timestamp":"2026-Oct-05 20:30:08","level":"error","message":"GET /api/db-health - 401 - Login Required to access this resource","context":"Http","error":{"name":"UnauthorizedException","message":"Login Required to access this resource"},"trace":[{"function":"JwtAuthGuard.handleRequest","file":"src/guards/jwt-auth.guard.ts","line":50,"column":19},{"function":"anonymous","file":"passport/dist/auth.guard.js","line":41,"column":147},{"function":"anonymous","file":"passport/dist/auth.guard.js","line":84,"column":24}],"metadata":{"statusCode":401,"errorCode":"Unauthorized","path":"/api/db-health","method":"GET"}}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"PassportModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"JwtModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"AuthModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"GoogleAuthController {/api/auth/google}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"Mapped {/api/auth/google/login, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"Mapped {/api/auth/google/refresh, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"Mapped {/api/auth/google/me, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"Mapped {/api/auth/google/logout, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-05 20:31:04","level":"info","message":"✓ GET /api/db-health 200 - 5ms","context":"Http"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"PassportModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"JwtModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"AuthModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"GoogleAuthController {/api/auth/google}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"Mapped {/api/auth/google/login, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"Mapped {/api/auth/google/refresh, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"Mapped {/api/auth/google/me, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"Mapped {/api/auth/google/logout, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-06 03:03:18","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-06 03:03:28","level":"info","message":"✓ GET /api/db-health 200 - 4ms","context":"Http"}
+{"@timestamp":"2026-Oct-06 03:03:32","level":"error","message":"GET /.well-known/appspecific/com.chrome.devtools.json - 404 - Cannot GET /.well-known/appspecific/com.chrome.devtools.json","context":"Http","error":{"name":"NotFoundException","message":"Cannot GET /.well-known/appspecific/com.chrome.devtools.json"},"trace":[{"function":"callback","file":"core/router/routes-resolver.js","line":77,"column":19},{"function":"anonymous","file":"core/router/router-proxy.js","line":9,"column":23},{"function":"Layer.handleRequest","file":"router/lib/layer.js","line":152,"column":17}],"metadata":{"statusCode":404,"errorCode":"Not Found","path":"/.well-known/appspecific/com.chrome.devtools.json","method":"GET"}}
+{"@timestamp":"2026-Oct-06 03:05:40","level":"info","message":"✓ GET /api/db-health 200 - 2ms","context":"Http"}
+{"@timestamp":"2026-Oct-06 03:05:40","level":"error","message":"GET /.well-known/appspecific/com.chrome.devtools.json - 404 - Cannot GET /.well-known/appspecific/com.chrome.devtools.json","context":"Http","error":{"name":"NotFoundException","message":"Cannot GET /.well-known/appspecific/com.chrome.devtools.json"},"trace":[{"function":"callback","file":"core/router/routes-resolver.js","line":77,"column":19},{"function":"anonymous","file":"core/router/router-proxy.js","line":9,"column":23},{"function":"Layer.handleRequest","file":"router/lib/layer.js","line":152,"column":17}],"metadata":{"statusCode":404,"errorCode":"Not Found","path":"/.well-known/appspecific/com.chrome.devtools.json","method":"GET"}}
+{"@timestamp":"2026-Oct-06 03:05:42","level":"info","message":"✓ GET /api/db-health 200 - 2ms","context":"Http"}
+{"@timestamp":"2026-Oct-06 03:05:42","level":"error","message":"GET /.well-known/appspecific/com.chrome.devtools.json - 404 - Cannot GET /.well-known/appspecific/com.chrome.devtools.json","context":"Http","error":{"name":"NotFoundException","message":"Cannot GET /.well-known/appspecific/com.chrome.devtools.json"},"trace":[{"function":"callback","file":"core/router/routes-resolver.js","line":77,"column":19},{"function":"anonymous","file":"core/router/router-proxy.js","line":9,"column":23},{"function":"Layer.handleRequest","file":"router/lib/layer.js","line":152,"column":17}],"metadata":{"statusCode":404,"errorCode":"Not Found","path":"/.well-known/appspecific/com.chrome.devtools.json","method":"GET"}}
+{"@timestamp":"2026-Oct-06 03:05:43","level":"info","message":"✓ GET /api/db-health 200 - 3ms","context":"Http"}
+{"@timestamp":"2026-Oct-06 03:05:43","level":"error","message":"GET /.well-known/appspecific/com.chrome.devtools.json - 404 - Cannot GET /.well-known/appspecific/com.chrome.devtools.json","context":"Http","error":{"name":"NotFoundException","message":"Cannot GET /.well-known/appspecific/com.chrome.devtools.json"},"trace":[{"function":"callback","file":"core/router/routes-resolver.js","line":77,"column":19},{"function":"anonymous","file":"core/router/router-proxy.js","line":9,"column":23},{"function":"Layer.handleRequest","file":"router/lib/layer.js","line":152,"column":17}],"metadata":{"statusCode":404,"errorCode":"Not Found","path":"/.well-known/appspecific/com.chrome.devtools.json","method":"GET"}}
+{"@timestamp":"2026-Oct-06 03:05:43","level":"info","message":"✓ GET /api/db-health 200 - 2ms","context":"Http"}
+{"@timestamp":"2026-Oct-06 03:05:43","level":"error","message":"GET /.well-known/appspecific/com.chrome.devtools.json - 404 - Cannot GET /.well-known/appspecific/com.chrome.devtools.json","context":"Http","error":{"name":"NotFoundException","message":"Cannot GET /.well-known/appspecific/com.chrome.devtools.json"},"trace":[{"function":"callback","file":"core/router/routes-resolver.js","line":77,"column":19},{"function":"anonymous","file":"core/router/router-proxy.js","line":9,"column":23},{"function":"Layer.handleRequest","file":"router/lib/layer.js","line":152,"column":17}],"metadata":{"statusCode":404,"errorCode":"Not Found","path":"/.well-known/appspecific/com.chrome.devtools.json","method":"GET"}}
