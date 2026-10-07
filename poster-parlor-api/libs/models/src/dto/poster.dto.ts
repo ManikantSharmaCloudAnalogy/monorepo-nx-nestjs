@@ -32,4 +32,19 @@ export class UpdatePosterDto {
   @IsString()
   @IsOptional()
   description?: string;
+
+  @IsOptional()
+  stock?: number;
+
+  @IsOptional()
+  price?: number;
+
+  @IsOptional()
+  imagesToDelete?: string[];
+
+  @IsOptional()
+  imageToDelete?: string[];
+
+  @IsOptional()
+  imageAction?: string;
 }

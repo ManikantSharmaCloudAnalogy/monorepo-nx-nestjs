@@ -24,6 +24,8 @@ export interface PosterFilter {
   maxPrice?: number;
   minStock?: number;
   maxStock?: number;
+  sortBy?: 'price' | 'stock' | 'createdAt';
+  sortOrder?: 'asc' | 'desc';
 }
 
 export interface PosterFilterResponse {

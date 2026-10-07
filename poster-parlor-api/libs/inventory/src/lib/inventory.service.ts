@@ -1,11 +1,12 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { CloudinaryService } from './cloudinary.service';
 import { InjectModel } from '@nestjs/mongoose';
-import { AddPosterDto, Poster, PosterDocument } from '@poster-parlor-api/models';
+import { AddPosterDto, Poster, PosterDocument, UpdatePosterDto } from '@poster-parlor-api/models';
 import { Model } from 'mongoose';
+import type { isValidObjectId, QueryFilter } from 'mongoose';
 import { FileStructure, PosterFilter, PosterImage } from '@poster-parlor-api/shared';
 import { UploadApiResponse } from 'cloudinary';
-import { CustomHttpException } from '@poster-parlor-api/utils';
+import { CustomHttpException, NotFoundException } from '@poster-parlor-api/utils';
 
 @Injectable()
 export class InventoryService {
@@ -101,24 +102,102 @@ export class InventoryService {
     }
     const skip = (page - 1) * limit;
     const query = this.buildQuery(filter);
+    const sort = this.buildSort(filter);
 
-    const [items, total] = await Promise.all([
+    const [poster, total] = await Promise.all([
       this.posterModel
         .find(query)
         .skip(skip)
         .limit(limit)
-        .sort({ createdAt: -1 })
+        .sort(sort)
         .exec(),
       this.posterModel.countDocuments(query),
     ]);
 
     return {
-      data: items,
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit),
+      poster,
+     pagination:{
+      page,limit,total,
+      pages:Math.ceil(total/limit),
+      hasNext:page<Math.ceil(total/limit),
+      hasPrev:page>1,
+     }
+     ,
+     filter:filter
     };
+  }
+  async getItemById(id:string){
+    if(!id || !this.isValidObjectId(id)) {
+      throw new BadRequestException('invalid posteer id format ');
+    }
+    const poster = await this.posterModel.findById(id).lean().exec();
+    if(!poster){
+      throw new NotFoundException('inventory item not found',{itemId:id});
+    }
+    return poster;
+  }
+  async searchInventory(searchTerm:string, limit=20){
+const query:QueryFilter<PosterDocument>=
+{
+  $or:[
+      { title: new RegExp(searchTerm, 'i') },
+        { description: new RegExp(searchTerm, 'i') },
+        { tags: new RegExp(searchTerm, 'i') },
+  ]
+}
+const items= await this.posterModel.find(query).limit(limit).lean().exec();
+return items;
+  };
+  async updateInventoryItem(id:string,newImages:FileStructure[],updatedDetails:UpdatePosterDto){
+     const existingPoster = (await this.posterModel.findById(id)) as (PosterDocument & { images?: PosterImage[] }) | null;
+
+    if (!existingPoster) {
+      throw new NotFoundException('inventory item not found', { itemId: id });
+    }
+
+    if (updatedDetails.stock !== undefined && updatedDetails.stock < 0) {
+      throw new BadRequestException('Stock cannot be negative');
+    }
+    if (updatedDetails.title!== undefined && updatedDetails.title.trim().length===0) {
+      throw new BadRequestException('titile cannot be empty');
+    }
+    if (updatedDetails.price !== undefined && updatedDetails.price < 0) {
+      throw new BadRequestException('Price cannot be negative');
+    }
+
+    let uploadedImages: UploadApiResponse[] = [];
+    let imagesToDelete: string[] = [];
+
+    try {
+      let finalImages = existingPoster.images || [];
+
+      const hasImageUpdates =
+        newImages.length > 0 ||
+        (updatedDetails.imagesToDelete &&
+          updatedDetails.imagesToDelete.length > 0) ||
+        updatedDetails.imageAction === 'replace';
+
+      if (hasImageUpdates) {
+        if (
+          updatedDetails.imagesToDelete &&
+          updatedDetails.imagesToDelete.length > 0
+        ) {
+          imagesToDelete = updatedDetails.imagesToDelete;
+          await this.cloudinaryService.deleteMultipleImages(imagesToDelete);
+        }
+      }
+
+      finalImages = finalImages.filter(
+        (img) => !imagesToDelete.includes(img.public_id),
+      );
+    } catch (error) {
+      throw new CustomHttpException(
+        'Error in updating inventory item',
+        500,
+        'INVENTORY_ERROR',
+        error,
+      );
+    }
   }
 
   private buildQuery(filter: PosterFilter): Record<string, any> {
@@ -185,5 +264,23 @@ export class InventoryService {
       ];
     }
     return query;
+  }
+
+  private buildSort(filter: PosterFilter): QueryFilter<PosterDocument> {
+    const sortOrder = filter.sortOrder === 'asc' ? 1 : -1;
+
+    switch (filter.sortBy) {
+      case 'price':
+        return { price: sortOrder } as QueryFilter<PosterDocument>;
+      case 'stock':
+        return { stock: sortOrder } as QueryFilter<PosterDocument>;
+      case 'createdAt':
+        return { createdAt: sortOrder } as QueryFilter<PosterDocument>;
+      default:
+        return { createdAt: -1 } as QueryFilter<PosterDocument>;
+    }
+  }
+  private isValidObjectId(id:string):boolean{
+    return /^[0-9a-fA-f]{24}$/.test(id);
   }
 }
