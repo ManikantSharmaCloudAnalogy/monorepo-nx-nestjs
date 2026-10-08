@@ -24,7 +24,8 @@
       "@poster-parlor-api/config": ["./libs/config/src/index.ts"],
       "@poster-parlor-api/logger": ["./libs/logger/src/index.ts"],
       "@poster-parlor-api/admin": ["./libs/admin/src/index.ts"],
-      "@poster-parlor-api/shared": ["./libs/shared/src/index.ts"]
+      "@poster-parlor-api/shared": ["./libs/shared/src/index.ts"],
+      "@poster-parlor-api/review": ["./libs/review/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]
