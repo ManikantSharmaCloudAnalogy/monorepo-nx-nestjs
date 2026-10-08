@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document } from 'mongoose';
+import { PosterImage } from '@poster-parlor-api/shared';
 
 export type PosterDocument = Poster & Document;
 
@@ -10,6 +11,9 @@ export class Poster {
 
   @Prop({ required: true })
   imageUrl!: string;
+
+  @Prop({ type: [Object], default: [] })
+  images!: PosterImage[];
 
   @Prop({ default: '' })
   description?: string;

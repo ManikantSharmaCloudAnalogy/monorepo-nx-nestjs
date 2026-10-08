@@ -4,9 +4,9 @@ import { InjectModel } from '@nestjs/mongoose';
 import { AddPosterDto, Poster, PosterDocument, UpdatePosterDto } from '@poster-parlor-api/models';
 import { Model } from 'mongoose';
 import type { isValidObjectId, QueryFilter } from 'mongoose';
-import { FileStructure, PosterFilter, PosterImage } from '@poster-parlor-api/shared';
+import { FileStructure, FilterResponse, PosterFilter, PosterImage } from '@poster-parlor-api/shared';
 import { UploadApiResponse } from 'cloudinary';
-import { CustomHttpException, NotFoundException } from '@poster-parlor-api/utils';
+import { CustomHttpException, NotFoundException, ValidationException } from '@poster-parlor-api/utils';
 
 @Injectable()
 export class InventoryService {
@@ -126,7 +126,7 @@ export class InventoryService {
      filter:filter
     };
   }
-  async getItemById(id:string){
+  async getInventoryItemById(id:string){
     if(!id || !this.isValidObjectId(id)) {
       throw new BadRequestException('invalid posteer id format ');
     }
@@ -136,7 +136,7 @@ export class InventoryService {
     }
     return poster;
   }
-  async searchInventory(searchTerm:string, limit=20){
+  async searchInventoryItems(searchTerm:string, limit=20){
 const query:QueryFilter<PosterDocument>=
 {
   $or:[
@@ -166,10 +166,10 @@ return items;
     }
 
     let uploadedImages: UploadApiResponse[] = [];
-    let imagesToDelete: string[] = [];
+    let imagesToCleanup: string[] = [];
 
     try {
-      let finalImages = existingPoster.images || [];
+      let finalImages = [...existingPoster.images] ;
 
       const hasImageUpdates =
         newImages.length > 0 ||
@@ -182,23 +182,96 @@ return items;
           updatedDetails.imagesToDelete &&
           updatedDetails.imagesToDelete.length > 0
         ) {
-          imagesToDelete = updatedDetails.imagesToDelete;
+       const    imagesToDelete = updatedDetails.imagesToDelete;
           await this.cloudinaryService.deleteMultipleImages(imagesToDelete);
-        }
-      }
-
+        
       finalImages = finalImages.filter(
         (img) => !imagesToDelete.includes(img.public_id),
       );
-    } catch (error) {
-      throw new CustomHttpException(
-        'Error in updating inventory item',
-        500,
-        'INVENTORY_ERROR',
-        error,
-      );
+    }
+      //hgandle new image upload 
+      if(newImages.length>0){
+       let  uploadImages= await this.cloudinaryService.uploadMultipleImages(newImages);
+       let  imageToCleanUp= uploadedImages.map((img)=>img.public_id);
+        const newImageObject:PosterImage[]=uploadedImages.map((res)=>({
+          url:res.secure_url,
+          public_id:res.public_id,
+          format:res.format,
+          width:res.width,
+          height:res.height,
+        }));
+        if(updatedDetails.imageAction==='replace'){
+          const oldPublicIds= finalImages.map((img)=>img.public_id);
+          if(oldPublicIds.length>0){
+           await this.cloudinaryService.deleteMultipleImages(oldPublicIds);
+          }
+          finalImages = newImageObject;
+        }
+        else{
+          finalImages=[...finalImages,...newImageObject]
+        }
+       
+        if(finalImages.length===0){
+          throw new ValidationException('at least one image is required');
+        }
+
+      }
+    }
+    const {...posterField} = updatedDetails;
+    const updatedData:Partial<Poster>={
+  ...posterField
+    }
+    if(hasImageUpdates){
+      updatedData.images= finalImages;
+    }
+    const updatePoster = await this.posterModel.findByIdAndUpdate(id,updatedData, {new:true,runValidators:true});
+    return updatePoster;
+   } catch (error) {
+      if(imagesToCleanup.length>0){
+        await this.cloudinaryService.deleteMultipleImages(imagesToCleanup);
+
+      }
+      throw new CustomHttpException('failed to update poster details',500,'INVENTORY_ERROR',error);
     }
   }
+
+
+//Get All Category
+async getFilters():Promise<FilterResponse>{
+  const [categories,materials,dimensions]= await Promise.all([
+    this.posterModel.distinct('category').exec(),
+    this.posterModel.distinct('material').exec(),
+    this.posterModel.distinct('dimension').exec(),
+  ]) as [string[], string[], string[]];
+  return {
+    categories,
+    materials,
+    dimensions,
+  };
+}
+
+async getFeaturedPosters(limit=8):Promise<Poster[]>{
+  const featuredPosters= await this.posterModel.find({isAvailable:true}).sort({createdAt:1}).limit(limit).lean().exec();
+  return featuredPosters;
+}
+async deleteInventoryItem(id:string):Promise<void>{
+  if(!id  || this.isValidObjectId(id)){
+throw new BadRequestException('invalid poster id ');
+}
+const itemToDelete= await this.posterModel.findById(id).exec();
+if(!itemToDelete){
+  throw new NotFoundException('poster not found', {itemId:id});
+}
+const itemImages=itemToDelete.images.map((img)=>img.public_id);
+if(itemImages.length>0){
+await this.cloudinaryService.deleteMultipleImages(itemImages);
+}
+
+await this.posterModel.findByIdAndDelete(id).exec();
+}
+
+
+
 
   private buildQuery(filter: PosterFilter): Record<string, any> {
     const query: Record<string, any> = {};

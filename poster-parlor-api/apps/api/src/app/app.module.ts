@@ -6,8 +6,9 @@ import { LoggerModule } from '@poster-parlor-api/logger';
 import { ConfigModule } from '@poster-parlor-api/config';
 import { DatabaseModule } from '@poster-parlor-api/database';
 import { AuthModule, JwtAuthGuard } from '@poster-parlor-api/auth';
+import {InventoryModule} from '@poster-parlor-api/inventory'
 @Module({
-  imports: [LoggerModule, ConfigModule, DatabaseModule, AuthModule],
+  imports: [LoggerModule, ConfigModule, DatabaseModule, AuthModule,InventoryModule],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: JwtAuthGuard }],
 })

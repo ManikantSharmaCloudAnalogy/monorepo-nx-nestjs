@@ -1,0 +1,39 @@
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"PassportModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"JwtModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"InventoryModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"AuthModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"GoogleAuthController {/api/auth/google}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"Mapped {/api/auth/google/login, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"Mapped {/api/auth/google/refresh, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"Mapped {/api/auth/google/me, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"Mapped {/api/auth/google/logout, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"InventoryController {/api/inventory}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"Mapped {/api/inventory, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"Mapped {/api/inventory/featured, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"Mapped {/api/inventory, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"Mapped {/api/inventory/:id, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"Mapped {/api/inventory/search, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"Mapped {/api/inventory/:id, PUT} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"Mapped {/api/inventory/:id/hard, DELETE} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"Mapped {/api/inventory/category/list, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-08 15:38:51","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}

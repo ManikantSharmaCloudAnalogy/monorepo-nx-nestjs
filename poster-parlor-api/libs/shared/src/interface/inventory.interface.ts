@@ -28,7 +28,7 @@ export interface PosterFilter {
   sortOrder?: 'asc' | 'desc';
 }
 
-export interface PosterFilterResponse {
+export interface FilterResponse {
   categories: string[];
   materials: string[];
   dimensions: string[];

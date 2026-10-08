@@ -44,6 +44,11 @@
             "date": 1791359915530,
             "name": "logs\\PosterParlor-error-2026-10-07.log",
             "hash": "63ac3ca4e4ffec119a6a35df9f7a491063352dfe118466d07407e48a89be80a1"
+        },
+        {
+            "date": 1791434330788,
+            "name": "logs\\PosterParlor-error-2026-10-08.log",
+            "hash": "9ccab51aadb935671fc9db3b576f6af363a810f6216a080eea45e8ef96c4bbd5"
         }
     ],
     "hashType": "sha256"
