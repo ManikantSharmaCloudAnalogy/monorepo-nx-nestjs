@@ -20,6 +20,12 @@ export class Poster {
 
   @Prop({ default: true })
   isPublished!: boolean;
+
+  @Prop({ required: true, min: 0, default: 0 })
+  stock!: number;
+
+  @Prop({ required: true, min: 0, default: 0 })
+  price!: number;
 }
 
 export const PosterSchema = SchemaFactory.createForClass(Poster);

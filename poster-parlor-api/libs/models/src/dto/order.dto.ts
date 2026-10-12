@@ -94,6 +94,10 @@ export class OrderItemDto {
 }
 
 export class CreateOrderDto {
+  @IsMongoId()
+  @IsOptional()
+  userId?: string;
+
   @ValidateNested()
   @Type(() => CustomerInfoDto)
   @IsNotEmpty()
@@ -137,6 +141,64 @@ export class CreateOrderDto {
   @IsIn([OrderStatus.PENDING, OrderStatus.PROCESSING, OrderStatus.SHIPPED, OrderStatus.DELIVERED, OrderStatus.CANCELLED])
   @IsOptional()
   status?: OrderStatus;
+}
+
+export class InitiatePaymentDto {
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => OrderItemDto)
+  items!: OrderItemDto[];
+
+  @IsNumber()
+  @Min(1)
+  totalPrice!: number;
+}
+
+export class VerifyPaymentAndCreateOrderDto {
+  @IsString()
+  @IsNotEmpty()
+  razorpay_order_id!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  razorpay_payment_id!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  razorpay_signature!: string;
+
+  @ValidateNested()
+  @Type(() => CustomerInfoDto)
+  @IsNotEmpty()
+  customer!: CustomerInfoDto;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => OrderItemDto)
+  items!: OrderItemDto[];
+
+  @ValidateNested()
+  @Type(() => ShippingAddressDto)
+  @IsNotEmpty()
+  shippingAddress!: ShippingAddressDto;
+
+  @IsNumber()
+  @Min(1)
+  totalPrice!: number;
+
+  @IsNumber()
+  @IsOptional()
+  @Min(0)
+  shippingCost?: number;
+
+  @IsNumber()
+  @IsOptional()
+  @Min(0)
+  taxAmount?: number;
+
+  @IsString()
+  @IsOptional()
+  notes?: string;
 }
 
 export class UpdateOrderDto {

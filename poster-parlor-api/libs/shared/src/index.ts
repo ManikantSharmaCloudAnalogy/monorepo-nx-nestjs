@@ -6,3 +6,4 @@ export * from './interface/utils.interface';
 export * from './interface/inventory.interface';
 export * from './interface/order.interface';
 export * from './interface/review.interface';
+export * from './dto/payment.dto';
