@@ -4,6 +4,7 @@ import {
   AppConfig,
   AuthConfig,
   CloudinaryConfig,
+  PaymentConfig,
 } from "@poster-parlor-api/shared";
 
 @Injectable()
@@ -50,6 +51,13 @@ export class AppConfigService {
       cloudinaryName: this.configService.getOrThrow<string>('CLOUDINARY_CLOUD_NAME'),
       cloudinaryApiKey: this.configService.getOrThrow<string>('CLOUDINARY_API_KEY'),
       cloudinaryApiSecret: this.configService.getOrThrow<string>('CLOUDINARY_API_SECRET'),
+    };
+  }
+
+  get paymentConfig(): PaymentConfig {
+    return {
+      razorpayKeyId: this.configService.getOrThrow<string>('RAZORPAY_API_KEY'),
+      razorpayKeySecret: this.configService.getOrThrow<string>('RAZORPAY_API_SECRET'),
     };
   }
 
