@@ -5,13 +5,15 @@ import { useState } from "react";
 import {
   Menu,
   Moon,
-  ShoppingCart,
   Sun,
   UserRound,
   X,
 } from "lucide-react";
 import { useSelector } from "react-redux";
 import type { RootState } from "@/store/slices";
+import Logo from "@/components/ui/logo";
+import Navigation from "@/components/layout/header/navigation";
+import Cart from "@/components/layout/header/cart";
 
 const links = [
   { label: "Home", href: "/" },
@@ -21,9 +23,7 @@ const links = [
 
 export default function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [cartOpen, setCartOpen] = useState(false);
   const [dark, setDark] = useState(false);
-  const totalItems = useSelector((state: RootState) => state.cart.totalItems);
   const user = useSelector((state: RootState) => state.auth.user);
 
   const toggleTheme = () => {
@@ -34,61 +34,16 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-white/10 bg-emerald-950 text-white shadow-lg shadow-emerald-950/20 backdrop-blur supports-[backdrop-filter]:bg-emerald-950/95">
-      <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 items-center justify-between">
-          <Link className="flex items-center gap-2" href="/" aria-label="Poster Parlour home">
-              <span className="flex h-9 w-9 items-center justify-center rounded-md bg-white text-emerald-950 shadow-sm shadow-black/20">
-              <span className="text-lg font-bold">P</span>
-            </span>
-            <span className="text-lg font-semibold tracking-tight">Poster Parlour</span>
+      <div className="container mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
+        <div className="flex h-16 min-w-0 items-center justify-between">
+          <Link className="flex min-w-0 items-center" href="/" aria-label="Poster Parlor home">
+            <Logo />
           </Link>
 
-          <nav className="hidden items-center gap-12 md:flex" aria-label="Main navigation">
-            {links.map((link) => (
-              <Link
-                className="font-serif text-lg font-medium text-white/70 transition-colors hover:text-white"
-                href={link.href}
-                key={link.href}
-              >
-                {link.label}
-              </Link>
-            ))}
-          </nav>
+          <Navigation />
 
           <div className="flex items-center gap-2">
-            <div className="relative">
-              <button
-                aria-label="Shopping cart"
-                aria-expanded={cartOpen}
-                className="relative inline-flex size-10 items-center justify-center rounded-md transition-colors hover:bg-white/10"
-                onClick={() => setCartOpen((open) => !open)}
-                type="button"
-              >
-                <ShoppingCart className="size-5" />
-                {totalItems > 0 && (
-                  <span className="absolute right-0.5 top-0.5 flex size-4 items-center justify-center rounded-full bg-foreground text-[10px] text-background">
-                    {totalItems > 9 ? "9+" : totalItems}
-                  </span>
-                )}
-              </button>
-              {cartOpen && (
-                <div className="absolute right-0 top-12 w-64 rounded-lg border border-white/10 bg-slate-900 p-4 text-white shadow-xl shadow-black/20">
-                  <p className="font-medium">Your cart</p>
-                  <p className="mt-1 text-sm text-white/65">
-                    {totalItems === 0
-                      ? "Your cart is empty."
-                      : `${totalItems} ${totalItems === 1 ? "item" : "items"} in your cart.`}
-                  </p>
-                  <Link
-                    className="mt-3 inline-block text-sm font-medium underline underline-offset-4"
-                    href="/cart"
-                    onClick={() => setCartOpen(false)}
-                  >
-                    View cart
-                  </Link>
-                </div>
-              )}
-            </div>
+            <Cart />
 
             <button
               aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
