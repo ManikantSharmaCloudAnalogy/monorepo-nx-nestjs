@@ -21,7 +21,7 @@ import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { CreateReviewDto, UpdateReviewDto, UserRole } from '@poster-parlor-api/models';
 import { FileStructure } from '@poster-parlor-api/shared';
 import { HttpResponse } from '@poster-parlor-api/utils';
-@Controller()
+@Controller('reviews')
 export class ReviewController {
   constructor(private readonly reviewService: ReviewService) {}
   @Post(':id')

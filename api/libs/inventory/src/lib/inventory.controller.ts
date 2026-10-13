@@ -108,7 +108,12 @@ export class InventoryController {
     );
     return result;
   }
-
+  @Get('search')
+  @Public()
+  async searchInventory(@Query('q') query:string,@Query('limit',ParseIntPipe) limit=20){
+    const items= await this.inventoryService.searchInventoryItems(query,limit);
+    return items;
+  }
 
   @Get(':id')
   @Public()
@@ -117,12 +122,6 @@ export class InventoryController {
     return Poster;
   }
 
-  @Get('search')
-  @Public()
-  async searchInventory(@Query('q') query:string,@Query('limit',ParseIntPipe) limit=20){
-    const items= await this.inventoryService.searchInventoryItems(query,limit);
-    return items;
-  }
   @Put(':id')
   @Auth(UserRole.ADMIN)
   @UseInterceptors(FileFieldsInterceptor([{ name: 'images', maxCount: 10 }]))
