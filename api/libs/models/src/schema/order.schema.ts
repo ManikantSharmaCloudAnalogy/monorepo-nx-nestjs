@@ -9,6 +9,29 @@ export enum OrderStatus {
   SHIPPED = 'SHIPPED',
   DELIVERED = 'DELIVERED',
   CANCELLED = 'CANCELLED',
+  CANCELLED_REFUNDED = 'CANCELLED_REFUNDED',
+  RETURN_REQUESTED = 'RETURN_REQUESTED',
+  RETURNED = 'RETURNED',
+}
+
+export enum OrderRefundStatus {
+  PROCESSING = 'PROCESSING',
+  REFUNDED = 'REFUNDED',
+}
+
+export enum ReturnRequestStatus {
+  REQUESTED = 'REQUESTED',
+  REFUNDING = 'REFUNDING',
+  REJECTED = 'REJECTED',
+  REFUNDED = 'REFUNDED',
+}
+
+export interface OrderReturnRequest {
+  message: string;
+  status: ReturnRequestStatus;
+  requestedAt: Date;
+  resolvedAt?: Date;
+  refundId?: string;
 }
 
 export interface OrderItem {
@@ -98,6 +121,12 @@ export class Order {
   @Prop({ default: false })
   isPaid!: boolean;
 
+  @Prop({ type: String, enum: OrderRefundStatus })
+  refundStatus?: OrderRefundStatus;
+
+  @Prop({ type: String })
+  refundId?: string;
+
   @Prop({ required: true, min: 0 })
   shippingCost!: number;
 
@@ -112,6 +141,17 @@ export class Order {
 
   @Prop({ type: String })
   notes?: string;
+
+  @Prop({
+    type: {
+      message: { type: String, required: true },
+      status: { type: String, enum: ReturnRequestStatus, required: true },
+      requestedAt: { type: Date, required: true },
+      resolvedAt: { type: Date },
+      refundId: { type: String },
+    },
+  })
+  returnRequest?: OrderReturnRequest;
 }
 
 export const OrderSchema = SchemaFactory.createForClass(Order);

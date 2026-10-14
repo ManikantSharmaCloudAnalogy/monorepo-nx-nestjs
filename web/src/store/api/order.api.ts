@@ -6,7 +6,18 @@ export type OrderStatus =
   | "PROCESSING"
   | "SHIPPED"
   | "DELIVERED"
-  | "CANCELLED";
+  | "CANCELLED"
+  | "CANCELLED_REFUNDED"
+  | "RETURN_REQUESTED"
+  | "RETURNED";
+
+export interface OrderReturnRequest {
+  message: string;
+  status: "REQUESTED" | "REFUNDING" | "REJECTED" | "REFUNDED";
+  requestedAt: string;
+  resolvedAt?: string;
+  refundId?: string;
+}
 
 export interface CustomerInfo {
   userId?: string;
@@ -46,6 +57,8 @@ export interface OrderResponse {
   paymentDetails: PaymentDetails;
   status: OrderStatus;
   isPaid: boolean;
+  refundStatus?: "PROCESSING" | "REFUNDED";
+  refundId?: string;
   shippingCost: number;
   taxAmount: number;
   totalPrice: number;
@@ -53,6 +66,7 @@ export interface OrderResponse {
   notes?: string;
   createdAt?: string;
   updatedAt?: string;
+  returnRequest?: OrderReturnRequest;
 }
 
 export interface GetOrdersParams {
@@ -123,7 +137,6 @@ export interface CreateOrderDto {
   shippingCost?: number;
   taxAmount?: number;
   totalPrice?: number;
-  status?: OrderStatus;
 }
 
 export const orderApi = createApi({
@@ -184,6 +197,52 @@ export const orderApi = createApi({
       providesTags: ["Order"],
     }),
 
+    getAdminOrders: builder.query<PaginatedOrdersResponse, GetOrdersParams>({
+      query: ({ page = 1, limit = 10 }) => ({
+        url: "/orders/admin",
+        params: { page, limit },
+      }),
+      providesTags: ["Order"],
+    }),
+
+    acceptOrder: builder.mutation<OrderResponse, string>({
+      query: (id) => ({ url: `/orders/admin/${id}/accept`, method: "PATCH" }),
+      invalidatesTags: ["Order"],
+    }),
+
+    markOrderDelivered: builder.mutation<OrderResponse, string>({
+      query: (id) => ({ url: `/orders/admin/${id}/deliver`, method: "PATCH" }),
+      invalidatesTags: ["Order"],
+    }),
+
+    cancelOrder: builder.mutation<OrderResponse, string>({
+      query: (id) => ({ url: `/orders/admin/${id}/cancel`, method: "PATCH" }),
+      invalidatesTags: ["Order"],
+    }),
+
+    refundCancelledOrder: builder.mutation<OrderResponse, string>({
+      query: (id) => ({ url: `/orders/admin/${id}/refund`, method: "PATCH" }),
+      invalidatesTags: ["Order"],
+    }),
+
+    requestOrderReturn: builder.mutation<OrderResponse, { id: string; message: string }>({
+      query: ({ id, message }) => ({
+        url: `/orders/${id}/return-request`,
+        method: "POST",
+        body: { message },
+      }),
+      invalidatesTags: ["Order"],
+    }),
+
+    resolveOrderReturn: builder.mutation<OrderResponse, { id: string; decision: "ACCEPT" | "REJECT" }>({
+      query: ({ id, decision }) => ({
+        url: `/orders/admin/${id}/return-request`,
+        method: "PATCH",
+        body: { decision },
+      }),
+      invalidatesTags: ["Order"],
+    }),
+
     getOrderById: builder.query<OrderResponse, string>({
       query: (id) => `/orders/${id}`,
       providesTags: (_result, _error, id) => [{ type: "Order", id }],
@@ -198,5 +257,12 @@ export const {
   useVerifyPaymentMutation,
   useCreateOrderMutation,
   useGetOrdersQuery,
+  useGetAdminOrdersQuery,
+  useAcceptOrderMutation,
+  useMarkOrderDeliveredMutation,
+  useCancelOrderMutation,
+  useRefundCancelledOrderMutation,
+  useRequestOrderReturnMutation,
+  useResolveOrderReturnMutation,
   useGetOrderByIdQuery,
 } = orderApi;
