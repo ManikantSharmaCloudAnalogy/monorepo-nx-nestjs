@@ -34,7 +34,8 @@ export default function LoginPage() {
     try {
       await loginWithGoogle(credential).unwrap();
       toast.success("You are signed in.");
-      router.replace("/");
+      const redirectPath = new URLSearchParams(window.location.search).get("redirect");
+      router.replace(redirectPath?.startsWith("/") && !redirectPath.startsWith("//") ? redirectPath : "/");
     } catch (error) {
       const apiError = error as { data?: { message?: string }; error?: string };
       toast.error(apiError.data?.message ?? apiError.error ?? "Google sign-in failed. Please try again.");

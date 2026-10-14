@@ -8,21 +8,7 @@ const initialState: CartState = {
   items: [],
   totalItems: 0,
   subtotal: 0,
-};
-
-const loadCartFromStorage = (): CartState => {
-  if (typeof window === "undefined") return initialState;
-
-  try {
-    const savedCart = localStorage.getItem("cart");
-    if (savedCart) {
-      return JSON.parse(savedCart);
-    }
-  } catch (error) {
-    console.error("Failed to load cart from localStorage:", error);
-  }
-
-  return initialState;
+  hasHydrated: false,
 };
 
 const saveCartToStorage = (state: CartState) => {
@@ -47,8 +33,15 @@ const calculateTotals = (items: CartItem[]) => {
 
 const cartSlice = createSlice({
   name: "cart",
-  initialState: loadCartFromStorage(),
+  initialState,
   reducers: {
+    hydrateCart: (state, action: PayloadAction<CartItem[]>) => {
+      state.items = action.payload;
+      const totals = calculateTotals(state.items);
+      state.totalItems = totals.totalItems;
+      state.subtotal = totals.subtotal;
+      state.hasHydrated = true;
+    },
     addToCart: (state, action: PayloadAction<CartItem>) => {
       const existingItem = state.items.find(
         (item) => item.posterId === action.payload.posterId,
@@ -118,7 +111,7 @@ const cartSlice = createSlice({
   },
 });
 
-export const { addToCart, removeFromCart, updateQuantity, clearCart } =
+export const { hydrateCart, addToCart, removeFromCart, updateQuantity, clearCart } =
   cartSlice.actions;
 
 export default cartSlice.reducer;

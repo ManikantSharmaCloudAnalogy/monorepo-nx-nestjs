@@ -76,6 +76,22 @@ export interface PaginatedOrdersResponse {
 export interface InitiatePaymentDto {
   items: OrderItem[];
   totalPrice: number;
+  shippingAddress: ShippingAddress;
+}
+
+export interface PriceBreakdown {
+  subtotal: number;
+  shippingCost: number;
+  taxAmount: number;
+  totalPrice: number;
+  freeShippingThreshold: number;
+  amountUntilFreeShipping: number;
+  remoteAreaSurcharge: number;
+}
+
+export interface ShippingQuoteParams {
+  subtotal: number;
+  state: string;
 }
 
 export interface InitiatePaymentResponse {
@@ -115,6 +131,13 @@ export const orderApi = createApi({
   baseQuery: baseQueryWithReauth,
   tagTypes: ["Order"],
   endpoints: (builder) => ({
+    getShippingQuote: builder.query<PriceBreakdown, ShippingQuoteParams>({
+      query: ({ subtotal, state }) => ({
+        url: "/orders/shipping/quote",
+        params: { subtotal, state },
+      }),
+    }),
+
     getPaymentKey: builder.query<{ keyId: string }, void>({
       query: () => "/orders/payment/key",
     }),
@@ -169,6 +192,7 @@ export const orderApi = createApi({
 });
 
 export const {
+  useGetShippingQuoteQuery,
   useGetPaymentKeyQuery,
   useInitiatePaymentMutation,
   useVerifyPaymentMutation,

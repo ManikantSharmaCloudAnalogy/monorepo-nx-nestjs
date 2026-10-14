@@ -45,17 +45,24 @@ export class OrderService {
       if (!poster) {
         throw new NotFoundException(`poster with ID ${item.posterId} not found`);
       }
+      if (poster.isAvailable === false) {
+        throw new BadRequestException(`Poster '${poster.title}' is not available for sale`);
+      }
       if (poster.stock !== undefined && poster.stock < item.quantity) {
         throw new BadRequestException(
           `Insufficient stock for poster '${poster.title}'`,
         );
       }
+      if (!Number.isFinite(poster.price) || poster.price < 0) {
+        throw new BadRequestException(`Poster '${poster.title}' has an invalid price`);
+      }
+      const unitPrice = poster.price;
       validatedItems.push({
         posterId: item.posterId,
         quantity: item.quantity,
-        price: item.price,
+        price: unitPrice,
       });
-      subtotal += item.price * item.quantity;
+      subtotal += unitPrice * item.quantity;
     }
     return { validatedItems, subtotal };
   }
@@ -90,12 +97,10 @@ public async createOrder(
           phone: orderDetail.customer?.phone,
         };
       }
-      const shippingCost =
-        orderDetail.shippingCost ??
-        this.calculateShipping(subtotal, orderDetail.shippingAddress.state);
-      const taxAmount = orderDetail.taxAmount ?? this.calculateTax(subtotal);
-      const totalPrice =
-        orderDetail.totalPrice ?? subtotal + shippingCost + taxAmount;
+      const { shippingCost, taxAmount, totalPrice } = this.getPriceBreakdown(
+        subtotal,
+        orderDetail.shippingAddress.state,
+      );
       if (Math.abs(orderDetail.paymentDetails.amount - totalPrice) > 0.01) {
         throw new BadRequestException('payment amount mismatch');
       }
@@ -106,10 +111,20 @@ public async createOrder(
           orderDetail.paymentDetails.transactionId ||
           '',
       };
+      const shippingAddress = {
+        street: [
+          orderDetail.shippingAddress.addressLine1,
+          orderDetail.shippingAddress.addressLine2,
+        ].filter(Boolean).join(', '),
+        city: orderDetail.shippingAddress.city,
+        state: orderDetail.shippingAddress.state,
+        postalCode: orderDetail.shippingAddress.postalCode,
+        country: orderDetail.shippingAddress.country,
+      };
       const order = new this.orderModel({
         customer: customerInfo,
         items: validatedItems,
-        shippingAddress: orderDetail.shippingAddress,
+        shippingAddress,
         paymentDetails,
         status: orderDetail.status || OrderStatus.PENDING,
         isPaid: orderDetail.paymentDetails.method !== 'COD',
@@ -171,13 +186,35 @@ public async getOrderById(orderId:string,userId?:string,):Promise<OrderDocument>
   return order ;
 }
 
+public getPriceBreakdown(subtotal: number, state: string) {
+  if (!Number.isFinite(subtotal) || subtotal < 0) {
+    throw new BadRequestException('Subtotal must be a non-negative number');
+  }
+  const freeShippingThreshold = 250;
+  const remoteAreaSurcharge = this.getRemoteAreaSurcharge(state);
+  const shippingCost = this.calculateShipping(subtotal, state);
+  const taxAmount = this.calculateTax(subtotal);
+  return {
+    subtotal,
+    shippingCost,
+    taxAmount,
+    totalPrice: subtotal + shippingCost + taxAmount,
+    freeShippingThreshold,
+    amountUntilFreeShipping: Math.max(0, freeShippingThreshold - subtotal),
+    remoteAreaSurcharge,
+  };
+}
+
 private calculateShipping(subtotal:number,state:string):number{
   const baseShipping= 50;
   const freeShippingThreshold= 250;
   const shipping = subtotal>= freeShippingThreshold ?0 :baseShipping;
-  const remoteStates=['Punjab','Uttar Pradeesh','Ladaakh'];
-  const remoteCharge= remoteStates.includes(state)?150:0;
-return shipping+remoteCharge;
+  return shipping + this.getRemoteAreaSurcharge(state);
+}
+
+private getRemoteAreaSurcharge(state: string): number {
+  const remoteStates=['Punjab','Uttar Pradesh','Ladakh'];
+  return remoteStates.includes(state) ? 150 : 0;
 }
 private calculateTax(subTotal:number):number{
   return Math.round(subTotal*0.18)

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
@@ -11,8 +12,19 @@ const links = [
 ];
 
 export default function Navigation() {
-  const pathname = usePathname();
+  return (
+    <Suspense fallback={<NavigationItems />}>
+      <PathAwareNavigation />
+    </Suspense>
+  );
+}
 
+function PathAwareNavigation() {
+  const pathname = usePathname();
+  return <NavigationItems pathname={pathname} />;
+}
+
+function NavigationItems({ pathname = "" }: { pathname?: string }) {
   return (
     <nav className="hidden md:flex" aria-label="Main navigation">
       <ul className="flex items-center gap-6 lg:gap-8">
@@ -26,8 +38,8 @@ export default function Navigation() {
               <Link
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "text-sm font-medium transition-colors hover:text-white",
-                  isActive ? "text-white" : "text-white/70",
+                  "text-sm font-medium transition-colors",
+                  isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
                 href={item.href}
               >

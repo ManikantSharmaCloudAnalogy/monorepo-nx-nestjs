@@ -12,7 +12,7 @@ import {
 /** Cart state and actions for cart UI and product components. */
 export function useCart() {
   const dispatch = useDispatch();
-  const { items, totalItems, subtotal } = useSelector(
+  const { items, totalItems, subtotal, hasHydrated } = useSelector(
     (state: RootState) => state.cart,
   );
 
@@ -62,6 +62,7 @@ export function useCart() {
     items,
     totalItems,
     subtotal,
+    hasHydrated,
     addToCart,
     removeFromCart,
     updateQuantity,

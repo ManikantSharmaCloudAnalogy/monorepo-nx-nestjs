@@ -152,6 +152,11 @@ export class InitiatePaymentDto {
   @IsNumber()
   @Min(1)
   totalPrice!: number;
+
+  @ValidateNested()
+  @Type(() => ShippingAddressDto)
+  @IsNotEmpty()
+  shippingAddress!: ShippingAddressDto;
 }
 
 export class VerifyPaymentAndCreateOrderDto {

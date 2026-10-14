@@ -41,7 +41,14 @@ export class OrderController {
         const validatedPricing = await this.orderService.validateOrderItems(
             dto.items,
         );
-        const amountInPaise = Math.round(dto.totalPrice * 100);
+        const priceBreakdown = this.orderService.getPriceBreakdown(
+            validatedPricing.subtotal,
+            dto.shippingAddress.state,
+        );
+        if (Math.abs(dto.totalPrice - priceBreakdown.totalPrice) > 0.01) {
+            throw new BadRequestException('Order total does not match current pricing');
+        }
+        const amountInPaise = Math.round(priceBreakdown.totalPrice * 100);
         const shortUserId = user.id.slice(-8);
         const timestamp = Date.now().toString(36);
         const receipt = `ord_${shortUserId}_${timestamp}`;
@@ -53,7 +60,7 @@ export class OrderController {
             notes: {
                 userId: user.id,
                 itemCount: String(dto.items.length),
-                subtotal: String(validatedPricing.subtotal),
+                subtotal: String(priceBreakdown.subtotal),
             },
         });
 
@@ -65,6 +72,22 @@ export class OrderController {
                 keyId: this.paymentService.getKeyId(),
             },
             'Payment order created',
+        );
+    }
+
+    @Get('shipping/quote')
+    @Auth()
+    getShippingQuote(
+        @Query('subtotal') subtotalValue?: string,
+        @Query('state') state = '',
+    ) {
+        const subtotal = Number(subtotalValue);
+        if (!Number.isFinite(subtotal) || subtotal < 0) {
+            throw new BadRequestException('Subtotal must be a non-negative number');
+        }
+        return HttpResponse.success(
+            this.orderService.getPriceBreakdown(subtotal, state),
+            'Shipping quote calculated',
         );
     }
 

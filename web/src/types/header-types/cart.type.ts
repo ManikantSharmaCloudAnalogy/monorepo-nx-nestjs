@@ -9,6 +9,7 @@ export interface CartState {
   items: CartItem[];
   totalItems: number;
   subtotal: number;
+  hasHydrated: boolean;
 }
 
 export interface CartItemCardProps {

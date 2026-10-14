@@ -14,7 +14,7 @@ export default function Profile({ user, isSigningOut, onSignOut }: ProfileProps)
     return (
       <Link
         aria-label="Sign in"
-        className="inline-flex size-10 items-center justify-center rounded-md transition-colors hover:bg-white/10"
+        className="inline-flex size-10 items-center justify-center rounded-md transition-colors hover:bg-muted"
         href="/login"
       >
         <UserRound className="size-5" />

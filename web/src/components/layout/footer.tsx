@@ -30,7 +30,7 @@ export default function Footer() {
   }, []);
 
   return (
-    <footer ref={footerRef} className="mt-auto bg-emerald-950 text-white">
+    <footer ref={footerRef} className="mt-auto bg-emerald-900 text-white">
       <div className="mx-auto flex max-w-7xl flex-col gap-8 px-5 py-10 sm:px-8 md:flex-row md:items-end md:justify-between">
         <div data-footer-link>
           <Link href="/" className="text-lg font-black uppercase tracking-[0.08em]">

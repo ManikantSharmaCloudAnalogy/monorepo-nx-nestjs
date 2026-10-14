@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Menu,
@@ -25,7 +25,6 @@ const links = [
 
 export default function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const isPostersPage = usePathname() === "/posters";
   const user = useSelector((state: RootState) => state.auth.user);
   const dispatch = useDispatch<AppDispatch>();
   const router = useRouter();
@@ -49,14 +48,7 @@ export default function Header() {
   };
 
   return (
-    <header
-      data-posters-page={isPostersPage ? "true" : undefined}
-      className={`sticky top-0 z-40 w-full border-b backdrop-blur ${
-        isPostersPage
-          ? "border-zinc-200 bg-white/95 text-zinc-900 shadow-sm"
-          : "border-white/10 bg-emerald-950 text-white shadow-lg shadow-emerald-950/20 supports-[backdrop-filter]:bg-emerald-950/95"
-      }`}
-    >
+    <header data-site-header="true" className="sticky top-0 z-40 w-full border-b border-border bg-emerald-900 text-white shadow-sm backdrop-blur">
       <div className="container mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
         <div className="flex h-16 min-w-0 items-center justify-between">
           <Link className="flex min-w-0 items-center" href="/" aria-label="Poster Parlor home">
@@ -69,7 +61,7 @@ export default function Header() {
             <Cart />
 
             <ThemeToggle
-              className="hidden size-10 items-center justify-center rounded-md transition-colors hover:bg-white/10 md:inline-flex"
+              className="hidden size-10 items-center justify-center rounded-md transition-colors hover:bg-muted md:inline-flex"
             />
 
             <div className="hidden md:block">
@@ -79,7 +71,7 @@ export default function Header() {
             <button
               aria-label={mobileOpen ? "Close menu" : "Open menu"}
               aria-expanded={mobileOpen}
-              className="inline-flex size-10 items-center justify-center rounded-md transition-colors hover:bg-white/10 md:hidden"
+              className="inline-flex size-10 items-center justify-center rounded-md transition-colors hover:bg-muted md:hidden"
               onClick={() => setMobileOpen((open) => !open)}
               type="button"
             >
@@ -89,10 +81,10 @@ export default function Header() {
         </div>
 
         {mobileOpen && (
-          <nav className="flex flex-col gap-1 border-t border-white/10 py-3 md:hidden" aria-label="Mobile navigation">
+          <nav className="flex flex-col gap-1 border-t border-border py-3 md:hidden" aria-label="Mobile navigation">
             {links.map((link) => (
               <Link
-                className="rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-white/10"
+                className="rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted"
                 href={link.href}
                 key={link.href}
                 onClick={() => setMobileOpen(false)}
@@ -103,7 +95,7 @@ export default function Header() {
             {user ? (
               <>
                 <Link
-                  className="rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-white/10"
+                  className="rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted"
                   href="/myorder"
                   onClick={() => setMobileOpen(false)}
                 >
@@ -111,7 +103,7 @@ export default function Header() {
                 </Link>
                 {user.role === "ADMIN" && user.email.toLowerCase().endsWith("@cloudanalogy.com") && (
                   <Link
-                    className="rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-white/10"
+                    className="rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted"
                     href="/dashboard"
                     onClick={() => setMobileOpen(false)}
                   >
@@ -121,7 +113,7 @@ export default function Header() {
                 <button
                   type="button"
                   disabled={isSigningOut}
-                  className="rounded-md px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-white/10 disabled:opacity-50"
+                  className="rounded-md px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-muted disabled:opacity-50"
                   onClick={signOut}
                 >
                   {isSigningOut ? "Signing out…" : "Sign out"}
@@ -129,7 +121,7 @@ export default function Header() {
               </>
             ) : (
               <Link
-                className="rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-white/10"
+                className="rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted"
                 href="/login"
                 onClick={() => setMobileOpen(false)}
               >
@@ -137,7 +129,7 @@ export default function Header() {
               </Link>
             )}
             <ThemeToggle
-              className="flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-white/10"
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-muted"
               iconClassName="size-4"
               showLabel
             />

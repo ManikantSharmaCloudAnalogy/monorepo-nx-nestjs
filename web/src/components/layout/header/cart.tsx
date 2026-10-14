@@ -100,17 +100,21 @@ export default function Cart() {
     items,
     totalItems,
     subtotal,
+    hasHydrated,
     incrementQuantity,
     decrementQuantity,
     removeFromCart,
     clearCart,
   } = useCart();
   const previousTotalItems = useRef(totalItems);
+  const hasSeenHydration = useRef(false);
 
   useEffect(() => {
-    if (totalItems > previousTotalItems.current) setOpen(true);
+    if (!hasHydrated) return;
+    if (hasSeenHydration.current && totalItems > previousTotalItems.current) setOpen(true);
     previousTotalItems.current = totalItems;
-  }, [totalItems]);
+    hasSeenHydration.current = true;
+  }, [hasHydrated, totalItems]);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -118,7 +122,7 @@ export default function Cart() {
         type="button"
         aria-label="Shopping cart"
         aria-expanded={open}
-        className="relative inline-flex size-10 items-center justify-center rounded-md transition-colors hover:bg-white/10"
+        className="relative inline-flex size-10 items-center justify-center rounded-md transition-colors hover:bg-muted"
         onClick={() => setOpen(true)}
       >
         <ShoppingCart className="size-5" aria-hidden="true" />
@@ -178,7 +182,7 @@ export default function Cart() {
                 <span>{formatPrice(subtotal)}</span>
               </div>
               <Link
-                href="/cart"
+                href="/checkout"
                 onClick={() => setOpen(false)}
                 className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
               >

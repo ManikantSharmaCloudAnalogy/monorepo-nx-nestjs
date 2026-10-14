@@ -4,10 +4,10 @@ import { baseQueryWithReauth } from "./base.query";
 export interface Review {
   _id?: string;
   posterId: string;
-  userId?: string;
+  userId?: string | { _id?: string; name?: string; email?: string };
   rating: number;
   comment?: string;
-  images?: string[];
+  images?: { url: string; public_id: string; format?: string }[];
   createdAt?: string;
   updatedAt?: string;
 }
@@ -24,12 +24,17 @@ export interface GetProductReviewsParams {
 export interface GetProductReviewsResponse {
   reviews: Review[];
   pagination: {
-    page: number;
+    CurrentPage: number;
     limit: number;
-    total: number;
-    pages: number;
-    hasNext: boolean;
-    hasPrev: boolean;
+    totalReviews: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+  };
+  stats: {
+    averagerating: number;
+    totalReviews: number;
+    ratingDistribution: Record<number, number>;
   };
 }
 
