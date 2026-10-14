@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ReduxProvider, ThemeProvider } from "@/providers";
 import Header from "@/components/layout/header/header";
+import Footer from "@/components/layout/footer";
 import { Toaster } from "@/components/ui/sonner";
 
 const geistSans = Geist({
@@ -31,10 +32,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ReduxProvider>
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
             <Header />
-          {children}
-          <Toaster />
+            {children}
+            <Footer />
+            <Toaster />
           </ThemeProvider>
-          
         </ReduxProvider>
       </body>
     </html>
