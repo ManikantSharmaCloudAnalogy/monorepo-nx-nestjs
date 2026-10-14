@@ -1,22 +1,8 @@
+import { CartItem, CartState } from "@/types/header-types";
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
-export interface CartItem {
-  id: string;
-  title: string;
-  price: number;
-  quantity: number;
-  imageUrl?: string;
-  stock: number;
-  dimensions?: string;
-  material?: string;
-  posterId?: string;
-}
 
-export interface CartState {
-  items: CartItem[];
-  totalItems: number;
-  subtotal: number;
-}
+
 
 const initialState: CartState = {
   items: [],

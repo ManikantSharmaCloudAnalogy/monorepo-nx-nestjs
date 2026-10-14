@@ -1,5 +1,89 @@
+"use client";
+
+import Script from "next/script";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { useLoginWithGoogleMutation } from "@/store/api/auth.api";
+
+type GoogleCredentialResponse = { credential?: string };
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (options: {
+            client_id: string;
+            callback: (response: GoogleCredentialResponse) => void;
+            auto_select?: boolean;
+          }) => void;
+          renderButton: (
+            parent: HTMLElement,
+            options: {
+              theme: "outline";
+              size: "large";
+              text: "continue_with";
+              shape: "rectangular";
+              width: number;
+              logo_alignment: "center";
+            },
+          ) => void;
+        };
+      };
+    };
+  }
+}
+
 export default function LoginPage() {
+  const router = useRouter();
+  const googleButtonRef = useRef<HTMLDivElement>(null);
+  const [googleScriptReady, setGoogleScriptReady] = useState(false);
+  const [loginWithGoogle, { isLoading }] = useLoginWithGoogleMutation();
+  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+
+  useEffect(() => {
+    const buttonContainer = googleButtonRef.current;
+    if (!googleScriptReady || !googleClientId || !buttonContainer || !window.google) return;
+
+    window.google.accounts.id.initialize({
+      client_id: googleClientId,
+      callback: async ({ credential }) => {
+        if (!credential) {
+          toast.error("Google sign-in did not return a credential. Please try again.");
+          return;
+        }
+
+        try {
+          await loginWithGoogle(credential).unwrap();
+          toast.success("You are signed in.");
+          router.replace("/");
+        } catch (error) {
+          const apiError = error as { data?: { message?: string }; error?: string };
+          toast.error(apiError.data?.message ?? apiError.error ?? "Google sign-in failed. Please try again.");
+        }
+      },
+    });
+
+    buttonContainer.replaceChildren();
+    window.google.accounts.id.renderButton(buttonContainer, {
+      theme: "outline",
+      size: "large",
+      text: "continue_with",
+      shape: "rectangular",
+      width: Math.min(buttonContainer.clientWidth, 480),
+      logo_alignment: "center",
+    });
+  }, [googleClientId, googleScriptReady, loginWithGoogle, router]);
+
   return (
+    <>
+      <Script
+        src="https://accounts.google.com/gsi/client"
+        strategy="afterInteractive"
+        onLoad={() => setGoogleScriptReady(true)}
+        onError={() => toast.error("Could not load Google sign-in. Please refresh and try again.")}
+      />
     <main className="relative flex h-[calc(100svh-4rem)] min-h-0 flex-none items-center justify-center overflow-hidden bg-[#f4f2e9] p-3 text-[#192b27] sm:p-5">
       <div
         aria-hidden="true"
@@ -48,30 +132,24 @@ export default function LoginPage() {
             Continue securely with your Google account.
           </p>
 
-          <button
-            className="mt-5 flex h-11 w-full shrink-0 items-center justify-center gap-3 border border-[#bfc9bf] bg-white px-4 text-sm font-medium transition-colors hover:bg-[#f2f4ef] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#174b3c] sm:mt-8 sm:h-12"
-            type="button"
-          >
-            <svg aria-hidden="true" className="size-5 shrink-0" viewBox="0 0 48 48">
-              <path
-                fill="#4285F4"
-                d="M43.6 20.1H42V20H24v8h11.3A12 12 0 0 1 13 32.1l-6.6 5.1A20 20 0 0 0 44 24c0-1.3-.1-2.6-.4-3.9Z"
+          <div className="relative mt-5 flex min-h-11 w-full items-center justify-center sm:mt-8 sm:min-h-12">
+            {googleClientId ? (
+              <div
+                ref={googleButtonRef}
+                aria-label="Continue with Google"
+                className={`flex w-full justify-center ${isLoading ? "pointer-events-none opacity-60" : ""}`}
               />
-              <path
-                fill="#34A853"
-                d="M24 44c5.4 0 10-1.8 13.4-4.8l-6.5-5.1A12 12 0 0 1 13 32.1l-6.6 5.1A20 20 0 0 0 24 44Z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M13 32.1a12 12 0 0 1 0-16.2l-6.6-5.1a20 20 0 0 0 0 26.4l6.6-5.1Z"
-              />
-              <path
-                fill="#EA4335"
-                d="M24 12a10.9 10.9 0 0 1 7.7 3l5.8-5.8A19.4 19.4 0 0 0 24 4 20 20 0 0 0 6.4 10.8l6.6 5.1A12 12 0 0 1 24 12Z"
-              />
-            </svg>
-            Continue with Google
-          </button>
+            ) : (
+              <p className="text-center text-sm text-red-700">
+                Google sign-in is not configured. Set NEXT_PUBLIC_GOOGLE_CLIENT_ID.
+              </p>
+            )}
+            {isLoading && (
+              <span className="absolute inset-0 flex items-center justify-center bg-white/70 text-sm text-[#174b3c]" role="status">
+                Signing in…
+              </span>
+            )}
+          </div>
 
           <p className="mt-4 border-t border-[#dce1d8] pt-3 text-[10px] leading-4 text-[#77817b] sm:mt-8 sm:pt-5 sm:text-xs sm:leading-5">
             By continuing, you agree to use Poster Parlour in accordance with our terms and privacy policy.
@@ -79,5 +157,6 @@ export default function LoginPage() {
         </div>
       </section>
     </main>
+    </>
   );
 }

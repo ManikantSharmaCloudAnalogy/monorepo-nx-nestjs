@@ -1,26 +1,11 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import { authApi } from "../api/auth.api";
-
-export type AuthUser = {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-};
+import type { AuthUser } from "../api/auth.api";
 
 export type AuthInitialState = {
   user: AuthUser | null;
   accessToken: string | null;
   isAuthenticated: boolean;
-};
-
-type ApiResponse<T> = {
-  data: T;
-};
-
-type LoginResponse = {
-  user: AuthUser;
-  accessToken: string;
 };
 
 const initialState: AuthInitialState = {
@@ -51,9 +36,8 @@ const authSlice = createSlice({
     builder.addMatcher(
       authApi.endpoints.loginWithGoogle.matchFulfilled,
       (state, action) => {
-        const userData = (action.payload as ApiResponse<LoginResponse>).data;
-        state.user = userData.user;
-        state.accessToken = userData.accessToken;
+        state.user = action.payload.user;
+        state.accessToken = action.payload.accessToken;
         state.isAuthenticated = true;
       },
     );
@@ -70,17 +54,14 @@ const authSlice = createSlice({
     builder.addMatcher(
       authApi.endpoints.refreshToken.matchFulfilled,
       (state, action) => {
-        const refreshData = (
-          action.payload as ApiResponse<{ accessToken: string }>
-        ).data;
-        state.accessToken = refreshData.accessToken;
+        state.accessToken = action.payload.accessToken;
       },
     );
 
     builder.addMatcher(
       authApi.endpoints.getCurrentUser.matchFulfilled,
       (state, action) => {
-        state.user = (action.payload as ApiResponse<AuthUser>).data;
+        state.user = action.payload;
         state.isAuthenticated = true;
       },
     );

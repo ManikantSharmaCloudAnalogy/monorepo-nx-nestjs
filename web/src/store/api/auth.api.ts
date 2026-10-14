@@ -1,12 +1,28 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQueryWithReauth, resetRefreshState } from "./base.query";
 
+export type AuthUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+};
+
+export type GoogleLoginResponse = {
+  user: AuthUser;
+  accessToken: string;
+};
+
+export type RefreshTokenResponse = {
+  accessToken: string;
+};
+
 export const authApi = createApi({
   reducerPath: "authApi",
   baseQuery: baseQueryWithReauth,
   tagTypes: ["User"],
   endpoints: (builder) => ({
-    loginWithGoogle: builder.mutation<unknown, string>({
+    loginWithGoogle: builder.mutation<GoogleLoginResponse, string>({
       query: (idToken) => ({
         url: "/auth/google/login",
         method: "POST",
@@ -22,18 +38,17 @@ export const authApi = createApi({
         }
       },
     }),
-    refreshToken: builder.mutation<unknown, void>({
+    refreshToken: builder.mutation<RefreshTokenResponse, void>({
       query: () => ({
         url: "/auth/google/refresh",
         method: "POST",
       }),
     }),
-    logout: builder.mutation<unknown, void>({
+    logout: builder.mutation<{ message: string }, void>({
       query: () => ({
         url: "/auth/google/logout",
         method: "POST",
       }),
-      invalidatesTags: ["User"],
       async onQueryStarted(_, { dispatch, queryFulfilled }) {
         try {
           await queryFulfilled;
@@ -45,7 +60,7 @@ export const authApi = createApi({
         }
       },
     }),
-    getCurrentUser: builder.query<unknown, void>({
+    getCurrentUser: builder.query<AuthUser, void>({
       query: () => "/auth/google/me",
       providesTags: ["User"],
     }),
