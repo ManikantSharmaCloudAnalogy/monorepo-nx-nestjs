@@ -6,17 +6,16 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Menu,
-  Moon,
-  Sun,
-  UserRound,
   X,
 } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import type { AppDispatch, RootState } from "@/store/slices";
 import { authApi, useLogoutMutation } from "@/store/api/auth.api";
 import Logo from "@/components/ui/logo";
+import ThemeToggle from "@/components/theme/theme-toggle";
 import Navigation from "@/components/layout/header/navigation";
 import Cart from "@/components/layout/header/cart";
+import Profile from "@/components/layout/header/profile";
 
 const links = [
   { label: "Home", href: "/" },
@@ -26,8 +25,6 @@ const links = [
 
 export default function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [dark, setDark] = useState(false);
   const user = useSelector((state: RootState) => state.auth.user);
   const dispatch = useDispatch<AppDispatch>();
   const router = useRouter();
@@ -42,19 +39,12 @@ export default function Header() {
   const signOut = async () => {
     try {
       await logout().unwrap();
-      setProfileOpen(false);
       setMobileOpen(false);
       toast.success("You have been signed out.");
       router.push("/");
     } catch {
       toast.error("Could not sign out. Please try again.");
     }
-  };
-
-  const toggleTheme = () => {
-    const nextDark = !dark;
-    setDark(nextDark);
-    document.documentElement.classList.toggle("dark", nextDark);
   };
 
   return (
@@ -70,60 +60,12 @@ export default function Header() {
           <div className="flex items-center gap-2">
             <Cart />
 
-            <button
-              aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+            <ThemeToggle
               className="hidden size-10 items-center justify-center rounded-md transition-colors hover:bg-white/10 md:inline-flex"
-              onClick={toggleTheme}
-              type="button"
-            >
-              {dark ? <Sun className="size-5" /> : <Moon className="size-5" />}
-            </button>
+            />
 
-            <div className="relative hidden md:block">
-              {user ? (
-                <>
-                  <button
-                    type="button"
-                    aria-label={`Account menu: ${user.name}`}
-                    aria-expanded={profileOpen}
-                    className="inline-flex size-10 items-center justify-center rounded-md transition-colors hover:bg-white/10"
-                    onClick={() => setProfileOpen((open) => !open)}
-                  >
-                    <UserRound className="size-5" />
-                  </button>
-                  {profileOpen && (
-                    <div className="absolute right-0 top-full z-50 mt-2 w-60 rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg">
-                      <div className="border-b px-3 py-2">
-                        <p className="truncate text-sm font-semibold">{user.name}</p>
-                        <p className="truncate text-xs text-muted-foreground">{user.email}</p>
-                      </div>
-                      <Link
-                        href="/myorder"
-                        onClick={() => setProfileOpen(false)}
-                        className="block rounded-md px-3 py-2 text-sm hover:bg-muted"
-                      >
-                        My account
-                      </Link>
-                      <button
-                        type="button"
-                        disabled={isSigningOut}
-                        onClick={signOut}
-                        className="w-full rounded-md px-3 py-2 text-left text-sm text-destructive hover:bg-muted disabled:opacity-50"
-                      >
-                        {isSigningOut ? "Signing out…" : "Sign out"}
-                      </button>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <Link
-                  aria-label="Sign in"
-                  className="inline-flex size-10 items-center justify-center rounded-md transition-colors hover:bg-white/10"
-                  href="/login"
-                >
-                  <UserRound className="size-5" />
-                </Link>
-              )}
+            <div className="hidden md:block">
+              <Profile user={user} isSigningOut={isSigningOut} onSignOut={signOut} />
             </div>
 
             <button
@@ -177,14 +119,11 @@ export default function Header() {
                 Sign in
               </Link>
             )}
-            <button
+            <ThemeToggle
               className="flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-white/10"
-              onClick={toggleTheme}
-              type="button"
-            >
-              {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-              {dark ? "Light mode" : "Dark mode"}
-            </button>
+              iconClassName="size-4"
+              showLabel
+            />
           </nav>
         )}
       </div>

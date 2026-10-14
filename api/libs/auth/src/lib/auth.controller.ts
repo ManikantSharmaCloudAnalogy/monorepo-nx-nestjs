@@ -50,14 +50,17 @@ export class GoogleAuthController {
   @Post('refresh')
   @Public()
   @HttpCode(HttpStatus.OK)
-  async refresh(@Req() req: RequestWithCookies) {
+  async refresh(
+    @Req() req: RequestWithCookies,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const token = req.cookies?.refreshToken;
 
     if (!token) {
       throw new UnauthorizedException('No refresh token provided');
     }
 
-    const result = await this.GoogleauthService.refreshAccessToken(token);
+    const result = await this.GoogleauthService.refreshAccessToken(token, res);
     return result;
   }
 @Auth()
@@ -65,7 +68,7 @@ export class GoogleAuthController {
   async getCurrentUser(@CurrentUser() user: AuthenticatedUser) {
     return user;
   }
-@Auth()
+  @Public()
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   async logout(@Res({ passthrough: true }) res: Response) {

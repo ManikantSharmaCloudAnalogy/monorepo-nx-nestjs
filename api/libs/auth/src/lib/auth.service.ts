@@ -90,21 +90,28 @@ export class AuthService {
         return { accessToken, refreshToken };
     }
 
+    private getCookieOptions() {
+        return {
+            httpOnly: true,
+            secure: this.config.isProduction,
+            sameSite: this.config.isProduction ? 'strict' as const : 'lax' as const,
+            path: '/',
+        };
+    }
+
+    private setAccessTokenCookie(res: Response, accessToken: string): void {
+        res.cookie('accessToken', accessToken, {
+            ...this.getCookieOptions(),
+            maxAge: 15 * 60 * 1000,
+        });
+    }
+
     setCookies(res: Response, accessToken: string, refreshToken: string): void {
         res.cookie('refreshToken', refreshToken, {
-            httpOnly: true,
-            secure: this.config.isProduction,
-            sameSite: this.config.isProduction ? 'strict' : 'lax',
+            ...this.getCookieOptions(),
             maxAge: 15 * 60 * 60 * 1000,
-            path: '/',
         });
-          res.cookie('accessToken', accessToken, {
-            httpOnly: true,
-            secure: this.config.isProduction,
-            sameSite: this.config.isProduction ? 'strict' : 'lax',
-                maxAge: 15 * 60 * 1000,
-            path: '/',
-        });
+        this.setAccessTokenCookie(res, accessToken);
     }
 async loginWithGoogle(idToken: string, res: Response): Promise<AuthResponse> {
         const googlePayload = await this.verifyGoogleToken(idToken);
@@ -148,17 +155,17 @@ async loginWithGoogle(idToken: string, res: Response): Promise<AuthResponse> {
     }
 
     async logout(res: Response): Promise<{ message: string }> {
-        res.clearCookie('refreshToken', {
-            httpOnly: true,
-            secure: this.config.isProduction,
-            sameSite: 'strict',
-            path: '/',
-        });
+        const cookieOptions = this.getCookieOptions();
+        res.clearCookie('refreshToken', cookieOptions);
+        res.clearCookie('accessToken', cookieOptions);
 
         return { message: 'Logged out successfully' };
     }
 
-    async refreshAccessToken(refreshToken: string): Promise<{ accessToken: string }> {
+    async refreshAccessToken(
+        refreshToken: string,
+        res: Response,
+    ): Promise<{ accessToken: string }> {
         try {
             const refreshTokenSecret = this.authConfig.jwtRefreshTokenSecret;
             if (!refreshTokenSecret) {
@@ -193,6 +200,7 @@ async loginWithGoogle(idToken: string, res: Response): Promise<AuthResponse> {
                 expiresIn: this.authConfig.jwtAccessTokenExpiry as JwtSignOptions['expiresIn'],
             });
 
+            this.setAccessTokenCookie(res, accessToken);
             return { accessToken };
         } catch (error) {
             throw new UnauthorizedException('Invalid Refresh Token');

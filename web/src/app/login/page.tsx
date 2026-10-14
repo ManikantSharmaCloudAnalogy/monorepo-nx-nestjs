@@ -1,89 +1,47 @@
 "use client";
 
-import Script from "next/script";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { GoogleLogin, GoogleOAuthProvider, type CredentialResponse } from "@react-oauth/google";
 import { useLoginWithGoogleMutation } from "@/store/api/auth.api";
-
-type GoogleCredentialResponse = { credential?: string };
-
-declare global {
-  interface Window {
-    google?: {
-      accounts: {
-        id: {
-          initialize: (options: {
-            client_id: string;
-            callback: (response: GoogleCredentialResponse) => void;
-            auto_select?: boolean;
-          }) => void;
-          renderButton: (
-            parent: HTMLElement,
-            options: {
-              theme: "outline";
-              size: "large";
-              text: "continue_with";
-              shape: "rectangular";
-              width: number;
-              logo_alignment: "center";
-            },
-          ) => void;
-        };
-      };
-    };
-  }
-}
 
 export default function LoginPage() {
   const router = useRouter();
   const googleButtonRef = useRef<HTMLDivElement>(null);
-  const [googleScriptReady, setGoogleScriptReady] = useState(false);
+  const [googleButtonWidth, setGoogleButtonWidth] = useState(320);
   const [loginWithGoogle, { isLoading }] = useLoginWithGoogleMutation();
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
   useEffect(() => {
     const buttonContainer = googleButtonRef.current;
-    if (!googleScriptReady || !googleClientId || !buttonContainer || !window.google) return;
+    if (!buttonContainer) return;
 
-    window.google.accounts.id.initialize({
-      client_id: googleClientId,
-      callback: async ({ credential }) => {
-        if (!credential) {
-          toast.error("Google sign-in did not return a credential. Please try again.");
-          return;
-        }
-
-        try {
-          await loginWithGoogle(credential).unwrap();
-          toast.success("You are signed in.");
-          router.replace("/");
-        } catch (error) {
-          const apiError = error as { data?: { message?: string }; error?: string };
-          toast.error(apiError.data?.message ?? apiError.error ?? "Google sign-in failed. Please try again.");
-        }
-      },
+    const observer = new ResizeObserver(([entry]) => {
+      setGoogleButtonWidth(Math.min(Math.floor(entry.contentRect.width), 480));
     });
+    observer.observe(buttonContainer);
 
-    buttonContainer.replaceChildren();
-    window.google.accounts.id.renderButton(buttonContainer, {
-      theme: "outline",
-      size: "large",
-      text: "continue_with",
-      shape: "rectangular",
-      width: Math.min(buttonContainer.clientWidth, 480),
-      logo_alignment: "center",
-    });
-  }, [googleClientId, googleScriptReady, loginWithGoogle, router]);
+    return () => observer.disconnect();
+  }, []);
+
+  const handleGoogleSuccess = async ({ credential }: CredentialResponse) => {
+    if (!credential) {
+      toast.error("Google sign-in did not return a credential. Please try again.");
+      return;
+    }
+
+    try {
+      await loginWithGoogle(credential).unwrap();
+      toast.success("You are signed in.");
+      router.replace("/");
+    } catch (error) {
+      const apiError = error as { data?: { message?: string }; error?: string };
+      toast.error(apiError.data?.message ?? apiError.error ?? "Google sign-in failed. Please try again.");
+    }
+  };
 
   return (
-    <>
-      <Script
-        src="https://accounts.google.com/gsi/client"
-        strategy="afterInteractive"
-        onLoad={() => setGoogleScriptReady(true)}
-        onError={() => toast.error("Could not load Google sign-in. Please refresh and try again.")}
-      />
     <main className="relative flex h-[calc(100svh-4rem)] min-h-0 flex-none items-center justify-center overflow-hidden bg-[#f4f2e9] p-3 text-[#192b27] sm:p-5">
       <div
         aria-hidden="true"
@@ -136,9 +94,24 @@ export default function LoginPage() {
             {googleClientId ? (
               <div
                 ref={googleButtonRef}
-                aria-label="Continue with Google"
                 className={`flex w-full justify-center ${isLoading ? "pointer-events-none opacity-60" : ""}`}
-              />
+              >
+                <GoogleOAuthProvider
+                  clientId={googleClientId}
+                  onScriptLoadError={() => toast.error("Could not load Google sign-in. Please refresh and try again.")}
+                >
+                  <GoogleLogin
+                    onSuccess={handleGoogleSuccess}
+                    onError={() => toast.error("Google sign-in failed. Please try again.")}
+                    theme="outline"
+                    size="large"
+                    text="continue_with"
+                    shape="rectangular"
+                    width={googleButtonWidth}
+                    logo_alignment="center"
+                  />
+                </GoogleOAuthProvider>
+              </div>
             ) : (
               <p className="text-center text-sm text-red-700">
                 Google sign-in is not configured. Set NEXT_PUBLIC_GOOGLE_CLIENT_ID.
@@ -157,6 +130,5 @@ export default function LoginPage() {
         </div>
       </section>
     </main>
-    </>
   );
 }

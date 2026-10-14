@@ -4,9 +4,25 @@ import {
 	type FetchBaseQueryError,
 	fetchBaseQuery,
 } from "@reduxjs/toolkit/query";
-import { clearAuth } from "../slices/auth.slice";
+import { clearAuth, setAccessToken } from "../slices/auth.slice";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
+
+const getAccessToken = (response: unknown): string | null => {
+	if (!response || typeof response !== "object") return null;
+
+	const payload = "data" in response ? response.data : response;
+	if (
+		!payload ||
+		typeof payload !== "object" ||
+		!("accessToken" in payload) ||
+		typeof payload.accessToken !== "string"
+	) {
+		return null;
+	}
+
+	return payload.accessToken;
+};
 
 export const baseQuery = fetchBaseQuery({
 	baseUrl: API_BASE_URL,
@@ -44,12 +60,14 @@ export const baseQueryWithReauth: BaseQueryFn<
 						extraOptions,
 					);
 
-					if (refreshResult.error || !refreshResult.data) {
+					const accessToken = getAccessToken(refreshResult.data);
+					if (refreshResult.error || !accessToken) {
 						refreshFailed = true;
 						api.dispatch(clearAuth());
 						return false;
 					}
 
+					api.dispatch(setAccessToken(accessToken));
 					refreshFailed = false;
 					return true;
 				} catch {

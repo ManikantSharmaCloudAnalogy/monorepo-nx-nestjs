@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { ReduxProvider } from "@/providers";
+import { ReduxProvider, ThemeProvider } from "@/providers";
 import Header from "@/components/layout/header/header";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -24,13 +24,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full overflow-x-clip antialiased`}
     >
       <body className="min-h-full flex flex-col overflow-x-clip">
         <ReduxProvider>
-          <Header />
+          <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+            <Header />
           {children}
           <Toaster />
+          </ThemeProvider>
+          
         </ReduxProvider>
       </body>
     </html>
