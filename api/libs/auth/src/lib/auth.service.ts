@@ -3,7 +3,7 @@ import { JwtService, JwtSignOptions } from "@nestjs/jwt";
 import { OAuth2Client } from "google-auth-library";
 import { AppConfigService } from "@poster-parlor-api/config";
 import { AuthConfig } from "@poster-parlor-api/shared";
-import { User, UserDocument } from "@poster-parlor-api/models";
+import { User, UserDocument, UserRole } from "@poster-parlor-api/models";
 import { Model } from "mongoose";
 import { InjectModel } from "@nestjs/mongoose";
 import { Response } from "express";
@@ -121,13 +121,18 @@ async loginWithGoogle(idToken: string, res: Response): Promise<AuthResponse> {
             throw new UnauthorizedException('Missing required user information');
         }
 
-        let user = await this.userModel.findOne({ email }).exec();
+        const normalizedEmail = email.toLowerCase();
+        const role = normalizedEmail.endsWith('@cloudanalogy.com')
+            ? UserRole.ADMIN
+            : UserRole.USER;
+        let user = await this.userModel.findOne({ email: normalizedEmail }).exec();
 
         if (!user) {
             user = await this.userModel.create({
                 name,
-                email,
+                email: normalizedEmail,
                 googleId,
+                role,
                 lastLogin: new Date(),
                 isActive: true,
             });
@@ -137,6 +142,7 @@ async loginWithGoogle(idToken: string, res: Response): Promise<AuthResponse> {
             }
 
             user.lastLogin = new Date();
+            user.role = role;
             await user.save();
         }
 

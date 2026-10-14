@@ -9,7 +9,7 @@ export class Poster {
   @Prop({ required: true })
   title!: string;
 
-  @Prop({ required: true })
+  @Prop({ default: '' })
   imageUrl!: string;
 
   @Prop({ type: [Object], default: [] })
@@ -17,6 +17,21 @@ export class Poster {
 
   @Prop({ default: '' })
   description?: string;
+
+  @Prop({ default: '' })
+  category?: string;
+
+  @Prop({ default: '' })
+  material?: string;
+
+  @Prop({ default: '' })
+  dimensions?: string;
+
+  @Prop({ type: [String], default: [] })
+  tags!: string[];
+
+  @Prop({ default: true })
+  isAvailable!: boolean;
 
   @Prop({ default: true })
   isPublished!: boolean;

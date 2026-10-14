@@ -7,6 +7,8 @@ import type { ProfileProps } from "@/types/profile-type";
 
 export default function Profile({ user, isSigningOut, onSignOut }: ProfileProps) {
   const [profileOpen, setProfileOpen] = useState(false);
+  const isAdmin =
+    user?.role === "ADMIN" && user.email.toLowerCase().endsWith("@cloudanalogy.com");
 
   if (!user) {
     return (
@@ -44,6 +46,15 @@ export default function Profile({ user, isSigningOut, onSignOut }: ProfileProps)
           >
             My account
           </Link>
+          {isAdmin && (
+            <Link
+              href="/dashboard"
+              onClick={() => setProfileOpen(false)}
+              className="block rounded-md px-3 py-2 text-sm font-medium hover:bg-muted"
+            >
+              Admin panel
+            </Link>
+          )}
           <button
             type="button"
             disabled={isSigningOut}

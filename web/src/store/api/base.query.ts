@@ -4,7 +4,6 @@ import {
 	type FetchBaseQueryError,
 	fetchBaseQuery,
 } from "@reduxjs/toolkit/query";
-import { clearAuth, setAccessToken } from "../slices/auth.slice";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -47,7 +46,7 @@ export const baseQueryWithReauth: BaseQueryFn<
 
 	if (result.error?.status === 401) {
 		if (refreshFailed) {
-			api.dispatch(clearAuth());
+			api.dispatch({ type: "auth/clearAuth" });
 			return result;
 		}
 
@@ -63,16 +62,16 @@ export const baseQueryWithReauth: BaseQueryFn<
 					const accessToken = getAccessToken(refreshResult.data);
 					if (refreshResult.error || !accessToken) {
 						refreshFailed = true;
-						api.dispatch(clearAuth());
+						api.dispatch({ type: "auth/clearAuth" });
 						return false;
 					}
 
-					api.dispatch(setAccessToken(accessToken));
+					api.dispatch({ type: "auth/setAccessToken", payload: accessToken });
 					refreshFailed = false;
 					return true;
 				} catch {
 					refreshFailed = true;
-					api.dispatch(clearAuth());
+					api.dispatch({ type: "auth/clearAuth" });
 					return false;
 				}
 			})().finally(() => {

@@ -35,7 +35,7 @@ function parseOptionalNumber(value?: string): number | undefined {
 export class InventoryController {
   constructor(private readonly inventoryService: InventoryService) {}
   @Post()
-  @Auth()
+  @Auth(UserRole.ADMIN)
   @UseInterceptors(FileFieldsInterceptor([{ name: 'images', maxCount: 5 }]))
   async createInventoryItem(
     @UploadedFiles() files: { images?: FileStructure[] },

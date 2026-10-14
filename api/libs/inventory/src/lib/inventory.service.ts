@@ -48,6 +48,7 @@ export class InventoryService {
 
       const newInventoryItem = {
         ...itemDetails,
+        imageUrl: imageResult[0]?.url ?? '',
         images: imageResult,
       };
 
@@ -166,10 +167,12 @@ return items;
     }
 
     let uploadedImages: UploadApiResponse[] = [];
-    let imagesToCleanup: string[] = [];
+    let updateSaved = false;
 
     try {
-      let finalImages = [...existingPoster.images] ;
+      const existingImages = existingPoster.images ?? [];
+      let finalImages = [...existingImages];
+      const removedImageIds: string[] = [];
 
       const hasImageUpdates =
         newImages.length > 0 ||
@@ -183,17 +186,19 @@ return items;
           updatedDetails.imagesToDelete.length > 0
         ) {
        const    imagesToDelete = updatedDetails.imagesToDelete;
-          await this.cloudinaryService.deleteMultipleImages(imagesToDelete);
-        
+          removedImageIds.push(
+            ...finalImages
+              .filter((image) => imagesToDelete.includes(image.public_id))
+              .map((image) => image.public_id),
+          );
       finalImages = finalImages.filter(
         (img) => !imagesToDelete.includes(img.public_id),
       );
     }
       //hgandle new image upload 
       if(newImages.length>0){
-       let  uploadImages= await this.cloudinaryService.uploadMultipleImages(newImages);
-       let  imageToCleanUp= uploadedImages.map((img)=>img.public_id);
-        const newImageObject:PosterImage[]=uploadedImages.map((res)=>({
+      uploadedImages = await this.cloudinaryService.uploadMultipleImages(newImages);
+       const newImageObject:PosterImage[]=uploadedImages.map((res)=>({
           url:res.secure_url,
           public_id:res.public_id,
           format:res.format,
@@ -201,10 +206,7 @@ return items;
           height:res.height,
         }));
         if(updatedDetails.imageAction==='replace'){
-          const oldPublicIds= finalImages.map((img)=>img.public_id);
-          if(oldPublicIds.length>0){
-           await this.cloudinaryService.deleteMultipleImages(oldPublicIds);
-          }
+          removedImageIds.push(...finalImages.map((img)=>img.public_id));
           finalImages = newImageObject;
         }
         else{
@@ -218,18 +220,29 @@ return items;
       }
     }
     const {...posterField} = updatedDetails;
-    const updatedData:Partial<Poster>={
-  ...posterField
-    }
+    delete posterField.imageAction;
+    delete posterField.imagesToDelete;
+    const updatedData:Partial<Poster>={...posterField};
     if(hasImageUpdates){
+      if(finalImages.length===0){
+        throw new ValidationException('At least one image is required');
+      }
       updatedData.images= finalImages;
+      updatedData.imageUrl=finalImages[0].url;
     }
     const updatePoster = await this.posterModel.findByIdAndUpdate(id,updatedData, {new:true,runValidators:true});
+    if(!updatePoster){
+      throw new NotFoundException('inventory item not found', { itemId: id });
+    }
+    updateSaved = true;
+    const uniqueRemovedIds=[...new Set(removedImageIds.filter(Boolean))];
+    if(uniqueRemovedIds.length>0){
+      await Promise.allSettled([this.cloudinaryService.deleteMultipleImages(uniqueRemovedIds)]);
+    }
     return updatePoster;
    } catch (error) {
-      if(imagesToCleanup.length>0){
-        await this.cloudinaryService.deleteMultipleImages(imagesToCleanup);
-
+      if(!updateSaved && uploadedImages.length>0){
+        await this.cloudinaryService.deleteMultipleImages(uploadedImages.map((img)=>img.public_id));
       }
       throw new CustomHttpException('failed to update poster details',500,'INVENTORY_ERROR',error);
     }
@@ -241,7 +254,7 @@ async getFilters():Promise<FilterResponse>{
   const [categories,materials,dimensions]= await Promise.all([
     this.posterModel.distinct('category').exec(),
     this.posterModel.distinct('material').exec(),
-    this.posterModel.distinct('dimension').exec(),
+    this.posterModel.distinct('dimensions').exec(),
   ]) as [string[], string[], string[]];
   return {
     categories,
@@ -255,7 +268,7 @@ async getFeaturedPosters(limit=8):Promise<Poster[]>{
   return featuredPosters;
 }
 async deleteInventoryItem(id:string):Promise<void>{
-  if(!id  || this.isValidObjectId(id)){
+  if(!id || !this.isValidObjectId(id)){
 throw new BadRequestException('invalid poster id ');
 }
 const itemToDelete= await this.posterModel.findById(id).exec();
@@ -277,7 +290,7 @@ await this.posterModel.findByIdAndDelete(id).exec();
     const query: Record<string, any> = {};
 
     if (filter.isAvailable !== undefined) {
-      query['isAvailable'] = filter.isAvailable;
+      query['isAvailable'] = filter.isAvailable ? { $ne: false } : false;
     }
 
     if (filter.category) {

@@ -2,8 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSelector } from "react-redux";
-import type { RootState } from "@/store/slices";
 import { cn } from "@/lib/utils";
 
 const links = [
@@ -14,16 +12,11 @@ const links = [
 
 export default function Navigation() {
   const pathname = usePathname();
-  const user = useSelector((state: RootState) => state.auth.user);
-  const navigation = [
-    ...links,
-    ...(user?.role === "ADMIN" ? [{ href: "/dashboard", label: "Dashboard" }] : []),
-  ];
 
   return (
     <nav className="hidden md:flex" aria-label="Main navigation">
       <ul className="flex items-center gap-6 lg:gap-8">
-        {navigation.map((item) => {
+        {links.map((item) => {
           const isActive =
             pathname === item.href ||
             (item.href !== "/" && pathname.startsWith(item.href));

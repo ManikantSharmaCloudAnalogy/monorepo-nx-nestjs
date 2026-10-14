@@ -11,6 +11,7 @@ import { CustomHttpException, ForbiddenException } from '@poster-parlor-api/util
 type RequestWithUser = {
   user?: {
     role?: UserRole;
+    email?: string;
   };
 };
 
@@ -42,9 +43,13 @@ export class RoleGuard implements CanActivate {
 
       const hasRole = requiredRole.some((role) => user.role === role);
 
-      if (!hasRole) {
+      const isApprovedAdmin =
+        user.role === UserRole.ADMIN &&
+        user.email?.toLowerCase().endsWith('@cloudanalogy.com');
+
+      if (!hasRole || (requiredRole.includes(UserRole.ADMIN) && !isApprovedAdmin)) {
         throw new ForbiddenException(
-          `Access denied. Required role(s): ${requiredRole.join(', ')}`,
+          'Access denied. Admin access requires an @cloudanalogy.com account.',
         );
       }
 

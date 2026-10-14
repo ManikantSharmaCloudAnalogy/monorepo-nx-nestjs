@@ -128,3 +128,17 @@
     @apply font-sans;
   }
 }
+
+header[data-posters-page="true"] nav a {
+  color: #71717a;
+}
+
+header[data-posters-page="true"] nav a[aria-current="page"],
+header[data-posters-page="true"] nav a:hover {
+  color: #18181b;
+}
+
+header[data-posters-page="true"] a[aria-label="Poster Parlour home"] span {
+  color: #1f2937 !important;
+  text-shadow: none !important;
+}

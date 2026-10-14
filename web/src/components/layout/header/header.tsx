@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Menu,
@@ -25,6 +25,7 @@ const links = [
 
 export default function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const isPostersPage = usePathname() === "/posters";
   const user = useSelector((state: RootState) => state.auth.user);
   const dispatch = useDispatch<AppDispatch>();
   const router = useRouter();
@@ -48,7 +49,14 @@ export default function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-white/10 bg-emerald-950 text-white shadow-lg shadow-emerald-950/20 backdrop-blur supports-[backdrop-filter]:bg-emerald-950/95">
+    <header
+      data-posters-page={isPostersPage ? "true" : undefined}
+      className={`sticky top-0 z-40 w-full border-b backdrop-blur ${
+        isPostersPage
+          ? "border-zinc-200 bg-white/95 text-zinc-900 shadow-sm"
+          : "border-white/10 bg-emerald-950 text-white shadow-lg shadow-emerald-950/20 supports-[backdrop-filter]:bg-emerald-950/95"
+      }`}
+    >
       <div className="container mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
         <div className="flex h-16 min-w-0 items-center justify-between">
           <Link className="flex min-w-0 items-center" href="/" aria-label="Poster Parlor home">
@@ -101,6 +109,15 @@ export default function Header() {
                 >
                   My account
                 </Link>
+                {user.role === "ADMIN" && user.email.toLowerCase().endsWith("@cloudanalogy.com") && (
+                  <Link
+                    className="rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-white/10"
+                    href="/dashboard"
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    Admin panel
+                  </Link>
+                )}
                 <button
                   type="button"
                   disabled={isSigningOut}
