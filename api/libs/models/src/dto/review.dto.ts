@@ -36,14 +36,6 @@ export class ReviewImageDto {
 }
 
 export class CreateReviewDto {
-  @IsMongoId()
-  @IsNotEmpty()
-  userId!: string;
-
-  @IsMongoId()
-  @IsNotEmpty()
-  posterId!: string;
-
   @IsNumber()
   @IsNotEmpty()
   @Min(1)

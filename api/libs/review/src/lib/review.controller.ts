@@ -33,7 +33,7 @@ export class ReviewController {
     @Body() reviewDetails: CreateReviewDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const newImage = files.images || [];
+    const newImage = files?.images || [];
     const userId = user.id;
     const posterId = id;
     const review = await this.reviewService.CreateReview(
@@ -65,6 +65,15 @@ export class ReviewController {
     );
     return updateReview;
   }
+  @Get(':id/mine')
+  @Auth()
+  async getUserReview(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.reviewService.getUserReview(user.id, id);
+  }
+
   @Get(':id')
   @Public()
   async getProductReview(

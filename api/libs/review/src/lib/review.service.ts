@@ -7,6 +7,9 @@ import { InjectModel } from '@nestjs/mongoose';
 import { CloudinaryService } from '@poster-parlor-api/inventory';
 import {
   CreateReviewDto,
+  Order,
+  OrderDocument,
+  OrderStatus,
   Review,
   ReviewDocument,
   ReviewImage,
@@ -28,6 +31,8 @@ export class ReviewService {
     private readonly cloudinaryService: CloudinaryService,
     @InjectModel(Review.name)
     private readonly reviewModel: Model<ReviewDocument>,
+    @InjectModel(Order.name)
+    private readonly orderModel: Model<OrderDocument>,
   ) {}
   //Create Review
   public async CreateReview(
@@ -44,6 +49,15 @@ export class ReviewService {
 
     if (!this.isValidObjectId(userId) || !this.isValidObjectId(posterId)) {
       throw new BadRequestException('Invalid userId and posterId format');
+    }
+
+    const deliveredOrder = await this.orderModel.findOne({
+      'customer.userId': userId,
+      'items.posterId': posterId,
+      status: OrderStatus.DELIVERED,
+    }).exec();
+    if (!deliveredOrder) {
+      throw new ForbiddenException('You can only review posters from delivered orders');
     }
 
     const existingReview = await this.reviewModel.findOne({
@@ -96,6 +110,14 @@ export class ReviewService {
       );
     }
   }
+
+  public async getUserReview(userId: string, posterId: string) {
+    if (!this.isValidObjectId(userId) || !this.isValidObjectId(posterId)) {
+      throw new BadRequestException('Invalid userId and posterId format');
+    }
+    return this.reviewModel.findOne({ userId, posterId }).exec();
+  }
+
   public async updateReview(
     reviewId: string,
     role: UserRole,
@@ -252,6 +274,8 @@ export class ReviewService {
         break;
     }
 
+      const posterIdMatches = [posterId, new mongoose.Types.ObjectId(posterId)];
+
     const [reviews, totalReviews, ratingStats] = await Promise.all([
       this.reviewModel
         .find(filter)
@@ -263,7 +287,7 @@ export class ReviewService {
         .exec(),
         this.reviewModel.countDocuments(filter),
         this.reviewModel.aggregate([{
-          $match:{posterId:new mongoose.Types.ObjectId(posterId)}
+          $match: { posterId: { $in: posterIdMatches } },
           
         },
         {
@@ -278,7 +302,7 @@ export class ReviewService {
       ])
     ]);
 const ratingDistribution= await this.reviewModel.aggregate([
-  {$match:{posterId:new mongoose.Types.ObjectId(posterId)}},
+  { $match: { posterId: { $in: posterIdMatches } } },
   {
     $group:{
      _id:'$rating',

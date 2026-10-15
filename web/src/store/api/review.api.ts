@@ -50,6 +50,13 @@ export const reviewApi = createApi({
   baseQuery: baseQueryWithReauth,
   tagTypes: ["Reviews"],
   endpoints: (builder) => ({
+    getMyReview: builder.query<Review | null, string>({
+      query: (posterId) => `/reviews/${posterId}/mine`,
+      providesTags: (_result, _error, posterId) => [
+        { type: "Reviews", id: posterId },
+      ],
+    }),
+
     getProductReviews: builder.query<
       GetProductReviewsResponse,
       GetProductReviewsParams
@@ -104,6 +111,7 @@ export const reviewApi = createApi({
 });
 
 export const {
+  useGetMyReviewQuery,
   useGetProductReviewsQuery,
   useCreateReviewMutation,
 } = reviewApi;

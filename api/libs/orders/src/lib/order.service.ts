@@ -22,6 +22,8 @@ import { PaginatedOrdersResponse } from '@poster-parlor-api/shared';
 import { Model } from 'mongoose';
 import { PaymentService } from './payment.service';
 
+const AUTO_DELIVERY_DELAY_MS = 30_000;
+
 @Injectable()
 export class OrderService {
   constructor(
@@ -142,6 +144,7 @@ const saveOrder= await order.save();
 if(!saveOrder){
   throw new BadRequestException('failed to create Order');
 }
+this.scheduleAutoDelivery(saveOrder);
 for (const item of validatedItems){
   await this.posterModel.findByIdAndUpdate(item.posterId,{
     $inc:{stock:-item.quantity},
@@ -312,6 +315,7 @@ public async getOrderByUserId(userId:string,page:number=1,limit:number=10):Promi
 if(!this.isValidObjectId(userId)){
   throw new BadRequestException('Invalid userId format');
 }
+await this.deliverOverduePaidOrders(userId);
 const validPage= Math.max(1,page);
 const validLimit= Math.min(50,Math.max(1,limit));
 const skip = (validPage-1)* validLimit;
@@ -327,8 +331,45 @@ return {
     limit:validLimit,
     hasNextPage:validPage<totalPages,hasPrevPage:validPage>1,
   }
+};
 }
+
+private scheduleAutoDelivery(order: OrderDocument): void {
+  if (!order.isPaid || order.paymentDetails.method !== 'ONLINE') return;
+
+  const timer = setTimeout(() => {
+    void this.deliverPaidOrder(order._id.toString()).catch(() => undefined);
+  }, AUTO_DELIVERY_DELAY_MS);
+  timer.unref?.();
 }
+
+private async deliverPaidOrder(orderId: string) {
+  return this.orderModel.findOneAndUpdate(
+    {
+      _id: orderId,
+      isPaid: true,
+      'paymentDetails.method': 'ONLINE',
+      status: { $in: [OrderStatus.PENDING, OrderStatus.PROCESSING, OrderStatus.SHIPPED] },
+      createdAt: { $lte: new Date(Date.now() - AUTO_DELIVERY_DELAY_MS) },
+    },
+    { $set: { status: OrderStatus.DELIVERED } },
+    { new: true },
+  ).exec();
+}
+
+private async deliverOverduePaidOrders(userId: string): Promise<void> {
+  await this.orderModel.updateMany(
+    {
+      'customer.userId': userId,
+      isPaid: true,
+      'paymentDetails.method': 'ONLINE',
+      status: { $in: [OrderStatus.PENDING, OrderStatus.PROCESSING, OrderStatus.SHIPPED] },
+      createdAt: { $lte: new Date(Date.now() - AUTO_DELIVERY_DELAY_MS) },
+    },
+    { $set: { status: OrderStatus.DELIVERED } },
+  ).exec();
+}
+
 public async getOrderById(orderId:string,userId?:string,):Promise<OrderDocument>{
   if(!this.isValidObjectId(orderId)){
     throw new BadRequestException('Invalid OrderId format');

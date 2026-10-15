@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ReduxProvider, ThemeProvider } from "@/providers";
@@ -31,7 +32,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col overflow-x-clip">
         <ReduxProvider>
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-            <Header />
+            <Suspense
+              fallback={
+                <header
+                  aria-hidden="true"
+                  className="sticky top-0 z-40 h-16 w-full border-b border-border bg-emerald-900 shadow-sm"
+                />
+              }
+            >
+              <Header />
+            </Suspense>
             {children}
             <Footer />
             <Toaster />

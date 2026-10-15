@@ -11,13 +11,17 @@ import {
   MapPin,
   PackageCheck,
   ShoppingBag,
+  Star,
   Truck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useGetCurrentUserQuery } from "@/store/api/auth.api";
 import {
+  useCreateReviewMutation,
+  useGetMyReviewQuery,
+} from "@/store/api/review.api";
+import {
   useGetOrdersQuery,
-  useRequestOrderReturnMutation,
   type OrderResponse,
   type OrderStatus,
 } from "@/store/api/order.api";
@@ -65,33 +69,89 @@ const statusLabels: Record<OrderStatus, string> = {
 
 const orderId = (order: OrderResponse) => order._id ?? order.id ?? "Order";
 
+function OrderItemReview({ posterId, canReview }: { posterId: string; canReview: boolean }) {
+  const { data: existingReview, isLoading } = useGetMyReviewQuery(posterId, { skip: !canReview });
+  const [createReview, { isLoading: submitting }] = useCreateReviewMutation();
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState("");
+  const [images, setImages] = useState<File[]>([]);
+  const [isOpen, setIsOpen] = useState(false);
+
+  if (!canReview) return null;
+
+  const submitReview = async () => {
+    try {
+      await createReview({ posterId, rating, comment: comment.trim(), images }).unwrap();
+      setIsOpen(false);
+      toast.success("Your review was submitted.");
+    } catch {
+      toast.error("Your review could not be submitted. Please try again.");
+    }
+  };
+
+  if (isLoading) return <p className="mt-3 text-xs text-muted-foreground">Checking review status…</p>;
+  if (existingReview) {
+    return (
+      <div className="mt-3 border-l-2 border-emerald-600 pl-3">
+        <p className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+          <Star className="size-3.5 fill-current" aria-hidden="true" /> Your rating: {existingReview.rating}/5
+        </p>
+        {existingReview.comment && <p className="mt-1 text-xs text-muted-foreground">{existingReview.comment}</p>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-3">
+      {!isOpen ? (
+        <button type="button" onClick={() => setIsOpen(true)} className="min-h-9 text-xs font-semibold text-emerald-700 underline underline-offset-4 hover:text-emerald-800 dark:text-emerald-400">
+          Rate and review this poster
+        </button>
+      ) : (
+        <div className="space-y-3 border-l-2 border-emerald-600 pl-3">
+          <div className="flex items-center gap-1" role="group" aria-label="Choose a rating">
+            {[1, 2, 3, 4, 5].map((value) => (
+              <button key={value} type="button" onClick={() => setRating(value)} aria-label={`${value} star${value === 1 ? "" : "s"}`} aria-pressed={rating === value} className="inline-flex size-8 items-center justify-center">
+                <Star className={`size-5 ${value <= rating ? "fill-amber-400 text-amber-500" : "text-muted-foreground/50"}`} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+          <label className="block text-xs font-medium" htmlFor={`review-comment-${posterId}`}>Your review</label>
+          <textarea
+            id={`review-comment-${posterId}`}
+            value={comment}
+            maxLength={2000}
+            onChange={(event) => setComment(event.target.value)}
+            rows={3}
+            placeholder="Share what you think about this poster."
+            className="w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
+          />
+          <label className="block text-xs text-muted-foreground" htmlFor={`review-images-${posterId}`}>Photos (up to 5)</label>
+          <input
+            id={`review-images-${posterId}`}
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={(event) => setImages(Array.from(event.target.files ?? []).slice(0, 5))}
+            className="block w-full text-xs text-muted-foreground file:mr-3 file:rounded-sm file:border file:border-border file:bg-background file:px-3 file:py-2 file:text-xs"
+          />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={submitting} onClick={() => void submitReview()} className="min-h-9 bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">
+              {submitting ? "Submitting…" : "Submit review"}
+            </button>
+            <button type="button" disabled={submitting} onClick={() => setIsOpen(false)} className="min-h-9 px-3 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50">Cancel</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function OrderCard({ order }: { order: OrderResponse }) {
   const [showDetails, setShowDetails] = useState(false);
-  const [showReturnForm, setShowReturnForm] = useState(false);
-  const [returnMessage, setReturnMessage] = useState("");
-  const [requestReturn, { isLoading: submittingReturn }] = useRequestOrderReturnMutation();
   const id = orderId(order);
   const itemCount = order.items.reduce((total, item) => total + item.quantity, 0);
   const address = order.shippingAddress;
-  const canRequestReturn = order.status === "DELIVERED" &&
-    order.returnRequest?.status !== "REQUESTED" &&
-    order.returnRequest?.status !== "REFUNDING" &&
-    order.returnRequest?.status !== "REFUNDED";
-
-  const submitReturnRequest = async () => {
-    if (!returnMessage.trim()) {
-      toast.error("Add a short message about the delivery issue.");
-      return;
-    }
-    try {
-      await requestReturn({ id, message: returnMessage.trim() }).unwrap();
-      setReturnMessage("");
-      setShowReturnForm(false);
-      toast.success("Your return request was sent to the admin.");
-    } catch {
-      toast.error("Your return request could not be sent.");
-    }
-  };
 
   return (
     <article className="overflow-hidden rounded-lg border border-border bg-card text-card-foreground">
@@ -122,17 +182,20 @@ function OrderCard({ order }: { order: OrderResponse }) {
       <div className="grid gap-5 px-5 py-5 sm:px-6 md:grid-cols-[1fr_auto] md:items-center">
         <div className="space-y-3">
           {order.items.map((item, index) => (
-            <div key={`${item.posterId}-${index}`} className="flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <Link
-                  href={`/posters/${item.posterId}`}
-                  className="text-sm font-medium text-foreground underline-offset-4 hover:underline"
-                >
-                  Poster {item.posterId.slice(-6).toUpperCase()}
-                </Link>
-                <p className="mt-0.5 text-xs text-muted-foreground">Quantity: {item.quantity}</p>
+            <div key={`${item.posterId}-${index}`}>
+              <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <Link
+                    href={`/posters/${item.posterId}`}
+                    className="text-sm font-medium text-foreground underline-offset-4 hover:underline"
+                  >
+                    Poster {item.posterId.slice(-6).toUpperCase()}
+                  </Link>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Quantity: {item.quantity}</p>
+                </div>
+                <span className="shrink-0 text-sm tabular-nums">{formatPrice(item.price * item.quantity)}</span>
               </div>
-              <span className="shrink-0 text-sm tabular-nums">{formatPrice(item.price * item.quantity)}</span>
+              <OrderItemReview posterId={item.posterId} canReview={order.status === "DELIVERED"} />
             </div>
           ))}
         </div>
@@ -149,33 +212,6 @@ function OrderCard({ order }: { order: OrderResponse }) {
       </div>
 
       <div className="border-t border-border bg-muted/30 px-5 sm:px-6">
-        {canRequestReturn && !showReturnForm && (
-          <button type="button" onClick={() => setShowReturnForm(true)} className="min-h-11 text-sm font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">
-            Report a delivery problem
-          </button>
-        )}
-        {showReturnForm && (
-          <div className="border-b border-border py-4">
-            <label htmlFor={`return-message-${id}`} className="block text-sm font-medium">What went wrong with this delivery?</label>
-            <textarea
-              id={`return-message-${id}`}
-              value={returnMessage}
-              maxLength={500}
-              onChange={(event) => setReturnMessage(event.target.value)}
-              rows={3}
-              placeholder="Tell us if the poster did not arrive or describe the issue."
-              className="mt-2 w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
-            />
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" disabled={submittingReturn} onClick={() => void submitReturnRequest()} className="min-h-10 bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">
-                {submittingReturn ? "Sending…" : "Send return request"}
-              </button>
-              <button type="button" disabled={submittingReturn} onClick={() => setShowReturnForm(false)} className="min-h-10 px-3 text-sm text-muted-foreground hover:text-foreground disabled:opacity-50">
-                Cancel
-              </button>
-            </div>
-          </div>
-        )}
         <button
           type="button"
           aria-expanded={showDetails}
@@ -237,7 +273,7 @@ function OrdersHistory() {
     isFetching,
     isError,
     refetch,
-  } = useGetOrdersQuery({ page, limit: PAGE_SIZE }, { skip: !user });
+  } = useGetOrdersQuery({ page, limit: PAGE_SIZE }, { skip: !user, pollingInterval: 5_000 });
 
   return (
     <main className="min-h-[calc(100vh-4rem)] flex-1 bg-background text-foreground">
