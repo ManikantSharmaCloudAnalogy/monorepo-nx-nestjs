@@ -209,3 +209,11 @@
 {"@timestamp":"2026-Oct-15 14:37:42","level":"info","message":"Database module initialized","context":"DatabaseModule"}
 {"@timestamp":"2026-Oct-15 14:37:42","level":"info","message":"Nest application successfully started","context":"NestApplication"}
 {"@timestamp":"2026-Oct-15 14:37:42","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-15 14:37:46","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc 200 - 14ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 14:37:48","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc 200 - 4ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 14:37:48","level":"info","message":"✓ GET /api/inventory/category/list 200 - 12ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 14:37:48","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 11ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 14:37:49","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 7ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 14:37:50","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 6ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 14:37:51","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 9ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 14:39:02","level":"info","message":"✓ GET /api/auth/google/me 200 - 1ms","context":"Http"}
