@@ -60,4 +60,14 @@ export class PaymentService {
       throw new BadRequestException('failed to fetch payment details');
     }
   }
+
+  async refundPayment(paymentId: string, amount: number) {
+    try {
+      return await this.razorpay.payments.refund(paymentId, {
+        amount: Math.round(amount * 100),
+      });
+    } catch {
+      throw new BadRequestException('Payment refund could not be processed');
+    }
+  }
 }

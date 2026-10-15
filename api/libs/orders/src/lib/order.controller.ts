@@ -4,6 +4,7 @@ import {
     Controller,
     Get,
     Param,
+    Patch,
     Post,
     Query,
 } from '@nestjs/common';
@@ -11,8 +12,11 @@ import { Auth, AuthenticatedUser, CurrentUser } from '@poster-parlor-api/auth';
 import {
     CreateOrderDto,
     InitiatePaymentDto,
-    OrderStatus,
     VerifyPaymentAndCreateOrderDto,
+    CreateReturnRequestDto,
+    ResolveReturnRequestDto,
+    ReturnRequestDecision,
+    UserRole,
 } from '@poster-parlor-api/models';
 import { HttpResponse } from '@poster-parlor-api/utils';
 import { OrderService } from './order.service';
@@ -120,7 +124,6 @@ export class OrderController {
                 currency: 'INR',
                 transactionId: dto.razorpay_payment_id,
             },
-            status: OrderStatus.PROCESSING,
             shippingCost: dto.shippingCost,
             taxAmount: dto.taxAmount,
             totalPrice: dto.totalPrice,
@@ -161,6 +164,65 @@ export class OrderController {
             limitNum,
         );
         return HttpResponse.success(result, 'Orders fetched successfully');
+    }
+
+    @Get('admin')
+    @Auth(UserRole.ADMIN)
+    async getAdminOrders(
+        @Query('page') page?: string,
+        @Query('limit') limit?: string,
+    ) {
+        const result = await this.orderService.getAllOrders(Number(page) || 1, Number(limit) || 10);
+        return HttpResponse.success(result, 'Orders fetched successfully');
+    }
+
+    @Patch('admin/:id/accept')
+    @Auth(UserRole.ADMIN)
+    async acceptOrder(@Param('id') orderId: string) {
+        const order = await this.orderService.acceptOrder(orderId);
+        return HttpResponse.success(order, 'Order accepted');
+    }
+
+    @Patch('admin/:id/deliver')
+    @Auth(UserRole.ADMIN)
+    async markOrderDelivered(@Param('id') orderId: string) {
+        const order = await this.orderService.markOrderDelivered(orderId);
+        return HttpResponse.success(order, 'Order marked as delivered');
+    }
+
+    @Patch('admin/:id/cancel')
+    @Auth(UserRole.ADMIN)
+    async cancelOrder(@Param('id') orderId: string) {
+        const order = await this.orderService.cancelOrder(orderId);
+        return HttpResponse.success(order, 'Order cancelled');
+    }
+
+    @Patch('admin/:id/refund')
+    @Auth(UserRole.ADMIN)
+    async refundCancelledOrder(@Param('id') orderId: string) {
+        const order = await this.orderService.refundCancelledOrder(orderId);
+        return HttpResponse.success(order, 'Order cancelled and refunded');
+    }
+
+    @Patch('admin/:id/return-request')
+    @Auth(UserRole.ADMIN)
+    async resolveReturnRequest(
+        @Param('id') orderId: string,
+        @Body() dto: ResolveReturnRequestDto,
+    ) {
+        const order = await this.orderService.resolveReturnRequest(orderId, dto.decision as ReturnRequestDecision);
+        return HttpResponse.success(order, dto.decision === ReturnRequestDecision.ACCEPT ? 'Refund processed' : 'Return request rejected');
+    }
+
+    @Post(':id/return-request')
+    @Auth()
+    async requestReturn(
+        @Param('id') orderId: string,
+        @Body() dto: CreateReturnRequestDto,
+        @CurrentUser() user: AuthenticatedUser,
+    ) {
+        const order = await this.orderService.requestReturn(orderId, user.id, dto.message);
+        return HttpResponse.success(order, 'Return request sent to admin');
     }
 
     @Get(':id')

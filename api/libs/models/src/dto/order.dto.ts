@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsPhoneNumber,
   IsString,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -138,9 +139,23 @@ export class CreateOrderDto {
   @Min(0)
   totalPrice?: number;
 
-  @IsIn([OrderStatus.PENDING, OrderStatus.PROCESSING, OrderStatus.SHIPPED, OrderStatus.DELIVERED, OrderStatus.CANCELLED])
-  @IsOptional()
-  status?: OrderStatus;
+}
+
+export class CreateReturnRequestDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  message!: string;
+}
+
+export enum ReturnRequestDecision {
+  ACCEPT = 'ACCEPT',
+  REJECT = 'REJECT',
+}
+
+export class ResolveReturnRequestDto {
+  @IsIn(Object.values(ReturnRequestDecision))
+  decision!: ReturnRequestDecision;
 }
 
 export class InitiatePaymentDto {

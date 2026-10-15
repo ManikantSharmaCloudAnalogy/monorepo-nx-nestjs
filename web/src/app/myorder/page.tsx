@@ -1,7 +1,326 @@
+"use client";
+
+import Link from "next/link";
+import { Suspense, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  CircleAlert,
+  Clock3,
+  MapPin,
+  PackageCheck,
+  ShoppingBag,
+  Truck,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useGetCurrentUserQuery } from "@/store/api/auth.api";
+import {
+  useGetOrdersQuery,
+  useRequestOrderReturnMutation,
+  type OrderResponse,
+  type OrderStatus,
+} from "@/store/api/order.api";
+
+const PAGE_SIZE = 10;
+
+const formatPrice = (price: number) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(price);
+
+const formatDate = (date?: string) => {
+  if (!date) return "Date unavailable";
+  const parsedDate = new Date(date);
+  if (Number.isNaN(parsedDate.getTime())) return "Date unavailable";
+  return new Intl.DateTimeFormat("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(parsedDate);
+};
+
+const statusStyles: Record<OrderStatus, string> = {
+  PENDING: "bg-amber-500/10 text-amber-800 dark:text-amber-300",
+  PROCESSING: "bg-sky-500/10 text-sky-800 dark:text-sky-300",
+  SHIPPED: "bg-indigo-500/10 text-indigo-800 dark:text-indigo-300",
+  DELIVERED: "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
+  CANCELLED: "bg-rose-500/10 text-rose-800 dark:text-rose-300",
+  CANCELLED_REFUNDED: "bg-zinc-500/10 text-zinc-800 dark:text-zinc-300",
+  RETURN_REQUESTED: "bg-orange-500/10 text-orange-800 dark:text-orange-300",
+  RETURNED: "bg-zinc-500/10 text-zinc-800 dark:text-zinc-300",
+};
+
+const statusLabels: Record<OrderStatus, string> = {
+  PENDING: "Awaiting confirmation",
+  PROCESSING: "Processing",
+  SHIPPED: "Shipped",
+  DELIVERED: "Delivered",
+  CANCELLED: "Cancelled",
+  CANCELLED_REFUNDED: "Cancelled & refunded",
+  RETURN_REQUESTED: "Return requested",
+  RETURNED: "Return successful",
+};
+
+const orderId = (order: OrderResponse) => order._id ?? order.id ?? "Order";
+
+function OrderCard({ order }: { order: OrderResponse }) {
+  const [showDetails, setShowDetails] = useState(false);
+  const [showReturnForm, setShowReturnForm] = useState(false);
+  const [returnMessage, setReturnMessage] = useState("");
+  const [requestReturn, { isLoading: submittingReturn }] = useRequestOrderReturnMutation();
+  const id = orderId(order);
+  const itemCount = order.items.reduce((total, item) => total + item.quantity, 0);
+  const address = order.shippingAddress;
+  const canRequestReturn = order.status === "DELIVERED" &&
+    order.returnRequest?.status !== "REQUESTED" &&
+    order.returnRequest?.status !== "REFUNDING" &&
+    order.returnRequest?.status !== "REFUNDED";
+
+  const submitReturnRequest = async () => {
+    if (!returnMessage.trim()) {
+      toast.error("Add a short message about the delivery issue.");
+      return;
+    }
+    try {
+      await requestReturn({ id, message: returnMessage.trim() }).unwrap();
+      setReturnMessage("");
+      setShowReturnForm(false);
+      toast.success("Your return request was sent to the admin.");
+    } catch {
+      toast.error("Your return request could not be sent.");
+    }
+  };
+
+  return (
+    <article className="overflow-hidden rounded-lg border border-border bg-card text-card-foreground">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            Order #{id.slice(-8).toUpperCase()}
+          </p>
+          <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
+            <Clock3 className="size-3.5" aria-hidden="true" />
+            {formatDate(order.createdAt)}
+          </p>
+        </div>
+        <span
+          className={`inline-flex min-h-7 items-center rounded-full px-3 text-xs font-semibold ${statusStyles[order.status]}`}
+        >
+          {statusLabels[order.status]}
+        </span>
+      </div>
+
+      {order.returnRequest?.status === "REJECTED" && (
+        <p className="border-b border-border px-5 py-2 text-xs text-rose-700 sm:px-6">Your previous return request was declined.</p>
+      )}
+      {order.returnRequest?.status === "REFUNDING" && (
+        <p className="border-b border-border px-5 py-2 text-xs text-amber-700 sm:px-6">Your refund is being processed.</p>
+      )}
+
+      <div className="grid gap-5 px-5 py-5 sm:px-6 md:grid-cols-[1fr_auto] md:items-center">
+        <div className="space-y-3">
+          {order.items.map((item, index) => (
+            <div key={`${item.posterId}-${index}`} className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <Link
+                  href={`/posters/${item.posterId}`}
+                  className="text-sm font-medium text-foreground underline-offset-4 hover:underline"
+                >
+                  Poster {item.posterId.slice(-6).toUpperCase()}
+                </Link>
+                <p className="mt-0.5 text-xs text-muted-foreground">Quantity: {item.quantity}</p>
+              </div>
+              <span className="shrink-0 text-sm tabular-nums">{formatPrice(item.price * item.quantity)}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="border-t border-border pt-4 md:min-w-44 md:border-l md:border-t-0 md:pl-6 md:pt-0">
+          <p className="text-xs text-muted-foreground">{itemCount} {itemCount === 1 ? "item" : "items"}</p>
+          <p className="mt-1 text-xl font-semibold tabular-nums">{formatPrice(order.totalPrice)}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {order.refundStatus === "REFUNDED" ? "Refunded" : order.isPaid ? "Paid" : "Payment due"} · {order.paymentDetails.method}
+          </p>
+          {order.refundStatus === "PROCESSING" && <p className="mt-1 text-xs text-amber-700">Refund is being processed.</p>}
+          {order.refundId && !order.returnRequest?.refundId && <p className="mt-1 text-xs text-muted-foreground">Refund reference: {order.refundId}</p>}
+        </div>
+      </div>
+
+      <div className="border-t border-border bg-muted/30 px-5 sm:px-6">
+        {canRequestReturn && !showReturnForm && (
+          <button type="button" onClick={() => setShowReturnForm(true)} className="min-h-11 text-sm font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">
+            Report a delivery problem
+          </button>
+        )}
+        {showReturnForm && (
+          <div className="border-b border-border py-4">
+            <label htmlFor={`return-message-${id}`} className="block text-sm font-medium">What went wrong with this delivery?</label>
+            <textarea
+              id={`return-message-${id}`}
+              value={returnMessage}
+              maxLength={500}
+              onChange={(event) => setReturnMessage(event.target.value)}
+              rows={3}
+              placeholder="Tell us if the poster did not arrive or describe the issue."
+              className="mt-2 w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
+            />
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" disabled={submittingReturn} onClick={() => void submitReturnRequest()} className="min-h-10 bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+                {submittingReturn ? "Sending…" : "Send return request"}
+              </button>
+              <button type="button" disabled={submittingReturn} onClick={() => setShowReturnForm(false)} className="min-h-10 px-3 text-sm text-muted-foreground hover:text-foreground disabled:opacity-50">
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+        <button
+          type="button"
+          aria-expanded={showDetails}
+          onClick={() => setShowDetails((visible) => !visible)}
+          className="flex min-h-11 w-full items-center justify-between gap-3 text-left text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Order details
+          <ChevronDown className={`size-4 transition-transform ${showDetails ? "rotate-180" : ""}`} aria-hidden="true" />
+        </button>
+        {showDetails && (
+          <div className="grid gap-5 border-t border-border py-4 text-sm sm:grid-cols-2">
+            <div>
+              <p className="flex items-center gap-2 font-medium"><MapPin className="size-4 text-muted-foreground" aria-hidden="true" />Delivery address</p>
+              <p className="mt-2 leading-6 text-muted-foreground">
+                {address.addressLine1}{address.addressLine2 ? `, ${address.addressLine2}` : ""}<br />
+                {address.city}, {address.state} {address.postalCode}<br />
+                {address.country}
+              </p>
+            </div>
+            <div>
+              <p className="flex items-center gap-2 font-medium"><Truck className="size-4 text-muted-foreground" aria-hidden="true" />Payment & delivery</p>
+              <p className="mt-2 leading-6 text-muted-foreground">
+                {order.paymentDetails.method} · {order.paymentDetails.currency} {order.paymentDetails.amount}
+                {order.trackingNumber && <><br />Tracking: {order.trackingNumber}</>}
+              </p>
+              {order.notes && <p className="mt-2 text-muted-foreground">Note: {order.notes}</p>}
+            </div>
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function OrdersLoading() {
+  return (
+    <div className="space-y-4" aria-label="Loading your orders">
+      {[0, 1, 2].map((item) => (
+        <div key={item} className="h-52 animate-pulse rounded-lg border border-border bg-muted/60" />
+      ))}
+    </div>
+  );
+}
+
 export default function MyOrder() {
   return (
-    <div>
-      <h1>orders</h1>
-    </div>
+    <Suspense fallback={<OrdersLoading />}>
+      <OrdersHistory />
+    </Suspense>
+  );
+}
+
+function OrdersHistory() {
+  const { data: user, isLoading: checkingUser } = useGetCurrentUserQuery();
+  const [page, setPage] = useState(1);
+  const {
+    data,
+    isLoading: loadingOrders,
+    isFetching,
+    isError,
+    refetch,
+  } = useGetOrdersQuery({ page, limit: PAGE_SIZE }, { skip: !user });
+
+  return (
+    <main className="min-h-[calc(100vh-4rem)] flex-1 bg-background text-foreground">
+      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
+        <Link href="/posters" className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
+          <ArrowLeft className="size-4" aria-hidden="true" /> Continue shopping
+        </Link>
+
+        <div className="mt-7 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-400">Your account</p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Your orders</h1>
+            <p className="mt-2 text-sm text-muted-foreground">A record of the pieces you have collected.</p>
+          </div>
+          {data?.pagination && (
+            <p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+              <ShoppingBag className="size-4" aria-hidden="true" />
+              {data.pagination.totalOrders} {data.pagination.totalOrders === 1 ? "order" : "orders"}
+            </p>
+          )}
+        </div>
+
+        <section className="mt-6" aria-live="polite">
+          {checkingUser ? (
+            <OrdersLoading />
+          ) : !user ? (
+            <div className="flex flex-col items-center px-5 py-16 text-center">
+              <ShoppingBag className="size-10 text-muted-foreground" aria-hidden="true" />
+              <h2 className="mt-4 text-xl font-semibold">Sign in to see your orders</h2>
+              <p className="mt-2 max-w-sm text-sm text-muted-foreground">Your order history is saved to your account.</p>
+              <Link href="/login?redirect=/myorder" className="mt-5 inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground">
+                Sign in
+              </Link>
+            </div>
+          ) : loadingOrders ? (
+            <OrdersLoading />
+          ) : isError ? (
+            <div className="flex flex-col items-center px-5 py-16 text-center">
+              <CircleAlert className="size-9 text-destructive" aria-hidden="true" />
+              <h2 className="mt-4 text-lg font-semibold">Orders could not be loaded</h2>
+              <p className="mt-2 text-sm text-muted-foreground">Check your connection and try again.</p>
+              <button type="button" onClick={() => void refetch()} className="mt-5 min-h-10 rounded-md border border-border px-4 text-sm font-medium hover:bg-muted">
+                Try again
+              </button>
+            </div>
+          ) : data?.orders.length ? (
+            <div className={isFetching ? "space-y-4 opacity-60 transition-opacity" : "space-y-4"}>
+              {data.orders.map((order) => <OrderCard key={orderId(order)} order={order} />)}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center px-5 py-16 text-center">
+              <PackageCheck className="size-10 text-muted-foreground" aria-hidden="true" />
+              <h2 className="mt-4 text-xl font-semibold">No orders yet</h2>
+              <p className="mt-2 max-w-sm text-sm text-muted-foreground">When you place an order, its status and details will appear here.</p>
+              <Link href="/posters" className="mt-5 inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground">
+                Explore posters
+              </Link>
+            </div>
+          )}
+        </section>
+
+        {data?.pagination && data.pagination.totalPages > 1 && (
+          <nav aria-label="Order pages" className="mt-7 flex items-center justify-between border-t border-border pt-5">
+            <button
+              type="button"
+              disabled={!data.pagination.hasPrevPage || isFetching}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" /> Previous
+            </button>
+            <span className="text-sm text-muted-foreground">Page {data.pagination.currentPage} of {data.pagination.totalPages}</span>
+            <button
+              type="button"
+              disabled={!data.pagination.hasNextPage || isFetching}
+              onClick={() => setPage((current) => current + 1)}
+              className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Next <ArrowRight className="size-4" aria-hidden="true" />
+            </button>
+          </nav>
+        )}
+      </div>
+    </main>
   );
 }

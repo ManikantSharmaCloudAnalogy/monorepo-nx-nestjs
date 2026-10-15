@@ -8,7 +8,10 @@ import {
   CreateOrderDto,
   Order,
   OrderDocument,
+  OrderRefundStatus,
   OrderStatus,
+  ReturnRequestDecision,
+  ReturnRequestStatus,
   PaymentDetailsDto,
   Poster,
   PosterDocument,
@@ -17,6 +20,7 @@ import {
 } from '@poster-parlor-api/models';
 import { PaginatedOrdersResponse } from '@poster-parlor-api/shared';
 import { Model } from 'mongoose';
+import { PaymentService } from './payment.service';
 
 @Injectable()
 export class OrderService {
@@ -24,6 +28,7 @@ export class OrderService {
     @InjectModel(Order.name) private orderModel: Model<OrderDocument>,
     @InjectModel(Poster.name) private posterModel: Model<PosterDocument>,
     @InjectModel(User.name) private userModel: Model<UserDocument>,
+    private readonly paymentService: PaymentService,
   ) {}
 
   public async validateOrderItems(
@@ -94,7 +99,7 @@ public async createOrder(
           userId: orderDetail.userId,
           name: orderDetail.customer?.name || user.name,
           email: orderDetail.customer?.email || user.email,
-          phone: orderDetail.customer?.phone,
+          phone: orderDetail.customer?.phone || '',
         };
       }
       const { shippingCost, taxAmount, totalPrice } = this.getPriceBreakdown(
@@ -126,7 +131,7 @@ public async createOrder(
         items: validatedItems,
         shippingAddress,
         paymentDetails,
-        status: orderDetail.status || OrderStatus.PENDING,
+        status: OrderStatus.PENDING,
         isPaid: orderDetail.paymentDetails.method !== 'COD',
         shippingCost,
         taxAmount,
@@ -147,6 +152,162 @@ return saveOrder;
 throw error;
     }
 }
+
+public async getAllOrders(page = 1, limit = 10): Promise<PaginatedOrdersResponse> {
+  const validPage = Math.max(1, page);
+  const validLimit = Math.min(50, Math.max(1, limit));
+  const skip = (validPage - 1) * validLimit;
+  const totalOrders = await this.orderModel.countDocuments().exec();
+  const orders = await this.orderModel.find().sort({ createdAt: -1 }).skip(skip).limit(validLimit).exec();
+  const totalPages = Math.ceil(totalOrders / validLimit);
+  return {
+    orders,
+    pagination: {
+      currentPage: validPage,
+      totalPages,
+      totalOrders,
+      limit: validLimit,
+      hasNextPage: validPage < totalPages,
+      hasPrevPage: validPage > 1,
+    },
+  };
+}
+
+public async acceptOrder(orderId: string): Promise<OrderDocument> {
+  const order = await this.findOrder(orderId);
+  if (order.status !== OrderStatus.PENDING) throw new BadRequestException('Only pending orders can be accepted');
+  order.status = OrderStatus.PROCESSING;
+  return order.save();
+}
+
+public async markOrderDelivered(orderId: string): Promise<OrderDocument> {
+  const order = await this.findOrder(orderId);
+  if (![OrderStatus.PROCESSING, OrderStatus.SHIPPED].includes(order.status)) {
+    throw new BadRequestException('Only processing or shipped orders can be delivered');
+  }
+  order.status = OrderStatus.DELIVERED;
+  return order.save();
+}
+
+public async cancelOrder(orderId: string): Promise<OrderDocument> {
+  if (!this.isValidObjectId(orderId)) throw new BadRequestException('Invalid OrderId format');
+  const cancelled = await this.orderModel.findOneAndUpdate(
+    { _id: orderId, status: { $in: [OrderStatus.PENDING, OrderStatus.PROCESSING, OrderStatus.SHIPPED] } },
+    { $set: { status: OrderStatus.CANCELLED } },
+    { new: true },
+  ).exec();
+  if (!cancelled) throw new BadRequestException('This order can no longer be cancelled');
+  await Promise.all(cancelled.items.map((item) => this.posterModel.findByIdAndUpdate(item.posterId, {
+    $inc: { stock: item.quantity },
+  }).exec()));
+  return cancelled;
+}
+
+public async refundCancelledOrder(orderId: string): Promise<OrderDocument> {
+  if (!this.isValidObjectId(orderId)) throw new BadRequestException('Invalid OrderId format');
+  const order = await this.orderModel.findOneAndUpdate(
+    {
+      _id: orderId,
+      status: OrderStatus.CANCELLED,
+      isPaid: true,
+      'paymentDetails.method': 'ONLINE',
+      'paymentDetails.transactionId': { $ne: '' },
+      refundStatus: { $ne: OrderRefundStatus.PROCESSING },
+    },
+    { $set: { refundStatus: OrderRefundStatus.PROCESSING } },
+    { new: true },
+  ).exec();
+  if (!order) throw new BadRequestException('Only cancelled, paid online orders can be refunded');
+
+  let refundId: string;
+  try {
+    const refund = await this.paymentService.refundPayment(order.paymentDetails.transactionId, order.totalPrice);
+    refundId = refund.id;
+  } catch (error) {
+    await this.orderModel.updateOne(
+      { _id: orderId, refundStatus: OrderRefundStatus.PROCESSING },
+      { $unset: { refundStatus: 1 } },
+    ).exec();
+    throw error;
+  }
+
+  const refunded = await this.orderModel.findOneAndUpdate(
+    { _id: orderId, status: OrderStatus.CANCELLED, refundStatus: OrderRefundStatus.PROCESSING },
+    { $set: { status: OrderStatus.CANCELLED_REFUNDED, isPaid: false, refundStatus: OrderRefundStatus.REFUNDED, refundId } },
+    { new: true },
+  ).exec();
+  if (!refunded) throw new BadRequestException('Refund was issued but the order could not be updated');
+  return refunded;
+}
+
+public async requestReturn(orderId: string, userId: string, message: string): Promise<OrderDocument> {
+  const order = await this.findOrder(orderId);
+  if (order.customer?.userId?.toString() !== userId) throw new NotFoundException(`Order with ID ${orderId} not found`);
+  if (order.status !== OrderStatus.DELIVERED || order.returnRequest?.status === ReturnRequestStatus.REQUESTED || order.returnRequest?.status === ReturnRequestStatus.REFUNDED) {
+    throw new BadRequestException('A return can only be requested for a delivered order without an active return');
+  }
+  order.status = OrderStatus.RETURN_REQUESTED;
+  order.returnRequest = { message: message.trim(), status: ReturnRequestStatus.REQUESTED, requestedAt: new Date() };
+  return order.save();
+}
+
+public async resolveReturnRequest(orderId: string, decision: ReturnRequestDecision): Promise<OrderDocument> {
+  if (!this.isValidObjectId(orderId)) throw new BadRequestException('Invalid OrderId format');
+  const order = await this.orderModel.findOne({
+    _id: orderId,
+    status: OrderStatus.RETURN_REQUESTED,
+    'returnRequest.status': ReturnRequestStatus.REQUESTED,
+  }).exec();
+  if (!order) throw new BadRequestException('No pending return request exists for this order');
+
+  if (decision === ReturnRequestDecision.REJECT) {
+    const rejected = await this.orderModel.findOneAndUpdate(
+      { _id: orderId, status: OrderStatus.RETURN_REQUESTED, 'returnRequest.status': ReturnRequestStatus.REQUESTED },
+      { $set: { status: OrderStatus.DELIVERED, 'returnRequest.status': ReturnRequestStatus.REJECTED, 'returnRequest.resolvedAt': new Date() } },
+      { new: true },
+    ).exec();
+    if (!rejected) throw new BadRequestException('Return request was already resolved');
+    return rejected;
+  }
+
+  if (order.paymentDetails.method !== 'ONLINE' || !order.isPaid || !order.paymentDetails.transactionId) {
+    throw new BadRequestException('Automatic refunds are only available for paid online orders');
+  }
+  const lockedOrder = await this.orderModel.findOneAndUpdate(
+    { _id: orderId, status: OrderStatus.RETURN_REQUESTED, 'returnRequest.status': ReturnRequestStatus.REQUESTED },
+    { $set: { 'returnRequest.status': ReturnRequestStatus.REFUNDING, refundStatus: OrderRefundStatus.PROCESSING } },
+    { new: true },
+  ).exec();
+  if (!lockedOrder) throw new BadRequestException('Return request was already resolved');
+
+  let refundId: string;
+  try {
+    const refund = await this.paymentService.refundPayment(order.paymentDetails.transactionId, order.totalPrice);
+    refundId = refund.id;
+  } catch (error) {
+    await this.orderModel.updateOne(
+      { _id: orderId, 'returnRequest.status': ReturnRequestStatus.REFUNDING },
+      { $set: { 'returnRequest.status': ReturnRequestStatus.REQUESTED }, $unset: { refundStatus: 1 } },
+    ).exec();
+    throw error;
+  }
+
+  const refunded = await this.orderModel.findOneAndUpdate(
+    { _id: orderId, 'returnRequest.status': ReturnRequestStatus.REFUNDING },
+    { $set: { status: OrderStatus.RETURNED, isPaid: false, refundStatus: OrderRefundStatus.REFUNDED, refundId, 'returnRequest.status': ReturnRequestStatus.REFUNDED, 'returnRequest.refundId': refundId, 'returnRequest.resolvedAt': new Date() } },
+    { new: true },
+  ).exec();
+  if (!refunded) throw new BadRequestException('Refund was issued but the order could not be updated');
+  return refunded;
+}
+
+private async findOrder(orderId: string): Promise<OrderDocument> {
+  if (!this.isValidObjectId(orderId)) throw new BadRequestException('Invalid OrderId format');
+  const order = await this.orderModel.findById(orderId).exec();
+  if (!order) throw new NotFoundException(`Order with ID ${orderId} not found`);
+  return order;
+}
+
 public async getOrderByUserId(userId:string,page:number=1,limit:number=10):Promise<PaginatedOrdersResponse>{
 if(!this.isValidObjectId(userId)){
   throw new BadRequestException('Invalid userId format');
