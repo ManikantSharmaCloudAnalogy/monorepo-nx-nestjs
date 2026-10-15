@@ -137,6 +137,22 @@ function PosterDetails({ posterId }: { posterId: string }) {
   const image = images[activeImage] ?? images[0];
   const isAvailable = poster.isAvailable !== false;
   const inStock = poster.stock > 0 && isAvailable;
+  const stockLabel = !isAvailable
+    ? "Not available"
+    : poster.stock <= 0
+      ? "Out of stock"
+      : poster.stock < 5
+        ? `Only ${poster.stock} left`
+        : poster.stock < 10
+          ? "Limited stock"
+          : "In stock";
+  const stockLabelClass = !inStock
+    ? "font-semibold text-destructive"
+    : poster.stock < 5
+      ? "font-semibold text-destructive"
+      : poster.stock < 10
+        ? "font-semibold text-amber-600"
+        : "font-semibold text-emerald-600";
   const stats = reviewData?.stats;
   const averageRating = stats?.averagerating ?? 0;
   const totalReviews = stats?.totalReviews ?? 0;
@@ -206,7 +222,7 @@ function PosterDetails({ posterId }: { posterId: string }) {
               {poster.dimensions && <div className="flex justify-between gap-4 py-4 text-sm"><dt className="text-muted-foreground">Dimensions:</dt><dd className="text-right font-medium">{poster.dimensions}</dd></div>}
               {poster.material && <div className="flex justify-between gap-4 py-4 text-sm"><dt className="text-muted-foreground">Material:</dt><dd className="text-right font-medium">{poster.material}</dd></div>}
               {poster.category && <div className="flex justify-between gap-4 py-4 text-sm"><dt className="text-muted-foreground">Category:</dt><dd className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">{poster.category}</dd></div>}
-              <div className="flex justify-between gap-4 py-4 text-sm"><dt className="text-muted-foreground">Stock:</dt><dd className={inStock ? "font-semibold text-emerald-600" : "font-semibold text-destructive"}>{inStock ? `${poster.stock} available` : isAvailable ? "Out of stock" : "Not available"}</dd></div>
+              <div className="flex justify-between gap-4 py-4 text-sm"><dt className="text-muted-foreground">Stock:</dt><dd className={stockLabelClass}>{stockLabel}</dd></div>
             </dl>
 
             {poster.tags && poster.tags.length > 0 && (

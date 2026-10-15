@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Minus,
   Package,
@@ -23,6 +23,10 @@ import {
 } from "@/components/ui/sheet";
 import { useCart } from "@/features/cart/use-cart";
 import type { CartItemCardProps } from "@/types/header-types";
+
+const subscribeToMount = () => () => {};
+const getMountedSnapshot = () => true;
+const getServerMountedSnapshot = () => false;
 
 const formatPrice = (price: number) =>
   `₹${price.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
@@ -96,6 +100,11 @@ function CartItemCard({ item, onIncrement, onDecrement, onRemove }: CartItemCard
 
 export default function Cart() {
   const [open, setOpen] = useState(false);
+  const hasMounted = useSyncExternalStore(
+    subscribeToMount,
+    getMountedSnapshot,
+    getServerMountedSnapshot,
+  );
   const {
     items,
     totalItems,
@@ -126,7 +135,7 @@ export default function Cart() {
         onClick={() => setOpen(true)}
       >
         <ShoppingCart className="size-5" aria-hidden="true" />
-        {totalItems > 0 && (
+        {hasMounted && totalItems > 0 && (
           <span className="absolute right-0.5 top-0.5 flex size-4 items-center justify-center rounded-full bg-foreground text-[10px] text-background">
             {totalItems > 99 ? "99+" : totalItems}
           </span>

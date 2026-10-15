@@ -150,6 +150,8 @@ function PosterEditorForm({ poster }: { poster?: InventoryItem }) {
         toast.success("Poster updated.");
       } else {
         await createPoster({ ...payload, images }).unwrap();
+        setForm(emptyForm);
+        setImages([]);
         toast.success("Poster added to the store.");
       }
       router.push("/dashboard");
