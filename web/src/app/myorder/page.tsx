@@ -53,7 +53,7 @@ const statusStyles: Record<OrderStatus, string> = {
 };
 
 const statusLabels: Record<OrderStatus, string> = {
-  PENDING: "Awaiting confirmation",
+  PENDING: "Order Placed",
   PROCESSING: "Processing",
   SHIPPED: "Shipped",
   DELIVERED: "Delivered",

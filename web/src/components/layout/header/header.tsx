@@ -12,7 +12,7 @@ import { useDispatch, useSelector } from "react-redux";
 import type { AppDispatch, RootState } from "@/store/slices";
 import { authApi, useLogoutMutation } from "@/store/api/auth.api";
 import Logo from "@/components/ui/logo";
-import ThemeToggle from "@/components/theme/theme-toggle";
+// import ThemeToggle from "@/components/theme/theme-toggle";
 import Navigation from "@/components/layout/header/navigation";
 import Cart from "@/components/layout/header/cart";
 import Profile from "@/components/layout/header/profile";
@@ -60,9 +60,9 @@ export default function Header() {
           <div className="flex items-center gap-2">
             <Cart />
 
-            <ThemeToggle
+            {/* <ThemeToggle
               className="hidden size-10 items-center justify-center rounded-md transition-colors hover:bg-muted md:inline-flex"
-            />
+            /> */}
 
             <div className="hidden md:block">
               <Profile user={user} isSigningOut={isSigningOut} onSignOut={signOut} />
@@ -128,11 +128,11 @@ export default function Header() {
                 Sign in
               </Link>
             )}
-            <ThemeToggle
+            {/* <ThemeToggle
               className="flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-muted"
               iconClassName="size-4"
               showLabel
-            />
+            /> */}
           </nav>
         )}
       </div>
