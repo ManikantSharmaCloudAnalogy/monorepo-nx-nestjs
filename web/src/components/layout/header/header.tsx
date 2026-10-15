@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Menu,
@@ -16,6 +16,8 @@ import Logo from "@/components/ui/logo";
 import Navigation from "@/components/layout/header/navigation";
 import Cart from "@/components/layout/header/cart";
 import Profile from "@/components/layout/header/profile";
+import { cn } from "@/lib/utils";
+import ThemeToggle from "@/components/theme/theme-toggle";
 
 const links = [
   { label: "Home", href: "/" },
@@ -27,8 +29,11 @@ export default function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const user = useSelector((state: RootState) => state.auth.user);
   const dispatch = useDispatch<AppDispatch>();
+  const pathname = usePathname();
   const router = useRouter();
   const [logout, { isLoading: isSigningOut }] = useLogoutMutation();
+  const isActive = (href: string) =>
+    pathname === href || (href !== "/" && pathname.startsWith(href));
 
   useEffect(() => {
     // Run the cookie-backed session lookup only in the browser after hydration.
@@ -60,9 +65,9 @@ export default function Header() {
           <div className="flex items-center gap-2">
             <Cart />
 
-            {/* <ThemeToggle
+             <ThemeToggle
               className="hidden size-10 items-center justify-center rounded-md transition-colors hover:bg-muted md:inline-flex"
-            /> */}
+            /> 
 
             <div className="hidden md:block">
               <Profile user={user} isSigningOut={isSigningOut} onSignOut={signOut} />
@@ -81,10 +86,16 @@ export default function Header() {
         </div>
 
         {mobileOpen && (
-          <nav className="flex flex-col gap-1 border-t border-border py-3 md:hidden" aria-label="Mobile navigation">
+          <nav className="flex flex-col gap-1 border-t border-white/20 py-3 text-white md:hidden" aria-label="Mobile navigation">
             {links.map((link) => (
               <Link
-                className="rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted"
+                aria-current={isActive(link.href) ? "page" : undefined}
+                className={cn(
+                  "rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-white/10",
+                  isActive(link.href)
+                    ? "!text-white"
+                    : "!text-white/70 hover:!text-white",
+                )}
                 href={link.href}
                 key={link.href}
                 onClick={() => setMobileOpen(false)}
@@ -95,7 +106,13 @@ export default function Header() {
             {user ? (
               <>
                 <Link
-                  className="rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted"
+                  aria-current={isActive("/myorder") ? "page" : undefined}
+                  className={cn(
+                    "rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-white/10",
+                    isActive("/myorder")
+                      ? "!text-white"
+                      : "!text-white/70 hover:!text-white",
+                  )}
                   href="/myorder"
                   onClick={() => setMobileOpen(false)}
                 >
@@ -103,7 +120,13 @@ export default function Header() {
                 </Link>
                 {user.role === "ADMIN" && user.email.toLowerCase().endsWith("@cloudanalogy.com") && (
                   <Link
-                    className="rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted"
+                    aria-current={isActive("/dashboard") ? "page" : undefined}
+                    className={cn(
+                      "rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-white/10",
+                      isActive("/dashboard")
+                        ? "!text-white"
+                        : "!text-white/70 hover:!text-white",
+                    )}
                     href="/dashboard"
                     onClick={() => setMobileOpen(false)}
                   >
@@ -113,7 +136,13 @@ export default function Header() {
                 <button
                   type="button"
                   disabled={isSigningOut}
-                  className="rounded-md px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-muted disabled:opacity-50"
+                  aria-busy={isSigningOut}
+                  className={cn(
+                    "rounded-md px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-white/10 active:!text-white disabled:opacity-50",
+                    isSigningOut
+                      ? "!text-white"
+                      : "!text-white/70 hover:!text-white",
+                  )}
                   onClick={signOut}
                 >
                   {isSigningOut ? "Signing out…" : "Sign out"}
@@ -121,7 +150,13 @@ export default function Header() {
               </>
             ) : (
               <Link
-                className="rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted"
+                aria-current={isActive("/login") ? "page" : undefined}
+                className={cn(
+                  "rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-white/10",
+                  isActive("/login")
+                    ? "!text-white"
+                    : "!text-white/70 hover:!text-white",
+                )}
                 href="/login"
                 onClick={() => setMobileOpen(false)}
               >

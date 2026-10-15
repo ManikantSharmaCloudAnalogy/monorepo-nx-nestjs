@@ -459,3 +459,144 @@
 {"@timestamp":"2026-Oct-15 15:01:03","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc 200 - 4ms","context":"Http"}
 {"@timestamp":"2026-Oct-15 15:02:09","level":"info","message":"✓ GET /api/inventory/category/list 200 - 5ms","context":"Http"}
 {"@timestamp":"2026-Oct-15 15:02:09","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 5ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:02:46","level":"info","message":"✓ GET /api/auth/google/me 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:02:48","level":"info","message":"✓ GET /api/inventory/category/list 200 - 6ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:02:48","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 7ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:02:49","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 5ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:04:27","level":"info","message":"✓ GET /api/inventory/category/list 200 - 7ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:04:27","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 9ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:04:31","level":"info","message":"✓ GET /api/inventory/6acf38e011eceb4be61406ce 200 - 6ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:04:31","level":"info","message":"✓ GET /api/reviews/6acf38e011eceb4be61406ce?page=1&limit=5&sort=newest 200 - 10ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:04:31","level":"info","message":"✓ GET /api/inventory?page=1&limit=4&category=spritual&isAvailable=true&sortBy=createdAt&sortOrder=desc 200 - 7ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:04:37","level":"info","message":"✓ GET /api/orders/shipping/quote?subtotal=200&state= 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:04:41","level":"info","message":"✓ GET /api/orders/shipping/quote?subtotal=200&state=Uttar+Pradesh 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:04:50","level":"info","message":"✓ POST /api/orders/payment/initiate 201 - 205ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:05:23","level":"info","message":"✓ POST /api/orders/payment/verify 201 - 34ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:05:23","level":"info","message":"✓ GET /api/orders/shipping/quote?subtotal=0&state=Uttar+Pradesh 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:05:25","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 10ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:06:45","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc 200 - 4ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:07:06","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc 200 - 6ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:07:23","level":"info","message":"✓ GET /api/inventory/category/list 200 - 9ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:07:23","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 9ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:07:39","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 7ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:07:54","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 2ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:08:09","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 3ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:08:24","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 3ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:08:34","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 4ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"PassportModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"JwtModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"ReviewModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"OrderModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"InventoryModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"AuthModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"GoogleAuthController {/api/auth/google}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/auth/google/login, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/auth/google/refresh, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/auth/google/me, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/auth/google/logout, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"InventoryController {/api/inventory}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/inventory, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/inventory/featured, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/inventory, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/inventory/search, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/inventory/:id, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/inventory/:id, PUT} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/inventory/:id/hard, DELETE} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/inventory/category/list, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"ReviewController {/api/reviews}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/reviews/:id, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/reviews/:id, PUT} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/reviews/:id, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/reviews/:id, DELETE} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"OrderController {/api/orders}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/orders/payment/key, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/orders/payment/initiate, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/orders/shipping/quote, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/orders/payment/verify, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/orders, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/orders, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/orders/admin, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/orders/admin/:id/accept, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/orders/admin/:id/deliver, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/orders/admin/:id/cancel, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/orders/admin/:id/refund, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/orders/admin/:id/return-request, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/orders/:id/return-request, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Mapped {/api/orders/:id, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-15 15:18:17","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:18:22","level":"error","message":"GET /api/auth/google/me - 401 - Login Required to access this resource","context":"Http","error":{"name":"UnauthorizedException","message":"Login Required to access this resource"},"trace":[{"function":"JwtAuthGuard.handleRequest","file":"src/guards/jwt-auth.guard.ts","line":50,"column":19},{"function":"anonymous","file":"passport/dist/auth.guard.js","line":41,"column":147},{"function":"anonymous","file":"passport/dist/auth.guard.js","line":84,"column":24}],"metadata":{"statusCode":401,"errorCode":"Unauthorized","path":"/api/auth/google/me","method":"GET"}}
+{"@timestamp":"2026-Oct-15 15:18:22","level":"info","message":"✓ POST /api/auth/google/refresh 200 - 26ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:18:22","level":"info","message":"✓ GET /api/auth/google/me 200 - 1ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:18:23","level":"info","message":"✓ GET /api/inventory/category/list 200 - 15ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:18:23","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 49ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:18:31","level":"info","message":"✓ GET /api/auth/google/me 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:18:31","level":"info","message":"✓ GET /api/inventory/category/list 200 - 8ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:18:31","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 8ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:18:36","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 10ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:18:37","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 21ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:20:26","level":"info","message":"✓ GET /api/auth/google/me 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:20:27","level":"info","message":"✓ GET /api/auth/google/me 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:20:29","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 3ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:20:29","level":"info","message":"✓ GET /api/inventory/category/list 200 - 6ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:20:30","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 8ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:20:31","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 5ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:21:02","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 3ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:21:03","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 4ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:21:05","level":"info","message":"✓ GET /api/auth/google/me 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:22:18","level":"info","message":"✓ GET /api/auth/google/me 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:22:19","level":"info","message":"✓ GET /api/auth/google/me 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:23:00","level":"info","message":"✓ GET /api/auth/google/me 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:23:02","level":"info","message":"✓ GET /api/inventory/category/list 200 - 8ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:23:02","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 7ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:23:04","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 7ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:23:05","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 4ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:23:18","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc 200 - 10ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:23:24","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc 200 - 6ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:23:40","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc 200 - 3ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:23:56","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc 200 - 3ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:24:12","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc 200 - 2ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:24:28","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc 200 - 3ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:24:44","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc 200 - 3ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:25:00","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc 200 - 3ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:25:16","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc 200 - 2ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:25:32","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc 200 - 2ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:25:36","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc 200 - 4ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:26:49","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 9ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:26:58","level":"info","message":"✓ GET /api/auth/google/me 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:26:58","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 8ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:27:00","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc 200 - 5ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:27:13","level":"info","message":"✓ GET /api/inventory/category/list 200 - 9ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:27:13","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 7ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:28:23","level":"info","message":"✓ POST /api/auth/google/logout 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:28:28","level":"info","message":"✓ GET /api/inventory/category/list 200 - 5ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:28:28","level":"info","message":"✓ GET /api/inventory?page=1&limit=10&sortBy=createdAt&sortOrder=desc&isAvailable=true 200 - 5ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:28:36","level":"error","message":"GET /api/auth/google/me - 401 - Login Required to access this resource","context":"Http","error":{"name":"UnauthorizedException","message":"Login Required to access this resource"},"trace":[{"function":"JwtAuthGuard.handleRequest","file":"src/guards/jwt-auth.guard.ts","line":50,"column":19},{"function":"anonymous","file":"passport/dist/auth.guard.js","line":41,"column":147},{"function":"anonymous","file":"passport/dist/auth.guard.js","line":84,"column":24}],"metadata":{"statusCode":401,"errorCode":"Unauthorized","path":"/api/auth/google/me","method":"GET"}}
+{"@timestamp":"2026-Oct-15 15:28:36","level":"error","message":"✗ POST /api/auth/google/refresh 401 - 0ms","context":"Http","error":"No refresh token provided","metadata":{"method":"POST","url":"/api/auth/google/refresh","statusCode":401,"duration":"0ms","ip":"::1","userAgent":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1","controller":"GoogleAuthController","handler":"refresh"}}
+{"@timestamp":"2026-Oct-15 15:28:36","level":"error","message":"POST /api/auth/google/refresh - 401 - No refresh token provided","context":"Http","error":{"name":"UnauthorizedException","message":"No refresh token provided"},"trace":[{"function":"GoogleAuthController.refresh","file":"src/lib/auth.controller.ts","line":60,"column":13},{"function":"anonymous","file":"core/router/router-execution-context.js","line":39,"column":29},{"function":"processTicksAndRejections","file":"node:internal/process/task_queues","line":104,"column":5}],"metadata":{"statusCode":401,"errorCode":"Unauthorized","path":"/api/auth/google/refresh","method":"POST"}}
+{"@timestamp":"2026-Oct-15 15:28:44","level":"info","message":"✓ POST /api/auth/google/login 200 - 361ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:28:45","level":"info","message":"✓ GET /api/auth/google/me 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:28:47","level":"info","message":"✓ POST /api/auth/google/logout 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:28:58","level":"info","message":"✓ POST /api/auth/google/login 200 - 15ms","context":"Http"}
+{"@timestamp":"2026-Oct-15 15:28:58","level":"info","message":"✓ GET /api/auth/google/me 200 - 0ms","context":"Http"}

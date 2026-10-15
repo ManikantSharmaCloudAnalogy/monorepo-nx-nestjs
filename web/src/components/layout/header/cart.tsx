@@ -122,7 +122,7 @@ export default function Cart() {
         type="button"
         aria-label="Shopping cart"
         aria-expanded={open}
-        className="relative inline-flex size-10 items-center justify-center rounded-md transition-colors hover:bg-muted"
+        className="relative inline-flex size-10 items-center justify-center rounded-md transition-colors hover:bg-white/10"
         onClick={() => setOpen(true)}
       >
         <ShoppingCart className="size-5" aria-hidden="true" />
