@@ -1,0 +1,60 @@
+services:
+  mongo:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ./api
+      dockerfile: DockerFile
+    env_file:
+      - ./api/.env.docker
+    environment:
+      NODE_ENV: development
+      PORT: 3009
+      DB_URL: mongodb://mongo:27017
+      CORS_ORIGIN: http://localhost:3000
+    ports:
+      -  "3009:3009"
+    volumes:
+      - ./api:/app
+      - api_node_modules:/app/node_modules
+      - api_nx:/app/.nx
+      - api_dist:/app/dist
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3009/api
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: 554130663247-o2c8udfmagdpk3bukkugdfsq8thvum6u.apps.googleusercontent.com
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3009/api
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: 554130663247-o2c8udfmagdpk3bukkugdfsq8thvum6u.apps.googleusercontent.com
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./web:/app
+      - web_node_modules:/app/node_modules
+      - web_next:/app/.next
+    depends_on:
+      - api
+ 
+volumes:
+  mongo_data:
+  api_node_modules:
+  api_nx:
+  api_dist:
+  web_node_modules:
+  web_next:
