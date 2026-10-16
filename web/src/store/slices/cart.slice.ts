@@ -42,6 +42,29 @@ const cartSlice = createSlice({
       state.subtotal = totals.subtotal;
       state.hasHydrated = true;
     },
+    syncCartItem: (
+      state,
+      action: PayloadAction<{
+        posterId: string;
+        title: string;
+        price: number;
+        stock: number;
+        imageUrl?: string;
+        dimensions?: string;
+        material?: string;
+      }>,
+    ) => {
+      const item = state.items.find(
+        (cartItem) => (cartItem.posterId ?? cartItem.id) === action.payload.posterId,
+      );
+      if (!item) return;
+
+      Object.assign(item, action.payload);
+      const totals = calculateTotals(state.items);
+      state.totalItems = totals.totalItems;
+      state.subtotal = totals.subtotal;
+      saveCartToStorage(state);
+    },
     addToCart: (state, action: PayloadAction<CartItem>) => {
       const existingItem = state.items.find(
         (item) => item.posterId === action.payload.posterId,
@@ -111,7 +134,7 @@ const cartSlice = createSlice({
   },
 });
 
-export const { hydrateCart, addToCart, removeFromCart, updateQuantity, clearCart } =
+export const { hydrateCart, syncCartItem, addToCart, removeFromCart, updateQuantity, clearCart } =
   cartSlice.actions;
 
 export default cartSlice.reducer;
