@@ -64,10 +64,10 @@ export default function Header() {
 
           <div className="flex items-center gap-2">
             <Cart />
-
-             <ThemeToggle
+{/*   <ThemeToggle
               className="hidden size-10 items-center justify-center rounded-md transition-colors hover:bg-muted md:inline-flex"
-            /> 
+            /> */}
+           
 
             <div className="hidden md:block">
               <Profile user={user} isSigningOut={isSigningOut} onSignOut={signOut} />

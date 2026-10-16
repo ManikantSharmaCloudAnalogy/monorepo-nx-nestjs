@@ -111,12 +111,11 @@ public async createOrder(
       if (Math.abs(orderDetail.paymentDetails.amount - totalPrice) > 0.01) {
         throw new BadRequestException('payment amount mismatch');
       }
+      const transactionId =
+        paymentInfo?.razorpayPaymentId || orderDetail.paymentDetails.transactionId;
       const paymentDetails = {
         ...orderDetail.paymentDetails,
-        transactionId:
-          paymentInfo?.razorpayPaymentId ||
-          orderDetail.paymentDetails.transactionId ||
-          '',
+        ...(transactionId ? { transactionId } : {}),
       };
       const shippingAddress = {
         street: [
@@ -315,7 +314,7 @@ public async getOrderByUserId(userId:string,page:number=1,limit:number=10):Promi
 if(!this.isValidObjectId(userId)){
   throw new BadRequestException('Invalid userId format');
 }
-await this.deliverOverduePaidOrders(userId);
+await this.deliverOverdueOrders(userId);
 const validPage= Math.max(1,page);
 const validLimit= Math.min(50,Math.max(1,limit));
 const skip = (validPage-1)* validLimit;
@@ -335,38 +334,32 @@ return {
 }
 
 private scheduleAutoDelivery(order: OrderDocument): void {
-  if (!order.isPaid || order.paymentDetails.method !== 'ONLINE') return;
-
   const timer = setTimeout(() => {
-    void this.deliverPaidOrder(order._id.toString()).catch(() => undefined);
+    void this.deliverOrder(order._id.toString()).catch(() => undefined);
   }, AUTO_DELIVERY_DELAY_MS);
   timer.unref?.();
 }
 
-private async deliverPaidOrder(orderId: string) {
+private async deliverOrder(orderId: string) {
   return this.orderModel.findOneAndUpdate(
     {
       _id: orderId,
-      isPaid: true,
-      'paymentDetails.method': 'ONLINE',
       status: { $in: [OrderStatus.PENDING, OrderStatus.PROCESSING, OrderStatus.SHIPPED] },
       createdAt: { $lte: new Date(Date.now() - AUTO_DELIVERY_DELAY_MS) },
     },
-    { $set: { status: OrderStatus.DELIVERED } },
+    { $set: { status: OrderStatus.DELIVERED, isPaid: true } },
     { new: true },
   ).exec();
 }
 
-private async deliverOverduePaidOrders(userId: string): Promise<void> {
+private async deliverOverdueOrders(userId: string): Promise<void> {
   await this.orderModel.updateMany(
     {
       'customer.userId': userId,
-      isPaid: true,
-      'paymentDetails.method': 'ONLINE',
       status: { $in: [OrderStatus.PENDING, OrderStatus.PROCESSING, OrderStatus.SHIPPED] },
       createdAt: { $lte: new Date(Date.now() - AUTO_DELIVERY_DELAY_MS) },
     },
-    { $set: { status: OrderStatus.DELIVERED } },
+    { $set: { status: OrderStatus.DELIVERED, isPaid: true } },
   ).exec();
 }
 

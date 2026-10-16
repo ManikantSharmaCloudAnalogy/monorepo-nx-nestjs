@@ -1,0 +1,96 @@
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"PassportModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"JwtModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"ReviewModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"OrderModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"InventoryModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"AuthModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"GoogleAuthController {/api/auth/google}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/auth/google/login, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/auth/google/refresh, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/auth/google/me, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/auth/google/logout, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"InventoryController {/api/inventory}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/inventory, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/inventory/featured, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/inventory, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/inventory/search, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/inventory/:id, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/inventory/:id, PUT} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/inventory/:id/hard, DELETE} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/inventory/category/list, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"ReviewController {/api/reviews}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/reviews/:id, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/reviews/:id, PUT} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/reviews/:id/mine, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/reviews/:id, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/reviews/:id, DELETE} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"OrderController {/api/orders}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/orders/payment/key, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/orders/payment/initiate, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/orders/shipping/quote, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/orders/payment/verify, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/orders, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/orders, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/orders/admin, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/orders/admin/:id/accept, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/orders/admin/:id/deliver, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/orders/admin/:id/cancel, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/orders/admin/:id/refund, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/orders/admin/:id/return-request, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/orders/:id/return-request, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Mapped {/api/orders/:id, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Oct-16 15:17:09","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:17:10","level":"error","message":"GET /api/auth/google/me - 401 - Login Required to access this resource","context":"Http","error":{"name":"UnauthorizedException","message":"Login Required to access this resource"},"trace":[{"function":"JwtAuthGuard.handleRequest","file":"src/guards/jwt-auth.guard.ts","line":50,"column":19},{"function":"anonymous","file":"passport/dist/auth.guard.js","line":41,"column":147},{"function":"anonymous","file":"passport/dist/auth.guard.js","line":84,"column":24}],"metadata":{"statusCode":401,"errorCode":"Unauthorized","path":"/api/auth/google/me","method":"GET"}}
+{"@timestamp":"2026-Oct-16 15:17:10","level":"info","message":"✓ POST /api/auth/google/refresh 200 - 19ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:17:10","level":"info","message":"✓ GET /api/auth/google/me 200 - 1ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:17:10","level":"info","message":"✓ GET /api/orders/shipping/quote?subtotal=300&state= 200 - 1ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:17:20","level":"info","message":"✓ GET /api/orders/shipping/quote?subtotal=300&state=Uttar+Pradesh 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:17:22","level":"info","message":"✓ POST /api/orders 201 - 21ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:17:22","level":"info","message":"✓ GET /api/orders/shipping/quote?subtotal=0&state=Uttar+Pradesh 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:17:25","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 12ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:17:25","level":"info","message":"✓ GET /api/reviews/6ad076874a7175e08f8ec664/mine 200 - 3ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:17:30","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 6ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:17:35","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 13ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:17:40","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 6ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:17:45","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 6ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:17:50","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 5ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:17:55","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 5ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:18:00","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 5ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:18:05","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 6ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:18:10","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 5ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:18:15","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 5ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:18:20","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 4ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:18:25","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 5ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:18:30","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 6ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:18:35","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 7ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:18:40","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 5ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:18:45","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 5ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:18:50","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 7ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:18:55","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 6ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:19:00","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 5ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:19:05","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 6ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:19:10","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 6ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:19:15","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 4ms","context":"Http"}
+{"@timestamp":"2026-Oct-16 15:19:20","level":"info","message":"✓ GET /api/orders?page=1&limit=10 200 - 6ms","context":"Http"}

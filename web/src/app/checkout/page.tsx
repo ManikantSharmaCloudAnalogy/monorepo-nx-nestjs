@@ -43,6 +43,18 @@ type CheckoutForm = {
   notes: string;
 };
 
+const emptyCheckoutForm: CheckoutForm = {
+  name: "",
+  email: "",
+  phone: "",
+  addressLine1: "",
+  addressLine2: "",
+  city: "",
+  state: "",
+  postalCode: "",
+  notes: "",
+};
+
 type RazorpayResponse = {
   razorpay_order_id: string;
   razorpay_payment_id: string;
@@ -143,18 +155,10 @@ function CheckoutContent() {
   const [initiatePayment, { isLoading: startingPayment }] = useInitiatePaymentMutation();
   const [verifyPayment, { isLoading: verifyingPayment }] = useVerifyPaymentMutation();
   const [method, setMethod] = useState<PaymentMethod>("ONLINE");
-  const [form, setForm] = useState<CheckoutForm>({
-    name: "",
-    email: "",
-    phone: "",
-    addressLine1: "",
-    addressLine2: "",
-    city: "",
-    state: "",
-    postalCode: "",
-    notes: "",
-  });
+  const [storedForm, setForm] = useState<CheckoutForm>(emptyCheckoutForm);
   const [completedOrderId, setCompletedOrderId] = useState("");
+  const isNewCartAfterCompletion = Boolean(completedOrderId && items.length > 0);
+  const form = isNewCartAfterCompletion ? emptyCheckoutForm : storedForm;
   const {
     data: priceBreakdown,
     error: quoteError,
@@ -169,7 +173,11 @@ function CheckoutContent() {
   const fieldClass = "mt-1.5 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
   const updateForm = <K extends keyof CheckoutForm>(key: K, value: CheckoutForm[K]) => {
-    setForm((current) => ({ ...current, [key]: value }));
+    setForm((current) => ({
+      ...(isNewCartAfterCompletion ? emptyCheckoutForm : current),
+      [key]: value,
+    }));
+    if (isNewCartAfterCompletion) setCompletedOrderId("");
   };
 
   const getCustomer = () => ({
@@ -195,6 +203,8 @@ function CheckoutContent() {
 
   const finishOrder = (orderId: string) => {
     clearCart();
+    setForm(emptyCheckoutForm);
+    setMethod("ONLINE");
     setCompletedOrderId(orderId || "confirmed");
     toast.success("Your order has been placed.");
   };
@@ -206,6 +216,10 @@ function CheckoutContent() {
     }
     if (!getCustomer().name || !getCustomer().email || !form.phone.trim()) {
       toast.error("Enter your name, email, and phone number.");
+      return false;
+    }
+    if (!/^\d{10}$/.test(form.phone)) {
+      toast.error("Enter a valid 10-digit phone number.");
       return false;
     }
     if (!form.addressLine1.trim() || !form.city.trim() || !form.state || !/^\d{6}$/.test(form.postalCode.trim())) {
@@ -244,8 +258,8 @@ function CheckoutContent() {
           notes: form.notes.trim() || undefined,
         }).unwrap();
         finishOrder(order._id ?? order.id ?? "");
-      } catch {
-        toast.error("Order could not be placed. Please check stock and try again.");
+      } catch (error) {
+        toast.error(getApiErrorMessage(error));
       }
       return;
     }
@@ -316,13 +330,17 @@ function CheckoutContent() {
     );
   }
 
-  if (completedOrderId) {
+  if (completedOrderId && items.length === 0) {
     return (
       <main className="flex min-h-[calc(100vh-4rem)] flex-1 items-center justify-center bg-background px-5 py-10 text-foreground">
         <section className="w-full max-w-lg rounded-lg border border-border bg-card p-8 text-center shadow-sm">
           <CheckCircle2 className="mx-auto size-12 text-emerald-600" />
           <h1 className="mt-4 text-2xl font-semibold">Order placed</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Your Poster Parlour order is confirmed.</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {method === "COD"
+              ? "Your order has been placed. You can pay when it is delivered."
+              : "Your Poster Parlour order is confirmed."}
+          </p>
           {completedOrderId !== "confirmed" && <p className="mt-3 text-xs text-muted-foreground">Order ID: {completedOrderId}</p>}
           <Link href="/myorder" className="mt-6 inline-flex min-h-11 items-center justify-center bg-primary px-5 text-sm font-semibold text-primary-foreground">View my orders</Link>
         </section>
@@ -367,7 +385,7 @@ function CheckoutContent() {
                   <input required type="email" autoComplete="email" value={form.email || user.email} onChange={(event) => updateForm("email", event.target.value)} className={fieldClass} />
                 </label>
                 <label className="text-sm font-medium">Phone Number *
-                  <input required type="tel" autoComplete="tel" inputMode="tel" pattern="[0-9+() -]{10,18}" placeholder="98765 43210" value={form.phone} onChange={(event) => updateForm("phone", event.target.value)} className={fieldClass} />
+                  <input required type="tel" autoComplete="tel" inputMode="numeric" pattern="[0-9]{10}" maxLength={10} placeholder="9876543210" value={form.phone} onChange={(event) => updateForm("phone", event.target.value.replace(/\D/g, "").slice(0, 10))} className={fieldClass} />
                 </label>
               </div>
             </section>

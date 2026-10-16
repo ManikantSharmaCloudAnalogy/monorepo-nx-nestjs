@@ -50,7 +50,7 @@ export interface ShippingAddress {
 
 export interface PaymentDetails {
   method: string;
-  transactionId: string;
+  transactionId?: string;
   amount: number;
   currency: string;
 }
@@ -103,7 +103,12 @@ export class Order {
     required: true,
     type: {
       method: { type: String, required: true },
-      transactionId: { type: String, required: true },
+      transactionId: {
+        type: String,
+        required: function (this: PaymentDetails) {
+          return this.method !== 'COD';
+        },
+      },
       amount: { type: Number, required: true, min: 0 },
       currency: { type: String, required: true },
     },
