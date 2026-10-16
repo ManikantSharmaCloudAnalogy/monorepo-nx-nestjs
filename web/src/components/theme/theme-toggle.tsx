@@ -1,10 +1,14 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 
 export type ThemeMode = "light" | "dark";
+
+const subscribe = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
 
 type ThemeToggleProps = {
 	className: string;
@@ -18,11 +22,7 @@ export default function ThemeToggle({
 	showLabel = false,
 }: ThemeToggleProps) {
 	const { resolvedTheme, setTheme } = useTheme();
-	const [mounted, setMounted] = useState(false);
-
-	useEffect(() => {
-		setMounted(true);
-	}, []);
+	const mounted = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
 
 	const isDark = mounted && resolvedTheme === "dark";
 	const nextTheme: ThemeMode = isDark ? "light" : "dark";

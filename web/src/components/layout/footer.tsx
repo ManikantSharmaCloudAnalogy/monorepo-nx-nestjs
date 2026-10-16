@@ -4,13 +4,6 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { animate } from "animejs";
 
-const footerLinks = [
-  { href: "/", label: "Home" },
-  { href: "/posters", label: "Posters" },
-  { href: "/myorder", label: "My Orders" },
-  { href: "/login", label: "Sign in" },
-];
-
 export default function Footer() {
   const footerRef = useRef<HTMLElement | null>(null);
 

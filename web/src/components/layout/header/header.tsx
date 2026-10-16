@@ -12,12 +12,10 @@ import { useDispatch, useSelector } from "react-redux";
 import type { AppDispatch, RootState } from "@/store/slices";
 import { authApi, useLogoutMutation } from "@/store/api/auth.api";
 import Logo from "@/components/ui/logo";
-// import ThemeToggle from "@/components/theme/theme-toggle";
 import Navigation from "@/components/layout/header/navigation";
 import Cart from "@/components/layout/header/cart";
 import Profile from "@/components/layout/header/profile";
 import { cn } from "@/lib/utils";
-import ThemeToggle from "@/components/theme/theme-toggle";
 
 const links = [
   { label: "Home", href: "/" },

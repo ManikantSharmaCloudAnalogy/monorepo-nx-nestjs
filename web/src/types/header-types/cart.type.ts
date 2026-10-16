@@ -3,7 +3,7 @@
 
 export interface CartButtonProps {
   cartOpen: boolean;
-  startCartOpen: (open:Boolean) => void;
+  startCartOpen: (open: boolean) => void;
 }
 export interface CartState {
   items: CartItem[];
