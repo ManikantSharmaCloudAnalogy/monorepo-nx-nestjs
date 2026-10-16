@@ -1,5 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
-import { Auth, Public } from '@poster-parlor-api/auth';
+import { Public } from '@poster-parlor-api/auth';
 import { AppService } from './app.service';
 
 @Controller()

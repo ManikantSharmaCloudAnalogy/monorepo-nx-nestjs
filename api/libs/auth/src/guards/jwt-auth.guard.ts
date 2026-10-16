@@ -2,7 +2,7 @@ import { ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/com
 import { Reflector } from "@nestjs/core";
 import { AuthGuard } from "@nestjs/passport";
 import { Observable } from "rxjs";
-import { CustomHttpException } from "../../../utils/src/lib/http-exception";
+import { CustomHttpException } from '@poster-parlor-api/utils';
 
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {

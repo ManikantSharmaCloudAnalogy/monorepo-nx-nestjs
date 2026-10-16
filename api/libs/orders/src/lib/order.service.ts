@@ -12,7 +12,6 @@ import {
   OrderStatus,
   ReturnRequestDecision,
   ReturnRequestStatus,
-  PaymentDetailsDto,
   Poster,
   PosterDocument,
   User,
@@ -41,6 +40,9 @@ export class OrderService {
   }> {
     if (!items || items.length === 0) {
       throw new BadRequestException('order must have at least one item');
+    }
+    if (items.some((item) => !Number.isInteger(item.quantity) || item.quantity <= 0)) {
+      throw new BadRequestException('Order item quantity must be a positive integer');
     }
     if (items.some((item) => !this.isValidObjectId(item.posterId))) {
       throw new BadRequestException('Invalid poster ID Format');
@@ -77,7 +79,6 @@ public async createOrder(
   orderDetail: CreateOrderDto,
   paymentInfo?: { razorpayPaymentId?: string; razorpayOrderId?: string },
 ): Promise<OrderDocument> {
-  try {
     if (
       (orderDetail.userId && !this.isValidObjectId(orderDetail.userId)) ||
       orderDetail.items?.some((item) => !this.isValidObjectId(item.posterId))
@@ -150,12 +151,9 @@ for (const item of validatedItems){
   });
 }
 return saveOrder;
-  } catch (error) {
-throw error;
-    }
 }
 
-public async getAllOrders(page = 1, limit = 10): Promise<PaginatedOrdersResponse> {
+public async getAllOrders(page = 1, limit = 10): Promise<PaginatedOrdersResponse<OrderDocument>> {
   const validPage = Math.max(1, page);
   const validLimit = Math.min(50, Math.max(1, limit));
   const skip = (validPage - 1) * validLimit;
@@ -213,7 +211,7 @@ public async refundCancelledOrder(orderId: string): Promise<OrderDocument> {
       status: OrderStatus.CANCELLED,
       isPaid: true,
       'paymentDetails.method': 'ONLINE',
-      'paymentDetails.transactionId': { $ne: '' },
+      'paymentDetails.transactionId': { $exists: true, $ne: '' },
       refundStatus: { $ne: OrderRefundStatus.PROCESSING },
     },
     { $set: { refundStatus: OrderRefundStatus.PROCESSING } },
@@ -221,9 +219,18 @@ public async refundCancelledOrder(orderId: string): Promise<OrderDocument> {
   ).exec();
   if (!order) throw new BadRequestException('Only cancelled, paid online orders can be refunded');
 
+  const transactionId = order.paymentDetails.transactionId;
+  if (!transactionId) {
+    await this.orderModel.updateOne(
+      { _id: orderId, refundStatus: OrderRefundStatus.PROCESSING },
+      { $unset: { refundStatus: 1 } },
+    ).exec();
+    throw new BadRequestException('Cancelled order has no payment transaction ID');
+  }
+
   let refundId: string;
   try {
-    const refund = await this.paymentService.refundPayment(order.paymentDetails.transactionId, order.totalPrice);
+    const refund = await this.paymentService.refundPayment(transactionId, order.totalPrice);
     refundId = refund.id;
   } catch (error) {
     await this.orderModel.updateOne(
@@ -310,7 +317,7 @@ private async findOrder(orderId: string): Promise<OrderDocument> {
   return order;
 }
 
-public async getOrderByUserId(userId:string,page:number=1,limit:number=10):Promise<PaginatedOrdersResponse>{
+public async getOrderByUserId(userId:string,page=1,limit=10):Promise<PaginatedOrdersResponse<OrderDocument>>{
 if(!this.isValidObjectId(userId)){
   throw new BadRequestException('Invalid userId format');
 }

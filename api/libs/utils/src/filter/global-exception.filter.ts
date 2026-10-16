@@ -84,4 +84,4 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     return handleGenericError(exception, path);
   }
-}``
+}

@@ -15,7 +15,7 @@ export function formatStackTrace(error: Error, limit = 3): stackFrame[] {
         const [, functionName, filePath, lineNumber, columnNumber] = match;
         if (!filePath || !lineNumber || !columnNumber) continue;
 
-        const cleanPath = filePath.split(/[\/\\]/).slice(-3).join('/');
+        const cleanPath = filePath.split(/[/\\]/).slice(-3).join('/');
         if (cleanPath.includes('node_modules')) continue;
 
         frames.push({

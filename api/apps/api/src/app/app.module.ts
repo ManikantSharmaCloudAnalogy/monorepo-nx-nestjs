@@ -8,7 +8,7 @@ import { DatabaseModule } from '@poster-parlor-api/database';
 import { AuthModule, JwtAuthGuard } from '@poster-parlor-api/auth';
 import { InventoryModule } from '@poster-parlor-api/inventory';
 import { ReviewModule } from '@poster-parlor-api/review';
-import { OrderModule } from '../../../../libs/orders/src';
+import { OrderModule } from '@poster-parlor-api/order';
 
 @Module({
   imports: [LoggerModule, ConfigModule, DatabaseModule, AuthModule, InventoryModule, ReviewModule, OrderModule],

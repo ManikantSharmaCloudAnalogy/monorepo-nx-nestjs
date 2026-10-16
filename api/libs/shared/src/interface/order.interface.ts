@@ -1,13 +1,11 @@
-import { OrderDocument } from '@poster-parlor-api/models';
-
 export interface PaymentVerificationResult {
   isValid: boolean;
   orderId: string;
   paymentId: string;
 }
 
-export interface PaginatedOrdersResponse {
-  orders: OrderDocument[];
+export interface PaginatedOrdersResponse<TOrder = unknown> {
+  orders: TOrder[];
   pagination: {
     currentPage: number;
     totalPages: number;

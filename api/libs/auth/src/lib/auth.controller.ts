@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
-import { GoogleLoginDto } from '../../../models/src/dto/user.dto';
+import { GoogleLoginDto } from '@poster-parlor-api/models';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import {
   Auth,
@@ -20,13 +20,6 @@ import {
   CurrentUser,
   Public,
 } from '../decorators/auth.decorator';
-
-type RequestUser = {
-  id: string;
-  email: string;
-  name: string;
-  role?: string;
-};
 
 type RequestWithCookies = Request & {
   cookies?: Record<string, string>;

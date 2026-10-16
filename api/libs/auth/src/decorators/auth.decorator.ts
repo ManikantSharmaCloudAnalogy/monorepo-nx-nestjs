@@ -6,7 +6,7 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import { UserRole } from '../../../models/src/schema';
+import { UserRole } from '@poster-parlor-api/models';
 import { JwtAuthGuard } from "../guards/jwt-auth.guard";
 import { RoleGuard } from "../guards/role.guard";
 
