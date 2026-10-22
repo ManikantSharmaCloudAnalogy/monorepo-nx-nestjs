@@ -180,7 +180,14 @@ export class OrderController {
     @Auth(UserRole.ADMIN)
     async acceptOrder(@Param('id') orderId: string) {
         const order = await this.orderService.acceptOrder(orderId);
-        return HttpResponse.success(order, 'Order accepted');
+        return HttpResponse.success(order, 'Order moved to processing');
+    }
+
+    @Patch('admin/:id/ship')
+    @Auth(UserRole.ADMIN)
+    async shipOrder(@Param('id') orderId: string) {
+        const order = await this.orderService.shipOrder(orderId);
+        return HttpResponse.success(order, 'Order marked as shipped');
     }
 
     @Patch('admin/:id/deliver')

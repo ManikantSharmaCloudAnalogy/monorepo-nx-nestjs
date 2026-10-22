@@ -45,6 +45,13 @@ export interface CreateReviewParams {
   images?: File[];
 }
 
+export interface UpdateReviewParams {
+  reviewId: string;
+  posterId: string;
+  rating: number;
+  comment?: string;
+}
+
 export const reviewApi = createApi({
   reducerPath: "reviewApi",
   baseQuery: baseQueryWithReauth,
@@ -107,6 +114,23 @@ export const reviewApi = createApi({
         { type: "Reviews", id: posterId },
       ],
     }),
+
+    updateReview: builder.mutation<Review, UpdateReviewParams>({
+      query: ({ reviewId, rating, comment }) => {
+        const formData = new FormData();
+        formData.append("rating", rating.toString());
+        if (comment !== undefined) formData.append("comment", comment);
+
+        return {
+          url: `/reviews/${reviewId}`,
+          method: "PUT",
+          body: formData,
+        };
+      },
+      invalidatesTags: (_result, _error, { posterId }) => [
+        { type: "Reviews", id: posterId },
+      ],
+    }),
   }),
 });
 
@@ -114,4 +138,5 @@ export const {
   useGetMyReviewQuery,
   useGetProductReviewsQuery,
   useCreateReviewMutation,
+  useUpdateReviewMutation,
 } = reviewApi;

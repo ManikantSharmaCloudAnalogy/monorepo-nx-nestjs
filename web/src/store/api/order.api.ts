@@ -41,6 +41,14 @@ export interface ShippingAddress {
   country: string;
 }
 
+export interface OrderShippingAddress {
+  street: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+}
+
 export interface PaymentDetails {
   method: string;
   transactionId?: string;
@@ -53,7 +61,7 @@ export interface OrderResponse {
   id?: string;
   customer: CustomerInfo;
   items: OrderItem[];
-  shippingAddress: ShippingAddress;
+  shippingAddress: OrderShippingAddress;
   paymentDetails: PaymentDetails;
   status: OrderStatus;
   isPaid: boolean;
@@ -210,6 +218,11 @@ export const orderApi = createApi({
       invalidatesTags: ["Order"],
     }),
 
+    shipOrder: builder.mutation<OrderResponse, string>({
+      query: (id) => ({ url: `/orders/admin/${id}/ship`, method: "PATCH" }),
+      invalidatesTags: ["Order"],
+    }),
+
     markOrderDelivered: builder.mutation<OrderResponse, string>({
       query: (id) => ({ url: `/orders/admin/${id}/deliver`, method: "PATCH" }),
       invalidatesTags: ["Order"],
@@ -259,6 +272,7 @@ export const {
   useGetOrdersQuery,
   useGetAdminOrdersQuery,
   useAcceptOrderMutation,
+  useShipOrderMutation,
   useMarkOrderDeliveredMutation,
   useCancelOrderMutation,
   useRefundCancelledOrderMutation,

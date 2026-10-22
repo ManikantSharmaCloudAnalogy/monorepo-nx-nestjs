@@ -157,6 +157,7 @@ function CheckoutContent() {
   const [method, setMethod] = useState<PaymentMethod>("ONLINE");
   const [storedForm, setForm] = useState<CheckoutForm>(emptyCheckoutForm);
   const [completedOrderId, setCompletedOrderId] = useState("");
+  const [completedPaymentMethod, setCompletedPaymentMethod] = useState<PaymentMethod>("ONLINE");
   const isNewCartAfterCompletion = Boolean(completedOrderId && items.length > 0);
   const form = isNewCartAfterCompletion ? emptyCheckoutForm : storedForm;
   const {
@@ -201,9 +202,10 @@ function CheckoutContent() {
     country: "India",
   });
 
-  const finishOrder = (orderId: string) => {
+  const finishOrder = (orderId: string, paymentMethod: PaymentMethod) => {
     clearCart();
     setForm(emptyCheckoutForm);
+    setCompletedPaymentMethod(paymentMethod);
     setMethod("ONLINE");
     setCompletedOrderId(orderId || "confirmed");
     toast.success("Your order has been placed.");
@@ -257,7 +259,7 @@ function CheckoutContent() {
           totalPrice: total,
           notes: form.notes.trim() || undefined,
         }).unwrap();
-        finishOrder(order._id ?? order.id ?? "");
+        finishOrder(order._id ?? order.id ?? "", method);
       } catch (error) {
         toast.error(getApiErrorMessage(error));
       }
@@ -297,7 +299,7 @@ function CheckoutContent() {
               taxAmount,
               notes: form.notes.trim() || undefined,
             }).unwrap();
-            finishOrder(order._id ?? order.id ?? "");
+            finishOrder(order._id ?? order.id ?? "", method);
           } catch (error) {
             toast.error(
               `Payment was received, but order confirmation failed: ${getApiErrorMessage(error)} Payment reference: ${response.razorpay_payment_id}. Please check your orders or contact support before paying again.`,
@@ -337,7 +339,7 @@ function CheckoutContent() {
           <CheckCircle2 className="mx-auto size-12 text-emerald-600" />
           <h1 className="mt-4 text-2xl font-semibold">Order placed</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            {method === "COD"
+            {completedPaymentMethod === "COD"
               ? "Your order has been placed. You can pay when it is delivered."
               : "Your Poster Parlour order is confirmed."}
           </p>

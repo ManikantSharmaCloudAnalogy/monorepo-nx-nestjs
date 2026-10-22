@@ -19,6 +19,7 @@ import { useGetCurrentUserQuery } from "@/store/api/auth.api";
 import {
   useCreateReviewMutation,
   useGetMyReviewQuery,
+  useUpdateReviewMutation,
 } from "@/store/api/review.api";
 import {
   useGetOrdersQuery,
@@ -72,6 +73,7 @@ const orderId = (order: OrderResponse) => order._id ?? order.id ?? "Order";
 function OrderItemReview({ posterId, canReview }: { posterId: string; canReview: boolean }) {
   const { data: existingReview, isLoading } = useGetMyReviewQuery(posterId, { skip: !canReview });
   const [createReview, { isLoading: submitting }] = useCreateReviewMutation();
+  const [updateReview, { isLoading: updating }] = useUpdateReviewMutation();
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [images, setImages] = useState<File[]>([]);
@@ -81,29 +83,55 @@ function OrderItemReview({ posterId, canReview }: { posterId: string; canReview:
 
   const submitReview = async () => {
     try {
-      await createReview({ posterId, rating, comment: comment.trim(), images }).unwrap();
+      if (existingReview) {
+        if (!existingReview._id) {
+          toast.error("Your review could not be identified. Please try again.");
+          return;
+        }
+        await updateReview({
+          reviewId: existingReview._id,
+          posterId,
+          rating,
+          comment: comment.trim(),
+        }).unwrap();
+      } else {
+        await createReview({ posterId, rating, comment: comment.trim(), images }).unwrap();
+      }
       setIsOpen(false);
-      toast.success("Your review was submitted.");
+      toast.success(existingReview ? "Your review was updated." : "Your review was submitted.");
     } catch {
-      toast.error("Your review could not be submitted. Please try again.");
+      toast.error(existingReview
+        ? "Your review could not be updated. Please try again."
+        : "Your review could not be submitted. Please try again.");
     }
   };
 
   if (isLoading) return <p className="mt-3 text-xs text-muted-foreground">Checking review status…</p>;
-  if (existingReview) {
+  if (existingReview && !isOpen) {
     return (
       <div className="mt-3 border-l-2 border-emerald-600 pl-3">
         <p className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
           <Star className="size-3.5 fill-current" aria-hidden="true" /> Your rating: {existingReview.rating}/5
         </p>
         {existingReview.comment && <p className="mt-1 text-xs text-muted-foreground">{existingReview.comment}</p>}
+        <button
+          type="button"
+          onClick={() => {
+            setRating(existingReview.rating);
+            setComment(existingReview.comment ?? "");
+            setIsOpen(true);
+          }}
+          className="mt-2 min-h-8 text-xs font-semibold text-emerald-700 underline underline-offset-4 hover:text-emerald-800 dark:text-emerald-400"
+        >
+          Update review
+        </button>
       </div>
     );
   }
 
   return (
     <div className="mt-3">
-      {!isOpen ? (
+      {!existingReview && !isOpen ? (
         <button type="button" onClick={() => setIsOpen(true)} className="min-h-9 text-xs font-semibold text-emerald-700 underline underline-offset-4 hover:text-emerald-800 dark:text-emerald-400">
           Rate and review this poster
         </button>
@@ -126,20 +154,35 @@ function OrderItemReview({ posterId, canReview }: { posterId: string; canReview:
             placeholder="Share what you think about this poster."
             className="w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
           />
-          <label className="block text-xs text-muted-foreground" htmlFor={`review-images-${posterId}`}>Photos (up to 5)</label>
-          <input
-            id={`review-images-${posterId}`}
-            type="file"
-            accept="image/*"
-            multiple
-            onChange={(event) => setImages(Array.from(event.target.files ?? []).slice(0, 5))}
-            className="block w-full text-xs text-muted-foreground file:mr-3 file:rounded-sm file:border file:border-border file:bg-background file:px-3 file:py-2 file:text-xs"
-          />
+          {!existingReview && (
+            <>
+              <label className="block text-xs text-muted-foreground" htmlFor={`review-images-${posterId}`}>Photos (up to 5)</label>
+              <input
+                id={`review-images-${posterId}`}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={(event) => setImages(Array.from(event.target.files ?? []).slice(0, 5))}
+                className="block w-full text-xs text-muted-foreground file:mr-3 file:rounded-sm file:border file:border-border file:bg-background file:px-3 file:py-2 file:text-xs"
+              />
+            </>
+          )}
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={submitting} onClick={() => void submitReview()} className="min-h-9 bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">
-              {submitting ? "Submitting…" : "Submit review"}
+            <button type="button" disabled={submitting || updating} onClick={() => void submitReview()} className="min-h-9 bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">
+              {submitting || updating ? "Saving…" : existingReview ? "Update review" : "Submit review"}
             </button>
-            <button type="button" disabled={submitting} onClick={() => setIsOpen(false)} className="min-h-9 px-3 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50">Cancel</button>
+            <button
+              type="button"
+              disabled={submitting || updating}
+              onClick={() => {
+                setRating(existingReview?.rating ?? 5);
+                setComment(existingReview?.comment ?? "");
+                setIsOpen(false);
+              }}
+              className="min-h-9 px-3 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
+            >
+              Cancel
+            </button>
           </div>
         </div>
       )}
@@ -226,7 +269,7 @@ function OrderCard({ order }: { order: OrderResponse }) {
             <div>
               <p className="flex items-center gap-2 font-medium"><MapPin className="size-4 text-muted-foreground" aria-hidden="true" />Delivery address</p>
               <p className="mt-2 leading-6 text-muted-foreground">
-                {address.addressLine1}{address.addressLine2 ? `, ${address.addressLine2}` : ""}<br />
+                {address.street}<br />
                 {address.city}, {address.state} {address.postalCode}<br />
                 {address.country}
               </p>

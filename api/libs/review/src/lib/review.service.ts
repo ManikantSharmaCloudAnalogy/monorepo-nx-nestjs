@@ -143,6 +143,18 @@ export class ReviewService {
     ) {
       throw new ForbiddenException('you can only update your own reviews');
     }
+    if (role !== UserRole.ADMIN) {
+      const deliveredOrder = await this.orderModel.findOne({
+        'customer.userId': userId,
+        'items.posterId': existingReview.posterId,
+        status: OrderStatus.DELIVERED,
+      }).exec();
+      if (!deliveredOrder) {
+        throw new ForbiddenException(
+          'You can only update reviews for posters from delivered orders',
+        );
+      }
+    }
     let uploadResult: UploadApiResponse[] = [];
 
     let imagesToDeleteFromCloud: string[] = [];
@@ -206,9 +218,13 @@ export class ReviewService {
       if (finalImages.length > 5) {
         throw new ValidationException('max 5 images are allowed preview');
       }
-      const { ...reviewFields } = reviewDetails;
+      const { rating, comment, isApproved } = reviewDetails;
       const updateReview: Partial<Review> = {
-        ...reviewFields,
+        ...(rating !== undefined ? { rating } : {}),
+        ...(comment !== undefined ? { comment } : {}),
+        ...(role === UserRole.ADMIN && isApproved !== undefined
+          ? { isApproved }
+          : {}),
         images: finalImages,
       };
       const updateData = await this.reviewModel.findByIdAndUpdate(

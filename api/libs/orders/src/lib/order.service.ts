@@ -21,8 +21,6 @@ import { PaginatedOrdersResponse } from '@poster-parlor-api/shared';
 import { Model } from 'mongoose';
 import { PaymentService } from './payment.service';
 
-const AUTO_DELIVERY_DELAY_MS = 30_000;
-
 @Injectable()
 export class OrderService {
   constructor(
@@ -144,7 +142,6 @@ const saveOrder= await order.save();
 if(!saveOrder){
   throw new BadRequestException('failed to create Order');
 }
-this.scheduleAutoDelivery(saveOrder);
 for (const item of validatedItems){
   await this.posterModel.findByIdAndUpdate(item.posterId,{
     $inc:{stock:-item.quantity},
@@ -174,19 +171,30 @@ public async getAllOrders(page = 1, limit = 10): Promise<PaginatedOrdersResponse
 }
 
 public async acceptOrder(orderId: string): Promise<OrderDocument> {
-  const order = await this.findOrder(orderId);
-  if (order.status !== OrderStatus.PENDING) throw new BadRequestException('Only pending orders can be accepted');
-  order.status = OrderStatus.PROCESSING;
-  return order.save();
+  return this.transitionOrder(
+    orderId,
+    OrderStatus.PENDING,
+    OrderStatus.PROCESSING,
+    'Only pending orders can be accepted',
+  );
+}
+
+public async shipOrder(orderId: string): Promise<OrderDocument> {
+  return this.transitionOrder(
+    orderId,
+    OrderStatus.PROCESSING,
+    OrderStatus.SHIPPED,
+    'Only processing orders can be shipped',
+  );
 }
 
 public async markOrderDelivered(orderId: string): Promise<OrderDocument> {
-  const order = await this.findOrder(orderId);
-  if (![OrderStatus.PROCESSING, OrderStatus.SHIPPED].includes(order.status)) {
-    throw new BadRequestException('Only processing or shipped orders can be delivered');
-  }
-  order.status = OrderStatus.DELIVERED;
-  return order.save();
+  return this.transitionOrder(
+    orderId,
+    OrderStatus.SHIPPED,
+    OrderStatus.DELIVERED,
+    'Only shipped orders can be delivered',
+  );
 }
 
 public async cancelOrder(orderId: string): Promise<OrderDocument> {
@@ -317,11 +325,32 @@ private async findOrder(orderId: string): Promise<OrderDocument> {
   return order;
 }
 
+private async transitionOrder(
+  orderId: string,
+  currentStatus: OrderStatus,
+  nextStatus: OrderStatus,
+  invalidTransitionMessage: string,
+): Promise<OrderDocument> {
+  const order = await this.findOrder(orderId);
+  if (order.status !== currentStatus) {
+    throw new BadRequestException(invalidTransitionMessage);
+  }
+
+  const transitionedOrder = await this.orderModel.findOneAndUpdate(
+    { _id: orderId, status: currentStatus },
+    { $set: { status: nextStatus } },
+    { new: true },
+  ).exec();
+  if (!transitionedOrder) {
+    throw new BadRequestException('Order status changed; refresh and try again');
+  }
+  return transitionedOrder;
+}
+
 public async getOrderByUserId(userId:string,page=1,limit=10):Promise<PaginatedOrdersResponse<OrderDocument>>{
 if(!this.isValidObjectId(userId)){
   throw new BadRequestException('Invalid userId format');
 }
-await this.deliverOverdueOrders(userId);
 const validPage= Math.max(1,page);
 const validLimit= Math.min(50,Math.max(1,limit));
 const skip = (validPage-1)* validLimit;
@@ -338,36 +367,6 @@ return {
     hasNextPage:validPage<totalPages,hasPrevPage:validPage>1,
   }
 };
-}
-
-private scheduleAutoDelivery(order: OrderDocument): void {
-  const timer = setTimeout(() => {
-    void this.deliverOrder(order._id.toString()).catch(() => undefined);
-  }, AUTO_DELIVERY_DELAY_MS);
-  timer.unref?.();
-}
-
-private async deliverOrder(orderId: string) {
-  return this.orderModel.findOneAndUpdate(
-    {
-      _id: orderId,
-      status: { $in: [OrderStatus.PENDING, OrderStatus.PROCESSING, OrderStatus.SHIPPED] },
-      createdAt: { $lte: new Date(Date.now() - AUTO_DELIVERY_DELAY_MS) },
-    },
-    { $set: { status: OrderStatus.DELIVERED, isPaid: true } },
-    { new: true },
-  ).exec();
-}
-
-private async deliverOverdueOrders(userId: string): Promise<void> {
-  await this.orderModel.updateMany(
-    {
-      'customer.userId': userId,
-      status: { $in: [OrderStatus.PENDING, OrderStatus.PROCESSING, OrderStatus.SHIPPED] },
-      createdAt: { $lte: new Date(Date.now() - AUTO_DELIVERY_DELAY_MS) },
-    },
-    { $set: { status: OrderStatus.DELIVERED, isPaid: true } },
-  ).exec();
 }
 
 public async getOrderById(orderId:string,userId?:string,):Promise<OrderDocument>{
