@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,7 +17,9 @@ import { useGetCurrentUserQuery } from "@/store/api/auth.api";
 import {
   useAcceptOrderMutation,
   useGetAdminOrdersQuery,
+  useMarkCodPaymentReceivedMutation,
   useMarkOrderDeliveredMutation,
+  useRefundCancelledOrderMutation,
   useShipOrderMutation,
   type OrderResponse,
   type OrderStatus,
@@ -88,16 +90,56 @@ function OrderCard({
   onAccept,
   onShip,
   onDeliver,
+  onRecordCodPayment,
+  onRetryRefund,
 }: {
   order: OrderResponse;
   isUpdating: boolean;
   onAccept: (id: string) => void;
   onShip: (id: string) => void;
-  onDeliver: (id: string) => void;
+  onDeliver: (order: OrderResponse) => void;
+  onRecordCodPayment: (id: string) => void;
+  onRetryRefund: (id: string) => void;
 }) {
+  const [completedRefundTimestamp, setCompletedRefundTimestamp] = useState<string | null>(null);
   const id = getOrderId(order);
   const itemCount = order.items.reduce((total, item) => total + item.quantity, 0);
   const address = order.shippingAddress;
+  const refundCompletedAt = order.refundCompletedAt;
+  const showRefundProcessing =
+    order.refundStatus === "PROCESSING" ||
+    (order.status === "CANCELLED" &&
+      order.paymentDetails.method === "ONLINE" &&
+      order.refundStatus === "REFUNDED" &&
+      Boolean(refundCompletedAt) &&
+      completedRefundTimestamp !== refundCompletedAt);
+  const canRetryRefund =
+    order.status === "CANCELLED" &&
+    order.paymentDetails.method === "ONLINE" &&
+    order.isPaid &&
+    order.refundStatus !== "PROCESSING" &&
+    order.refundStatus !== "REFUNDED";
+
+  useEffect(() => {
+    if (
+      order.status !== "CANCELLED" ||
+      order.paymentDetails.method !== "ONLINE" ||
+      order.refundStatus !== "REFUNDED" ||
+      !refundCompletedAt
+    ) {
+      return;
+    }
+
+    const remaining = Math.max(
+      0,
+      new Date(refundCompletedAt).getTime() + 15_000 - Date.now(),
+    );
+    const timeoutId = window.setTimeout(
+      () => setCompletedRefundTimestamp(refundCompletedAt),
+      remaining,
+    );
+    return () => window.clearTimeout(timeoutId);
+  }, [order.paymentDetails.method, order.refundStatus, order.status, refundCompletedAt]);
 
   return (
     <article className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
@@ -138,8 +180,25 @@ function OrderCard({
             {itemCount} {itemCount === 1 ? "item" : "items"} · {formatPrice(order.totalPrice)}
           </p>
           <p className="mt-1 text-sm text-zinc-600">
-            {order.paymentDetails.method} · {order.isPaid ? "Paid" : "Payment due"}
+            {order.paymentDetails.method} · {
+              showRefundProcessing
+                ? "Refund processing"
+                : order.refundStatus === "REFUNDED"
+                ? "Refunded"
+                : order.refundStatus === "PROCESSING"
+                  ? "Refund processing"
+                  : order.refundStatus === "FAILED"
+                    ? "Refund failed"
+                    : order.status === "CANCELLED" && !order.isPaid
+                      ? "Cancelled"
+                      : order.isPaid
+                        ? "Paid"
+                        : "Payment due"
+            }
           </p>
+          {order.refundStatus === "FAILED" && (
+            <p className="mt-1 text-xs text-rose-700">Refund failed. Retry it or contact the payment provider.</p>
+          )}
           <ul className="mt-3 space-y-1 text-xs text-zinc-600">
             {order.items.map((item, index) => (
               <li key={`${item.posterId}-${index}`}>
@@ -163,12 +222,29 @@ function OrderCard({
             </Button>
           )}
           {order.status === "SHIPPED" && (
-            <Button disabled={isUpdating} onClick={() => onDeliver(id)}>
+            <Button disabled={isUpdating} onClick={() => onDeliver(order)}>
               <PackageCheck aria-hidden="true" />
               Confirm delivered
             </Button>
           )}
-          {["DELIVERED", "CANCELLED", "CANCELLED_REFUNDED", "RETURN_REQUESTED", "RETURNED"].includes(order.status) && (
+          {order.status === "DELIVERED" &&
+            order.paymentDetails.method === "COD" &&
+            !order.isPaid && (
+              <Button disabled={isUpdating} onClick={() => onRecordCodPayment(id)}>
+                Confirm COD payment received
+              </Button>
+            )}
+          {canRetryRefund && (
+              <Button disabled={isUpdating} onClick={() => onRetryRefund(id)}>
+                Retry refund
+              </Button>
+            )}
+          {(
+            (["CANCELLED", "CANCELLED_REFUNDED", "RETURN_REQUESTED", "RETURNED"].includes(order.status) &&
+              !canRetryRefund) ||
+            (order.status === "DELIVERED" &&
+              !(order.paymentDetails.method === "COD" && !order.isPaid))
+          ) && (
             <span className="text-sm text-zinc-500">No order actions available</span>
           )}
         </div>
@@ -212,7 +288,11 @@ function AdminOrdersContent() {
   const [acceptOrder, { isLoading: accepting }] = useAcceptOrderMutation();
   const [shipOrder, { isLoading: shipping }] = useShipOrderMutation();
   const [markOrderDelivered, { isLoading: delivering }] = useMarkOrderDeliveredMutation();
-  const isUpdating = accepting || shipping || delivering;
+  const [markCodPaymentReceived, { isLoading: recordingCodPayment }] =
+    useMarkCodPaymentReceivedMutation();
+  const [refundCancelledOrder, { isLoading: refunding }] =
+    useRefundCancelledOrderMutation();
+  const isUpdating = accepting || shipping || delivering || recordingCodPayment || refunding;
 
   const runOrderAction = async (
     id: string,
@@ -332,8 +412,54 @@ function AdminOrdersContent() {
                   onShip={(id) =>
                     void runOrderAction(id, shipOrder, "Order marked as shipped.", "Order could not be marked shipped.")
                   }
-                  onDeliver={(id) =>
-                    void runOrderAction(id, markOrderDelivered, "Delivery confirmed.", "Delivery could not be confirmed.")
+                  onDeliver={(order) => {
+                    const isCod = order.paymentDetails.method === "COD";
+                    if (
+                      isCod &&
+                      !order.isPaid &&
+                      !window.confirm(
+                        `Have you collected ${formatPrice(order.totalPrice)} from the customer? Confirming will mark this COD order as paid and delivered.`,
+                      )
+                    ) {
+                      toast.info("Payment is still due. The order was not marked delivered.");
+                      return;
+                    }
+
+                    void runOrderAction(
+                      getOrderId(order),
+                      (id) =>
+                        markOrderDelivered({
+                          id,
+                          ...(isCod && !order.isPaid
+                            ? { codPaymentReceived: true }
+                            : {}),
+                        }),
+                      "Delivery confirmed.",
+                      "Delivery could not be confirmed.",
+                    );
+                  }}
+                  onRecordCodPayment={(id) => {
+                    if (
+                      !window.confirm(
+                        "Confirm that COD payment was received for this already-delivered order?",
+                      )
+                    ) {
+                      return;
+                    }
+                    void runOrderAction(
+                      id,
+                      markCodPaymentReceived,
+                      "COD payment marked as received.",
+                      "COD payment could not be updated.",
+                    );
+                  }}
+                  onRetryRefund={(id) =>
+                    void runOrderAction(
+                      id,
+                      refundCancelledOrder,
+                      "Refund processed.",
+                      "Refund could not be processed.",
+                    )
                   }
                 />
               ))}

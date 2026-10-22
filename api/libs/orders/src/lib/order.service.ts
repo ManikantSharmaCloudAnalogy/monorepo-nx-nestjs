@@ -188,26 +188,186 @@ public async shipOrder(orderId: string): Promise<OrderDocument> {
   );
 }
 
-public async markOrderDelivered(orderId: string): Promise<OrderDocument> {
-  return this.transitionOrder(
-    orderId,
-    OrderStatus.SHIPPED,
-    OrderStatus.DELIVERED,
-    'Only shipped orders can be delivered',
-  );
+public async markOrderDelivered(
+  orderId: string,
+  codPaymentReceived = false,
+): Promise<OrderDocument> {
+  const order = await this.findOrder(orderId);
+  if (order.status !== OrderStatus.SHIPPED) {
+    throw new BadRequestException('Only shipped orders can be delivered');
+  }
+
+  const isCodOrder = order.paymentDetails.method === 'COD';
+  if (isCodOrder && !order.isPaid && !codPaymentReceived) {
+    throw new BadRequestException(
+      'COD payment must be confirmed before marking the order delivered',
+    );
+  }
+
+  const update = {
+    $set: {
+      status: OrderStatus.DELIVERED,
+      ...(isCodOrder ? { isPaid: true } : {}),
+    },
+  };
+  const filter = {
+    _id: orderId,
+    status: OrderStatus.SHIPPED,
+    ...(isCodOrder
+      ? { 'paymentDetails.method': 'COD', isPaid: order.isPaid }
+      : {}),
+  };
+  const deliveredOrder = await this.orderModel
+    .findOneAndUpdate(filter, update, { new: true })
+    .exec();
+  if (!deliveredOrder) {
+    throw new BadRequestException('Order status changed; refresh and try again');
+  }
+  return deliveredOrder;
+}
+
+public async markCodPaymentReceived(orderId: string): Promise<OrderDocument> {
+  if (!this.isValidObjectId(orderId)) {
+    throw new BadRequestException('Invalid OrderId format');
+  }
+  const updatedOrder = await this.orderModel
+    .findOneAndUpdate(
+      {
+        _id: orderId,
+        status: OrderStatus.DELIVERED,
+        'paymentDetails.method': 'COD',
+        isPaid: false,
+      },
+      { $set: { isPaid: true } },
+      { new: true },
+    )
+    .exec();
+  if (!updatedOrder) {
+    throw new BadRequestException(
+      'Only delivered, unpaid COD orders can be marked as paid',
+    );
+  }
+  return updatedOrder;
 }
 
 public async cancelOrder(orderId: string): Promise<OrderDocument> {
-  if (!this.isValidObjectId(orderId)) throw new BadRequestException('Invalid OrderId format');
-  const cancelled = await this.orderModel.findOneAndUpdate(
-    { _id: orderId, status: { $in: [OrderStatus.PENDING, OrderStatus.PROCESSING, OrderStatus.SHIPPED] } },
-    { $set: { status: OrderStatus.CANCELLED } },
+  return this.cancelOrderAndRestock(orderId);
+}
+
+public async cancelUserOrder(orderId: string, userId: string): Promise<OrderDocument> {
+  if (!this.isValidObjectId(userId)) {
+    throw new BadRequestException('Invalid userId format');
+  }
+  const cancelled = await this.cancelOrderAndRestock(orderId, userId);
+  if (cancelled.paymentDetails.method !== 'ONLINE' || !cancelled.isPaid) {
+    return cancelled;
+  }
+  return this.refundCancelledOrder(orderId);
+}
+
+private async cancelOrderAndRestock(
+  orderId: string,
+  userId?: string,
+): Promise<OrderDocument> {
+  if (!this.isValidObjectId(orderId)) {
+    throw new BadRequestException('Invalid OrderId format');
+  }
+
+  let cancelled = await this.orderModel.findOneAndUpdate(
+    {
+      _id: orderId,
+      status: {
+        $in: [OrderStatus.PENDING, OrderStatus.PROCESSING, OrderStatus.SHIPPED],
+      },
+      ...(userId ? { 'customer.userId': userId } : {}),
+    },
+    {
+      $set: {
+        status: OrderStatus.CANCELLED,
+        stockRestored: false,
+        ...(userId ? { cancelledByCustomer: true } : {}),
+      },
+    },
     { new: true },
   ).exec();
-  if (!cancelled) throw new BadRequestException('This order can no longer be cancelled');
-  await Promise.all(cancelled.items.map((item) => this.posterModel.findByIdAndUpdate(item.posterId, {
-    $inc: { stock: item.quantity },
-  }).exec()));
+
+  if (!cancelled) {
+    cancelled = await this.orderModel.findOneAndUpdate(
+      {
+        _id: orderId,
+        status: OrderStatus.CANCELLED,
+        stockRestored: { $ne: true },
+        ...(userId
+          ? { 'customer.userId': userId, cancelledByCustomer: true }
+          : {}),
+      },
+      { $set: { stockRestored: false } },
+      { new: true },
+    ).exec();
+  }
+
+  if (!cancelled) {
+    if (userId) {
+      const ownedOrder = await this.orderModel.exists({
+        _id: orderId,
+        'customer.userId': userId,
+      }).exec();
+      if (!ownedOrder) {
+        throw new NotFoundException(`Order with ID ${orderId} not found`);
+      }
+    }
+    throw new BadRequestException('This order can no longer be cancelled');
+  }
+
+  const quantitiesByPoster = new Map<string, number>();
+  for (const item of cancelled.items) {
+    const posterId = item.posterId.toString();
+    quantitiesByPoster.set(
+      posterId,
+      (quantitiesByPoster.get(posterId) ?? 0) + item.quantity,
+    );
+  }
+
+  for (const [posterId, quantity] of quantitiesByPoster) {
+    const result = await this.posterModel.updateOne(
+      { _id: posterId, stockRestorationOrderIds: { $ne: orderId } },
+      {
+        $inc: { stock: quantity },
+        $addToSet: { stockRestorationOrderIds: orderId },
+      },
+    ).exec();
+    if (result.matchedCount === 0) {
+      const posterWasRestored = await this.posterModel.exists({
+        _id: posterId,
+        stockRestorationOrderIds: orderId,
+      }).exec();
+      if (!posterWasRestored) {
+        throw new NotFoundException(
+          `Poster with ID ${posterId} could not be restocked`,
+        );
+      }
+    }
+  }
+
+  const restockedOrder = await this.orderModel.findOneAndUpdate(
+    { _id: orderId, status: OrderStatus.CANCELLED, stockRestored: { $ne: true } },
+    { $set: { stockRestored: true } },
+    { new: true },
+  ).exec();
+  if (!restockedOrder) {
+    const stockAlreadyRestored = await this.orderModel.exists({
+      _id: orderId,
+      status: OrderStatus.CANCELLED,
+      stockRestored: true,
+    }).exec();
+    if (!stockAlreadyRestored) {
+      throw new BadRequestException(
+        'Order was cancelled, but stock restoration could not be confirmed',
+      );
+    }
+  } else {
+    cancelled = restockedOrder;
+  }
   return cancelled;
 }
 
@@ -228,10 +388,11 @@ public async refundCancelledOrder(orderId: string): Promise<OrderDocument> {
   if (!order) throw new BadRequestException('Only cancelled, paid online orders can be refunded');
 
   const transactionId = order.paymentDetails.transactionId;
+  const keepCancelledStatus = order.cancelledByCustomer === true;
   if (!transactionId) {
     await this.orderModel.updateOne(
       { _id: orderId, refundStatus: OrderRefundStatus.PROCESSING },
-      { $unset: { refundStatus: 1 } },
+      { $set: { refundStatus: OrderRefundStatus.FAILED } },
     ).exec();
     throw new BadRequestException('Cancelled order has no payment transaction ID');
   }
@@ -240,17 +401,32 @@ public async refundCancelledOrder(orderId: string): Promise<OrderDocument> {
   try {
     const refund = await this.paymentService.refundPayment(transactionId, order.totalPrice);
     refundId = refund.id;
-  } catch (error) {
-    await this.orderModel.updateOne(
+  } catch {
+    const failedRefund = await this.orderModel.updateOne(
       { _id: orderId, refundStatus: OrderRefundStatus.PROCESSING },
-      { $unset: { refundStatus: 1 } },
+      { $set: { refundStatus: OrderRefundStatus.FAILED } },
     ).exec();
-    throw error;
+    if (failedRefund.matchedCount !== 1) {
+      throw new BadRequestException(
+        'Refund failed and its status could not be saved; please check the order before retrying',
+      );
+    }
+    throw new BadRequestException(
+      'Order was cancelled, but the refund failed. An administrator can retry the refund.',
+    );
   }
 
   const refunded = await this.orderModel.findOneAndUpdate(
     { _id: orderId, status: OrderStatus.CANCELLED, refundStatus: OrderRefundStatus.PROCESSING },
-    { $set: { status: OrderStatus.CANCELLED_REFUNDED, isPaid: false, refundStatus: OrderRefundStatus.REFUNDED, refundId } },
+    {
+      $set: {
+        ...(!keepCancelledStatus ? { status: OrderStatus.CANCELLED_REFUNDED } : {}),
+        isPaid: false,
+        refundStatus: OrderRefundStatus.REFUNDED,
+        refundId,
+        refundCompletedAt: new Date(),
+      },
+    },
     { new: true },
   ).exec();
   if (!refunded) throw new BadRequestException('Refund was issued but the order could not be updated');

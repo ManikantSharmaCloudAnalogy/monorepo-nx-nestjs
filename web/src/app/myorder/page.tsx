@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -22,6 +22,7 @@ import {
   useUpdateReviewMutation,
 } from "@/store/api/review.api";
 import {
+  useCancelMyOrderMutation,
   useGetOrdersQuery,
   type OrderResponse,
   type OrderStatus,
@@ -69,6 +70,22 @@ const statusLabels: Record<OrderStatus, string> = {
 };
 
 const orderId = (order: OrderResponse) => order._id ?? order.id ?? "Order";
+
+const getActionErrorMessage = (error: unknown) => {
+  if (!error || typeof error !== "object" || !("data" in error)) {
+    return "Please try again.";
+  }
+  const data = error.data;
+  if (!data || typeof data !== "object" || !("message" in data)) {
+    return "Please try again.";
+  }
+  const message = data.message;
+  return Array.isArray(message)
+    ? message.join(". ")
+    : typeof message === "string"
+      ? message
+      : "Please try again.";
+};
 
 function OrderItemReview({ posterId, canReview }: { posterId: string; canReview: boolean }) {
   const { data: existingReview, isLoading } = useGetMyReviewQuery(posterId, { skip: !canReview });
@@ -192,9 +209,93 @@ function OrderItemReview({ posterId, canReview }: { posterId: string; canReview:
 
 function OrderCard({ order }: { order: OrderResponse }) {
   const [showDetails, setShowDetails] = useState(false);
+  const [cancelMyOrder, { isLoading: isCancelling }] = useCancelMyOrderMutation();
+  const [completedRefundTimestamp, setCompletedRefundTimestamp] = useState<string | null>(null);
+  const [showOnlineRefundProcessing, setShowOnlineRefundProcessing] = useState(false);
+  const [cancelDelayElapsed, setCancelDelayElapsed] = useState(false);
   const id = orderId(order);
   const itemCount = order.items.reduce((total, item) => total + item.quantity, 0);
+  const subtotal = order.items.reduce(
+    (total, item) => total + item.price * item.quantity,
+    0,
+  );
   const address = order.shippingAddress;
+  const canCancel = ["PENDING", "PROCESSING", "SHIPPED"].includes(order.status);
+  const refundCompletedAt = order.refundCompletedAt;
+  const refundGracePeriodEndsAt = refundCompletedAt
+    ? new Date(refundCompletedAt).getTime() + 15_000
+    : undefined;
+  const showRefundProcessing =
+    order.refundStatus === "PROCESSING" ||
+    (showOnlineRefundProcessing &&
+      order.status === "CANCELLED" &&
+      order.paymentDetails.method === "ONLINE") ||
+    (order.refundStatus === "REFUNDED" &&
+      refundCompletedAt !== undefined &&
+      completedRefundTimestamp !== refundCompletedAt);
+  const paymentStatus = showRefundProcessing
+    ? "Refund processing"
+    : order.refundStatus === "REFUNDED"
+      ? "Refunded"
+      : order.refundStatus === "FAILED"
+        ? "Refund failed"
+        : order.status === "CANCELLED" && !order.isPaid
+          ? "Cancelled"
+          : order.isPaid
+            ? "Paid"
+            : "Payment due";
+
+  useEffect(() => {
+    if (
+      order.refundStatus !== "REFUNDED" ||
+      !refundCompletedAt ||
+      refundGracePeriodEndsAt === undefined
+    ) {
+      return;
+    }
+
+    const remaining = Math.max(0, refundGracePeriodEndsAt - Date.now());
+    const timeoutId = window.setTimeout(
+      () => setCompletedRefundTimestamp(refundCompletedAt),
+      remaining,
+    );
+    return () => window.clearTimeout(timeoutId);
+  }, [refundCompletedAt, refundGracePeriodEndsAt, order.refundStatus]);
+
+  useEffect(() => {
+    if (!showOnlineRefundProcessing) return;
+    const timeoutId = window.setTimeout(
+      () => setShowOnlineRefundProcessing(false),
+      15_000,
+    );
+    return () => window.clearTimeout(timeoutId);
+  }, [showOnlineRefundProcessing]);
+
+  useEffect(() => {
+    const createdAt = order.createdAt ? new Date(order.createdAt).getTime() : 0;
+    const remaining = Math.max(0, createdAt + 7_000 - Date.now());
+    const timeoutId = window.setTimeout(
+      () => setCancelDelayElapsed(true),
+      remaining,
+    );
+    return () => window.clearTimeout(timeoutId);
+  }, [order.createdAt]);
+
+  const cancelOrder = async () => {
+    if (!window.confirm("Are you sure you want to cancel this order?")) return;
+    try {
+      const cancelledOrder = await cancelMyOrder(id).unwrap();
+      if (
+        cancelledOrder.paymentDetails.method === "ONLINE" &&
+        cancelledOrder.refundStatus === "REFUNDED"
+      ) {
+        setShowOnlineRefundProcessing(true);
+      }
+      toast.success("Your order has been cancelled.");
+    } catch (error) {
+      toast.error(getActionErrorMessage(error));
+    }
+  };
 
   return (
     <article className="overflow-hidden rounded-lg border border-border bg-card text-card-foreground">
@@ -222,7 +323,7 @@ function OrderCard({ order }: { order: OrderResponse }) {
         <p className="border-b border-border px-5 py-2 text-xs text-amber-700 sm:px-6">Your refund is being processed.</p>
       )}
 
-      <div className="grid gap-5 px-5 py-5 sm:px-6 md:grid-cols-[1fr_auto] md:items-center">
+      <div className="grid gap-5 px-5 py-5 sm:px-6 md:grid-cols-[1fr_auto]">
         <div className="space-y-3">
           {order.items.map((item, index) => (
             <div key={`${item.posterId}-${index}`}>
@@ -234,22 +335,40 @@ function OrderCard({ order }: { order: OrderResponse }) {
                   >
                     Poster {item.posterId.slice(-6).toUpperCase()}
                   </Link>
-                  <p className="mt-0.5 text-xs text-muted-foreground">Quantity: {item.quantity}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {item.quantity} × {formatPrice(item.price)} each
+                  </p>
                 </div>
-                <span className="shrink-0 text-sm tabular-nums">{formatPrice(item.price * item.quantity)}</span>
+                <div className="shrink-0 text-right">
+                  <p className="text-xs text-muted-foreground">Item total</p>
+                  <p className="mt-1 text-base text-muted-foreground tabular-nums">{formatPrice(item.price * item.quantity)}</p>
+                </div>
               </div>
               <OrderItemReview posterId={item.posterId} canReview={order.status === "DELIVERED"} />
             </div>
           ))}
+          {canCancel && cancelDelayElapsed && (
+            <button
+              type="button"
+              disabled={isCancelling}
+              onClick={() => void cancelOrder()}
+              className="min-h-9 text-xs font-semibold text-rose-700 underline underline-offset-4 hover:text-rose-800 disabled:opacity-50 dark:text-rose-400 dark:hover:text-rose-300"
+            >
+              {isCancelling ? "Cancelling…" : "Cancel order"}
+            </button>
+          )}
         </div>
 
         <div className="border-t border-border pt-4 md:min-w-44 md:border-l md:border-t-0 md:pl-6 md:pt-0">
-          <p className="text-xs text-muted-foreground">{itemCount} {itemCount === 1 ? "item" : "items"}</p>
-          <p className="mt-1 text-xl font-semibold tabular-nums">{formatPrice(order.totalPrice)}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {order.refundStatus === "REFUNDED" ? "Refunded" : order.isPaid ? "Paid" : "Payment due"} · {order.paymentDetails.method}
+          <p className="text-xs text-muted-foreground">
+            Order total · {itemCount} {itemCount === 1 ? "item" : "items"}
           </p>
-          {order.refundStatus === "PROCESSING" && <p className="mt-1 text-xs text-amber-700">Refund is being processed.</p>}
+          <p className="mt-1 text-sm font-semibold tabular-nums">{formatPrice(order.totalPrice)}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {paymentStatus} · {order.paymentDetails.method}
+          </p>
+          {showRefundProcessing && <p className="mt-1 text-xs text-amber-700">Refund is being processed.</p>}
+          {order.refundStatus === "FAILED" && <p className="mt-1 text-xs text-rose-700">Your order is cancelled, but the refund needs attention. Please contact support.</p>}
           {order.refundId && !order.returnRequest?.refundId && <p className="mt-1 text-xs text-muted-foreground">Refund reference: {order.refundId}</p>}
         </div>
       </div>
@@ -265,7 +384,30 @@ function OrderCard({ order }: { order: OrderResponse }) {
           <ChevronDown className={`size-4 transition-transform ${showDetails ? "rotate-180" : ""}`} aria-hidden="true" />
         </button>
         {showDetails && (
-          <div className="grid gap-5 border-t border-border py-4 text-sm sm:grid-cols-2">
+          <div className="grid gap-5 border-t border-border py-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <p className="font-medium">Price breakdown</p>
+              <dl className="mt-2 space-y-2 text-muted-foreground">
+                <div className="flex justify-between gap-4">
+                  <dt>Items subtotal</dt>
+                  <dd className="tabular-nums">{formatPrice(subtotal)}</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt>Shipping & delivery</dt>
+                  <dd className="tabular-nums">
+                    {order.shippingCost === 0 ? "Free" : formatPrice(order.shippingCost)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt>Tax</dt>
+                  <dd className="tabular-nums">{formatPrice(order.taxAmount)}</dd>
+                </div>
+                <div className="flex justify-between gap-4 border-t border-border pt-2 font-semibold text-foreground">
+                  <dt>Order total</dt>
+                  <dd className="tabular-nums">{formatPrice(order.totalPrice)}</dd>
+                </div>
+              </dl>
+            </div>
             <div>
               <p className="flex items-center gap-2 font-medium"><MapPin className="size-4 text-muted-foreground" aria-hidden="true" />Delivery address</p>
               <p className="mt-2 leading-6 text-muted-foreground">
@@ -277,7 +419,7 @@ function OrderCard({ order }: { order: OrderResponse }) {
             <div>
               <p className="flex items-center gap-2 font-medium"><Truck className="size-4 text-muted-foreground" aria-hidden="true" />Payment & delivery</p>
               <p className="mt-2 leading-6 text-muted-foreground">
-                {order.paymentDetails.method} · {order.paymentDetails.currency} {order.paymentDetails.amount}
+                {order.paymentDetails.method}
                 {order.trackingNumber && <><br />Tracking: {order.trackingNumber}</>}
               </p>
               {order.notes && <p className="mt-2 text-muted-foreground">Note: {order.notes}</p>}

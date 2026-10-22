@@ -14,9 +14,12 @@ if(!dbname){
 const isProduction=config.isProduction;
 const poolSize=config.dbConfig.poolsize;
 const minPoolSize= Math.floor(poolSize*0.2);
+const [baseUri, ...queryParts] = dburl.split('?');
+const query = new URLSearchParams(queryParts.join('?'));
+query.set('retryWrites', 'false');
 logger.log(`/VVV.*:*@/, //***:***@`);
  return {
-  uri: dburl,
+  uri: `${baseUri}?${query.toString()}`,
   dbName: dbname,
   serverSelectionTimeoutMS: isProduction ? 30000 : 5000,
   socketTimeoutMS: 45000,
@@ -30,6 +33,7 @@ logger.log(`/VVV.*:*@/, //***:***@`);
     tls: isProduction,
     tlsAllowInvalidCertificates: false,
     readPreference: 'primaryPreferred' as const,
+    retryWrites: false,
     w: 'majority' as const,
     journal: true,
     compressors: 'zlib',

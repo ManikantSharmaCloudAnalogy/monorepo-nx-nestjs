@@ -166,6 +166,16 @@ export class OrderController {
         return HttpResponse.success(result, 'Orders fetched successfully');
     }
 
+    @Patch(':id/cancel')
+    @Auth()
+    async cancelUserOrder(
+        @Param('id') orderId: string,
+        @CurrentUser() user: AuthenticatedUser,
+    ) {
+        const order = await this.orderService.cancelUserOrder(orderId, user.id);
+        return HttpResponse.success(order, 'Order cancelled');
+    }
+
     @Get('admin')
     @Auth(UserRole.ADMIN)
     async getAdminOrders(
@@ -192,9 +202,22 @@ export class OrderController {
 
     @Patch('admin/:id/deliver')
     @Auth(UserRole.ADMIN)
-    async markOrderDelivered(@Param('id') orderId: string) {
-        const order = await this.orderService.markOrderDelivered(orderId);
+    async markOrderDelivered(
+        @Param('id') orderId: string,
+        @Body('codPaymentReceived') codPaymentReceived?: boolean,
+    ) {
+        const order = await this.orderService.markOrderDelivered(
+            orderId,
+            codPaymentReceived,
+        );
         return HttpResponse.success(order, 'Order marked as delivered');
+    }
+
+    @Patch('admin/:id/cod-payment')
+    @Auth(UserRole.ADMIN)
+    async markCodPaymentReceived(@Param('id') orderId: string) {
+        const order = await this.orderService.markCodPaymentReceived(orderId);
+        return HttpResponse.success(order, 'COD payment marked as received');
     }
 
     @Patch('admin/:id/cancel')

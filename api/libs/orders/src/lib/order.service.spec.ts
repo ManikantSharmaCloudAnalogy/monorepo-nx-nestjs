@@ -9,6 +9,13 @@ jest.mock('@poster-parlor-api/models', () => ({
     PROCESSING: 'PROCESSING',
     SHIPPED: 'SHIPPED',
     DELIVERED: 'DELIVERED',
+    CANCELLED: 'CANCELLED',
+    CANCELLED_REFUNDED: 'CANCELLED_REFUNDED',
+  },
+  OrderRefundStatus: {
+    PROCESSING: 'PROCESSING',
+    REFUNDED: 'REFUNDED',
+    FAILED: 'FAILED',
   },
   Poster: { name: 'Poster' },
   User: { name: 'User' },
@@ -221,10 +228,29 @@ describe('OrderService order status transitions', () => {
     const findOneAndUpdate = jest
       .fn()
       .mockImplementation(
-        (filter: { status: string }, update: { $set: { status: string } }) => ({
+        (
+          filter: {
+            status?: string;
+            'paymentDetails.method'?: string;
+            isPaid?: boolean;
+          },
+          update: { $set: { status?: string; isPaid?: boolean } },
+        ) => ({
           exec: async () => {
             if (order.status !== filter.status) return null;
-            order.status = update.$set.status;
+            if (
+              filter['paymentDetails.method'] &&
+              order.paymentDetails.method !== filter['paymentDetails.method']
+            ) {
+              return null;
+            }
+            if (filter.isPaid !== undefined && order.isPaid !== filter.isPaid) {
+              return null;
+            }
+            if (update.$set.status) order.status = update.$set.status;
+            if (update.$set.isPaid !== undefined) {
+              order.isPaid = update.$set.isPaid;
+            }
             return order;
           },
         }),
@@ -244,12 +270,16 @@ describe('OrderService order status transitions', () => {
   };
 
   it.each([
-    ['COD', false],
-    ['ONLINE', true],
+    ['COD', false, true],
+    ['ONLINE', true, true],
   ])(
     'allows %s orders to be delivered only through explicit sequential transitions',
-    async (method, isPaid) => {
-      const { service, order } = createService('PENDING', method, isPaid);
+    async (method, initiallyPaid, isPaidAfterDelivery) => {
+      const { service, order } = createService(
+        'PENDING',
+        method,
+        initiallyPaid,
+      );
 
       await service.acceptOrder(orderId);
       expect(order.status).toBe('PROCESSING');
@@ -257,9 +287,9 @@ describe('OrderService order status transitions', () => {
       await service.shipOrder(orderId);
       expect(order.status).toBe('SHIPPED');
 
-      await service.markOrderDelivered(orderId);
+      await service.markOrderDelivered(orderId, method === 'COD');
       expect(order.status).toBe('DELIVERED');
-      expect(order.isPaid).toBe(isPaid);
+      expect(order.isPaid).toBe(isPaidAfterDelivery);
     },
   );
 
@@ -276,6 +306,32 @@ describe('OrderService order status transitions', () => {
     expect(findOneAndUpdate).not.toHaveBeenCalled();
   });
 
+  it('requires COD payment confirmation before delivery', async () => {
+    const { service, findOneAndUpdate } = createService('SHIPPED', 'COD', false);
+
+    await expect(service.markOrderDelivered(orderId)).rejects.toThrow(
+      'COD payment must be confirmed before marking the order delivered',
+    );
+    expect(findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('marks an already-delivered unpaid COD order as paid when confirmed', async () => {
+    const { service, order } = createService('DELIVERED', 'COD', false);
+
+    const updatedOrder = await service.markCodPaymentReceived(orderId);
+
+    expect(updatedOrder.isPaid).toBe(true);
+    expect(updatedOrder.status).toBe('DELIVERED');
+  });
+
+  it('rejects COD payment confirmation for an online order', async () => {
+    const { service } = createService('DELIVERED', 'ONLINE', true);
+
+    await expect(service.markCodPaymentReceived(orderId)).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
   it('rejects shipping before an order is processing', async () => {
     const { service, findOneAndUpdate } = createService(
       'PENDING',
@@ -287,5 +343,312 @@ describe('OrderService order status transitions', () => {
       BadRequestException,
     );
     expect(findOneAndUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe('OrderService customer cancellation', () => {
+  const orderId = '507f1f77bcf86cd799439011';
+  const userId = '507f1f77bcf86cd799439012';
+  const posterId = '507f1f77bcf86cd799439013';
+
+  const createCancellationService = ({
+    initialStatus = 'PROCESSING',
+    method = 'COD',
+    isPaid = false,
+    ownerId = userId,
+    refundSucceeds = true,
+    failStockCompletionOnce = false,
+  }: {
+    initialStatus?: string;
+    method?: string;
+    isPaid?: boolean;
+    ownerId?: string;
+    refundSucceeds?: boolean;
+    failStockCompletionOnce?: boolean;
+  } = {}) => {
+    const order = {
+      _id: orderId,
+      status: initialStatus,
+      isPaid,
+      customer: { userId: ownerId },
+      items: [{ posterId, quantity: 2 }],
+      paymentDetails: {
+        method,
+        transactionId: method === 'ONLINE' ? 'payment-reference' : undefined,
+      },
+      totalPrice: 500,
+      cancelledByCustomer: false,
+      stockRestored: false,
+      refundStatus: undefined as string | undefined,
+      refundId: undefined as string | undefined,
+      refundCompletedAt: undefined as Date | undefined,
+    };
+    let shouldFailStockCompletion = failStockCompletionOnce;
+    const findOneAndUpdate = jest.fn().mockImplementation(
+      (
+        filter: {
+          status?: string | { $in: string[] };
+          'customer.userId'?: string;
+          isPaid?: boolean;
+          'paymentDetails.method'?: string;
+          refundStatus?: string | { $ne: string };
+          stockRestored?: boolean | { $ne: boolean };
+          cancelledByCustomer?: boolean;
+        },
+        update: { $set: Record<string, unknown> },
+      ) => ({
+        exec: async () => {
+          if (typeof filter.status === 'object' && filter.status !== null) {
+            if (!filter.status.$in.includes(order.status)) return null;
+            if (
+              filter['customer.userId'] &&
+              filter['customer.userId'] !== order.customer.userId
+            ) {
+              return null;
+            }
+          } else if (filter.status && filter.status !== order.status) {
+            return null;
+          }
+          if (filter.isPaid !== undefined && filter.isPaid !== order.isPaid) {
+            return null;
+          }
+          if (
+            filter['paymentDetails.method'] &&
+            filter['paymentDetails.method'] !== order.paymentDetails.method
+          ) {
+            return null;
+          }
+          if (
+            filter.refundStatus === 'PROCESSING' &&
+            order.refundStatus !== 'PROCESSING'
+          ) {
+            return null;
+          }
+          if (
+            filter.stockRestored === true &&
+            order.stockRestored !== true
+          ) {
+            return null;
+          }
+          if (
+            typeof filter.stockRestored === 'object' &&
+            filter.stockRestored.$ne === true &&
+            order.stockRestored === true
+          ) {
+            return null;
+          }
+          if (
+            filter.cancelledByCustomer !== undefined &&
+            filter.cancelledByCustomer !== order.cancelledByCustomer
+          ) {
+            return null;
+          }
+          if (
+            shouldFailStockCompletion &&
+            update.$set['stockRestored'] === true
+          ) {
+            shouldFailStockCompletion = false;
+            return null;
+          }
+          if (update.$set['status']) {
+            order.status = update.$set['status'] as string;
+          }
+          if (update.$set['isPaid'] !== undefined) {
+            order.isPaid = update.$set['isPaid'] as boolean;
+          }
+          if (update.$set['refundStatus']) {
+            order.refundStatus = update.$set['refundStatus'] as string;
+          }
+          if (update.$set['refundId']) {
+            order.refundId = update.$set['refundId'] as string;
+          }
+          if (update.$set['refundCompletedAt']) {
+            order.refundCompletedAt =
+              update.$set['refundCompletedAt'] as Date;
+          }
+          if (update.$set['cancelledByCustomer'] !== undefined) {
+            order.cancelledByCustomer =
+              update.$set['cancelledByCustomer'] as boolean;
+          }
+          if (update.$set['stockRestored'] !== undefined) {
+            order.stockRestored = update.$set['stockRestored'] as boolean;
+          }
+          return order;
+        },
+      }),
+    );
+    const orderModel = {
+      findOneAndUpdate,
+      updateOne: jest.fn().mockImplementation(
+        (_filter: unknown, update: { $set: Record<string, unknown> }) => ({
+          exec: async () => {
+            order.refundStatus = update.$set['refundStatus'] as string;
+            return { matchedCount: 1 };
+          },
+        }),
+      ),
+      exists: jest.fn().mockImplementation((filter: Record<string, unknown>) => ({
+        exec: async () => {
+          if ('customer.userId' in filter) {
+            return filter['customer.userId'] === order.customer.userId;
+          }
+          if (filter['stockRestored'] === true) {
+            return order.status === 'CANCELLED' && order.stockRestored;
+          }
+          return false;
+        },
+      })),
+    };
+    const restoredOrderIds = new Set<string>();
+    let stock = 10;
+    const posterModel = {
+      updateOne: jest.fn().mockImplementation(
+        (
+          filter: { _id: string; stockRestorationOrderIds: { $ne: string } },
+          update: {
+            $inc: { stock: number };
+            $addToSet: { stockRestorationOrderIds: string };
+          },
+        ) => ({
+          exec: async () => {
+            const restorationId = filter.stockRestorationOrderIds.$ne;
+            if (restoredOrderIds.has(restorationId)) {
+              return { matchedCount: 0 };
+            }
+            stock += update.$inc.stock;
+            restoredOrderIds.add(update.$addToSet.stockRestorationOrderIds);
+            return { matchedCount: 1 };
+          },
+        }),
+      ),
+      exists: jest.fn().mockImplementation(
+        (filter: { _id: string; stockRestorationOrderIds: string }) => ({
+          exec: async () =>
+            filter._id === posterId &&
+            restoredOrderIds.has(filter.stockRestorationOrderIds),
+        }),
+      ),
+    };
+    const paymentService = {
+      refundPayment: jest.fn().mockImplementation(() =>
+        refundSucceeds
+          ? Promise.resolve({ id: 'refund-reference' })
+          : Promise.reject(new Error('Refund provider error')),
+      ),
+    };
+    const service = new OrderService(
+      orderModel as unknown as ConstructorParameters<typeof OrderService>[0],
+      posterModel as unknown as ConstructorParameters<typeof OrderService>[1],
+      {} as ConstructorParameters<typeof OrderService>[2],
+      paymentService as unknown as ConstructorParameters<typeof OrderService>[3],
+    );
+
+    return {
+      service,
+      order,
+      orderModel,
+      posterModel,
+      paymentService,
+      getStock: () => stock,
+    };
+  };
+
+  it.each(['PENDING', 'PROCESSING', 'SHIPPED'])(
+    'allows the owner to cancel a %s order and restores stock once',
+    async (status) => {
+      const { service, order, posterModel, paymentService, getStock } =
+        createCancellationService({ initialStatus: status });
+
+      await service.cancelUserOrder(orderId, userId);
+
+      expect(order.status).toBe('CANCELLED');
+      expect(order.stockRestored).toBe(true);
+      expect(posterModel.updateOne).toHaveBeenCalledTimes(1);
+      expect(posterModel.updateOne).toHaveBeenCalledWith(
+        { _id: posterId, stockRestorationOrderIds: { $ne: orderId } },
+        {
+          $inc: { stock: 2 },
+          $addToSet: { stockRestorationOrderIds: orderId },
+        },
+      );
+      expect(getStock()).toBe(12);
+      expect(paymentService.refundPayment).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refunds a paid online cancellation while keeping its status CANCELLED', async () => {
+    const { service, order, paymentService } = createCancellationService({
+      initialStatus: 'SHIPPED',
+      method: 'ONLINE',
+      isPaid: true,
+    });
+
+    await service.cancelUserOrder(orderId, userId);
+
+    expect(order.status).toBe('CANCELLED');
+    expect(order.isPaid).toBe(false);
+    expect(order.refundStatus).toBe('REFUNDED');
+    expect(order.refundId).toBe('refund-reference');
+    expect(order.refundCompletedAt).toBeInstanceOf(Date);
+    expect(paymentService.refundPayment).toHaveBeenCalledWith(
+      'payment-reference',
+      500,
+    );
+  });
+
+  it('can safely resume stock restoration without adding stock twice', async () => {
+    const { service, order, posterModel, getStock } = createCancellationService({
+      failStockCompletionOnce: true,
+    });
+
+    await expect(service.cancelUserOrder(orderId, userId)).rejects.toThrow(
+      'stock restoration could not be confirmed',
+    );
+    expect(order.status).toBe('CANCELLED');
+    expect(order.stockRestored).toBe(false);
+    expect(getStock()).toBe(12);
+
+    await service.cancelUserOrder(orderId, userId);
+
+    expect(order.stockRestored).toBe(true);
+    expect(posterModel.updateOne).toHaveBeenCalledTimes(2);
+    expect(getStock()).toBe(12);
+  });
+
+  it('records failed online refunds for administrator retry', async () => {
+    const { service, order, paymentService } = createCancellationService({
+      method: 'ONLINE',
+      isPaid: true,
+      refundSucceeds: false,
+    });
+
+    await expect(service.cancelUserOrder(orderId, userId)).rejects.toThrow(
+      'Order was cancelled, but the refund failed',
+    );
+    expect(order.status).toBe('CANCELLED');
+    expect(order.isPaid).toBe(true);
+    expect(order.refundStatus).toBe('FAILED');
+
+    paymentService.refundPayment.mockResolvedValueOnce({
+      id: 'retried-refund-reference',
+    });
+    await service.refundCancelledOrder(orderId);
+
+    expect(order.status).toBe('CANCELLED');
+    expect(order.isPaid).toBe(false);
+    expect(order.refundStatus).toBe('REFUNDED');
+    expect(order.refundId).toBe('retried-refund-reference');
+  });
+
+  it('does not cancel or restock another customer’s order', async () => {
+    const { service, orderModel, posterModel } = createCancellationService({
+      ownerId: '507f1f77bcf86cd799439099',
+    });
+
+    await expect(service.cancelUserOrder(orderId, userId)).rejects.toThrow(
+      'Order with ID',
+    );
+    expect(posterModel.updateOne).not.toHaveBeenCalled();
+    expect(orderModel.findOneAndUpdate).toHaveBeenCalledTimes(2);
   });
 });

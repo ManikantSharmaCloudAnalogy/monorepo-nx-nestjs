@@ -17,6 +17,7 @@ export enum OrderStatus {
 export enum OrderRefundStatus {
   PROCESSING = 'PROCESSING',
   REFUNDED = 'REFUNDED',
+  FAILED = 'FAILED',
 }
 
 export enum ReturnRequestStatus {
@@ -131,6 +132,15 @@ export class Order {
 
   @Prop({ type: String })
   refundId?: string;
+
+  @Prop({ type: Date })
+  refundCompletedAt?: Date;
+
+  @Prop({ type: Boolean, default: false })
+  cancelledByCustomer?: boolean;
+
+  @Prop({ type: Boolean, default: false })
+  stockRestored?: boolean;
 
   @Prop({ required: true, min: 0 })
   shippingCost!: number;

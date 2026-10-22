@@ -39,6 +39,9 @@ export class Poster {
   @Prop({ required: true, min: 0, default: 0 })
   stock!: number;
 
+  @Prop({ type: [String], default: [] })
+  stockRestorationOrderIds!: string[];
+
   @Prop({ required: true, min: 0, default: 0 })
   price!: number;
 }
