@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsEmail,
   IsIn,
   IsNumber,
@@ -171,6 +172,29 @@ export class UpdateOrderTrackingDto {
   @Min(-180)
   @Max(180)
   longitude?: number;
+}
+
+export class OrderMilestoneTrackingDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(160)
+  location!: string;
+
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude!: number;
+
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude!: number;
+}
+
+export class MarkOrderDeliveredDto extends OrderMilestoneTrackingDto {
+  @IsBoolean()
+  @IsOptional()
+  codPaymentReceived?: boolean;
 }
 
 export enum ReturnRequestDecision {

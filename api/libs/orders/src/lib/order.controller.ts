@@ -17,6 +17,8 @@ import {
     ResolveReturnRequestDto,
     ReturnRequestDecision,
     UpdateOrderTrackingDto,
+    OrderMilestoneTrackingDto,
+    MarkOrderDeliveredDto,
     UserRole,
 } from '@poster-parlor-api/models';
 import { HttpResponse } from '@poster-parlor-api/utils';
@@ -196,8 +198,11 @@ export class OrderController {
 
     @Patch('admin/:id/ship')
     @Auth(UserRole.ADMIN)
-    async shipOrder(@Param('id') orderId: string) {
-        const order = await this.orderService.shipOrder(orderId);
+    async shipOrder(
+        @Param('id') orderId: string,
+        @Body() dto: OrderMilestoneTrackingDto,
+    ) {
+        const order = await this.orderService.shipOrder(orderId, dto);
         return HttpResponse.success(order, 'Order marked as shipped');
     }
 
@@ -215,11 +220,12 @@ export class OrderController {
     @Auth(UserRole.ADMIN)
     async markOrderDelivered(
         @Param('id') orderId: string,
-        @Body('codPaymentReceived') codPaymentReceived?: boolean,
+        @Body() dto: MarkOrderDeliveredDto,
     ) {
         const order = await this.orderService.markOrderDelivered(
             orderId,
-            codPaymentReceived,
+            dto,
+            dto.codPaymentReceived,
         );
         return HttpResponse.success(order, 'Order marked as delivered');
     }

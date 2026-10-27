@@ -35,6 +35,11 @@ export interface OrderReturnRequest {
   refundId?: string;
 }
 
+export enum OrderTrackingEventType {
+  STATUS = 'STATUS',
+  UPDATE = 'UPDATE',
+}
+
 @Schema({ _id: false })
 export class TrackingCoordinates {
   @Prop({ required: true, min: -90, max: 90 })
@@ -49,6 +54,9 @@ const TrackingCoordinatesSchema =
 
 @Schema({ _id: false })
 export class OrderTrackingEvent {
+  @Prop({ type: String, enum: OrderTrackingEventType })
+  type?: OrderTrackingEventType;
+
   @Prop({ required: true, enum: OrderStatus })
   status!: OrderStatus;
 

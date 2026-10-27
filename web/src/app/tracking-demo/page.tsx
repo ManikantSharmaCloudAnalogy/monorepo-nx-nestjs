@@ -1,5 +1,12 @@
 import OrderTrackingMap from "@/components/order-tracking/order-tracking-map";
 
+const DEMO_ROUTE = [
+  { latitude: 26.9124, longitude: 75.7873, label: "Pickup · Jaipur" },
+  { latitude: 26.9162, longitude: 75.7998, label: "En route · Jaipur" },
+  { latitude: 26.9197, longitude: 75.8134, label: "Near destination · Jaipur" },
+  { latitude: 26.9239, longitude: 75.8267, label: "Delivered · Jaipur" },
+];
+
 export default function TrackingDemoPage() {
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6 lg:px-8">
@@ -11,22 +18,20 @@ export default function TrackingDemoPage() {
           Track your order
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-          Demo map with sample Jaipur coordinates. These markers are static and
-          are not connected to a real order or live courier location.
+          Demo route through Jaipur. The courier marker moves along the sample
+          coordinates and stops at the destination; this is not live GPS.
         </p>
       </div>
 
       <OrderTrackingMap
         currentLocation={{
-          latitude: 26.9124,
-          longitude: 75.7873,
-          label: "Courier location · Demo",
+          ...DEMO_ROUTE[0],
         }}
         destination={{
-          latitude: 26.9239,
-          longitude: 75.8267,
-          label: "Delivery destination · Demo",
+          ...DEMO_ROUTE[DEMO_ROUTE.length - 1],
         }}
+        route={DEMO_ROUTE}
+        simulateRoute
       />
 
       <p className="mt-3 text-xs text-muted-foreground">

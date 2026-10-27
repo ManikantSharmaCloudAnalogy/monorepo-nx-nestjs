@@ -12,6 +12,10 @@ jest.mock('@poster-parlor-api/models', () => ({
     CANCELLED: 'CANCELLED',
     CANCELLED_REFUNDED: 'CANCELLED_REFUNDED',
   },
+  OrderTrackingEventType: {
+    STATUS: 'STATUS',
+    UPDATE: 'UPDATE',
+  },
   OrderRefundStatus: {
     PROCESSING: 'PROCESSING',
     REFUNDED: 'REFUNDED',
@@ -224,6 +228,7 @@ describe('OrderService order status transitions', () => {
       status: initialStatus,
       isPaid,
       paymentDetails: { method },
+      trackingEvents: [] as Record<string, unknown>[],
     };
     const findOneAndUpdate = jest
       .fn()
@@ -234,7 +239,10 @@ describe('OrderService order status transitions', () => {
             'paymentDetails.method'?: string;
             isPaid?: boolean;
           },
-          update: { $set: { status?: string; isPaid?: boolean } },
+          update: {
+            $set: { status?: string; isPaid?: boolean };
+            $push?: { trackingEvents: Record<string, unknown> };
+          },
         ) => ({
           exec: async () => {
             if (order.status !== filter.status) return null;
@@ -250,6 +258,9 @@ describe('OrderService order status transitions', () => {
             if (update.$set.status) order.status = update.$set.status;
             if (update.$set.isPaid !== undefined) {
               order.isPaid = update.$set.isPaid;
+            }
+            if (update.$push) {
+              order.trackingEvents.push(update.$push.trackingEvents);
             }
             return order;
           },
@@ -275,6 +286,16 @@ describe('OrderService order status transitions', () => {
   ])(
     'allows %s orders to be delivered only through explicit sequential transitions',
     async (method, initiallyPaid, isPaidAfterDelivery) => {
+      const shipmentTracking = {
+        location: 'Jaipur distribution center',
+        latitude: 26.9124,
+        longitude: 75.7873,
+      };
+      const deliveryTracking = {
+        location: 'Customer delivery address',
+        latitude: 26.9001,
+        longitude: 75.8002,
+      };
       const { service, order } = createService(
         'PENDING',
         method,
@@ -284,14 +305,73 @@ describe('OrderService order status transitions', () => {
       await service.acceptOrder(orderId);
       expect(order.status).toBe('PROCESSING');
 
-      await service.shipOrder(orderId);
+      await service.shipOrder(orderId, shipmentTracking);
       expect(order.status).toBe('SHIPPED');
+      expect(order.trackingEvents).toHaveLength(1);
+      expect(order.trackingEvents[0]).toEqual(
+        expect.objectContaining({
+          type: 'STATUS',
+          status: 'SHIPPED',
+          message: 'Your order has been shipped.',
+          location: shipmentTracking.location,
+          coordinates: {
+            latitude: shipmentTracking.latitude,
+            longitude: shipmentTracking.longitude,
+          },
+        }),
+      );
 
-      await service.markOrderDelivered(orderId, method === 'COD');
+      await service.markOrderDelivered(
+        orderId,
+        deliveryTracking,
+        method === 'COD',
+      );
       expect(order.status).toBe('DELIVERED');
       expect(order.isPaid).toBe(isPaidAfterDelivery);
+      expect(order.trackingEvents).toHaveLength(2);
+      expect(order.trackingEvents[1]).toEqual(
+        expect.objectContaining({
+          type: 'STATUS',
+          status: 'DELIVERED',
+          message: 'Your order has been delivered.',
+          location: deliveryTracking.location,
+          coordinates: {
+            latitude: deliveryTracking.latitude,
+            longitude: deliveryTracking.longitude,
+          },
+        }),
+      );
     },
   );
+
+  it.each([
+    'Parcel is out for delivery',
+    'Parcel is OUT FOR DELIVERY',
+    'Parcel is out of delivery',
+    'Parcel is OUT OF DELIVERY',
+  ])('allows the out-for-delivery update "%s"', async (message) => {
+    const order = {
+      _id: orderId,
+      status: 'SHIPPED',
+      trackingEvents: [] as Record<string, unknown>[],
+    };
+    const orderModel = {
+      findById: jest.fn().mockReturnValue({ exec: async () => order }),
+      findOneAndUpdate: jest.fn().mockReturnValue({
+        exec: async () => order,
+      }),
+    };
+    const service = new OrderService(
+      orderModel as unknown as ConstructorParameters<typeof OrderService>[0],
+      {} as ConstructorParameters<typeof OrderService>[1],
+      {} as ConstructorParameters<typeof OrderService>[2],
+      {} as ConstructorParameters<typeof OrderService>[3],
+    );
+
+    await expect(
+      service.addTrackingEvent(orderId, { message }),
+    ).resolves.toBe(order);
+  });
 
   it('rejects delivery before an order is shipped', async () => {
     const { service, findOneAndUpdate } = createService(
@@ -300,9 +380,32 @@ describe('OrderService order status transitions', () => {
       false,
     );
 
-    await expect(service.markOrderDelivered(orderId)).rejects.toThrow(
+    await expect(
+      service.markOrderDelivered(orderId, {
+        location: 'Delivery location',
+        latitude: 26.9,
+        longitude: 75.8,
+      }),
+    ).rejects.toThrow(
       BadRequestException,
     );
+    expect(findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('does not ship an order when milestone location data is invalid', async () => {
+    const { service, findOneAndUpdate } = createService(
+      'PROCESSING',
+      'ONLINE',
+      true,
+    );
+
+    await expect(
+      service.shipOrder(orderId, {
+        location: ' ',
+        latitude: 26.9,
+        longitude: 75.8,
+      }),
+    ).rejects.toThrow(BadRequestException);
     expect(findOneAndUpdate).not.toHaveBeenCalled();
   });
 
@@ -351,6 +454,7 @@ describe('OrderService order status transitions', () => {
         {
           $push: {
             trackingEvents: expect.objectContaining({
+              type: 'UPDATE',
               status: 'SHIPPED',
               message: 'Courier picked up the parcel',
               location: 'Jaipur',
@@ -379,6 +483,37 @@ describe('OrderService order status transitions', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it.each([
+      'ship',
+      'ships',
+      'shipped',
+      'shipping',
+      'shipment',
+      'shipments',
+      'delivering',
+      'delivered',
+      'delivery',
+      'deliveries',
+    ])(
+      'rejects status keyword "%s" in a manual tracking message',
+      async (keyword) => {
+        const service = new OrderService(
+          {} as ConstructorParameters<typeof OrderService>[0],
+          {} as ConstructorParameters<typeof OrderService>[1],
+          {} as ConstructorParameters<typeof OrderService>[2],
+          {} as ConstructorParameters<typeof OrderService>[3],
+        );
+
+        await expect(
+          service.addTrackingEvent(orderId, {
+            message: `Parcel is ${keyword}`,
+          }),
+        ).rejects.toThrow(
+          'Tracking updates cannot include shipping or delivery status terms',
+        );
+      },
+    );
+
     it('does not allow tracking updates before an order is shipped', async () => {
       const order = { _id: orderId, status: 'PROCESSING', trackingEvents: [] };
       const findOneAndUpdate = jest.fn();
@@ -397,6 +532,29 @@ describe('OrderService order status transitions', () => {
           message: 'Courier picked up the parcel',
         }),
       ).rejects.toThrow(BadRequestException);
+      expect(findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+    it('does not allow manual tracking updates after delivery', async () => {
+      const order = { _id: orderId, status: 'DELIVERED', trackingEvents: [] };
+      const findOneAndUpdate = jest.fn();
+      const service = new OrderService(
+        {
+          findById: jest.fn().mockReturnValue({ exec: async () => order }),
+          findOneAndUpdate,
+        } as unknown as ConstructorParameters<typeof OrderService>[0],
+        {} as ConstructorParameters<typeof OrderService>[1],
+        {} as ConstructorParameters<typeof OrderService>[2],
+        {} as ConstructorParameters<typeof OrderService>[3],
+      );
+
+      await expect(
+        service.addTrackingEvent(orderId, {
+          message: 'Parcel reached the local hub',
+        }),
+      ).rejects.toThrow(
+        'Tracking updates are only available after shipping and before delivery',
+      );
       expect(findOneAndUpdate).not.toHaveBeenCalled();
     });
 
@@ -449,7 +607,13 @@ describe('OrderService order status transitions', () => {
   it('requires COD payment confirmation before delivery', async () => {
     const { service, findOneAndUpdate } = createService('SHIPPED', 'COD', false);
 
-    await expect(service.markOrderDelivered(orderId)).rejects.toThrow(
+    await expect(
+      service.markOrderDelivered(orderId, {
+        location: 'Delivery location',
+        latitude: 26.9,
+        longitude: 75.8,
+      }),
+    ).rejects.toThrow(
       'COD payment must be confirmed before marking the order delivered',
     );
     expect(findOneAndUpdate).not.toHaveBeenCalled();
@@ -479,7 +643,13 @@ describe('OrderService order status transitions', () => {
       false,
     );
 
-    await expect(service.shipOrder(orderId)).rejects.toThrow(
+    await expect(
+      service.shipOrder(orderId, {
+        location: 'Shipment location',
+        latitude: 26.9,
+        longitude: 75.8,
+      }),
+    ).rejects.toThrow(
       BadRequestException,
     );
     expect(findOneAndUpdate).not.toHaveBeenCalled();

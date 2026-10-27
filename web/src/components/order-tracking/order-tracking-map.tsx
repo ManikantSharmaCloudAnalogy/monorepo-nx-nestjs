@@ -11,6 +11,8 @@ export interface TrackingMapPoint {
 export interface OrderTrackingMapProps {
   currentLocation: TrackingMapPoint;
   destination?: TrackingMapPoint;
+  route?: TrackingMapPoint[];
+  simulateRoute?: boolean;
 }
 
 function MapLoading() {
