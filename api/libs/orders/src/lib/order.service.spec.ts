@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 jest.mock('@nestjs/mongoose', () => ({
   InjectModel: () => () => undefined,
 }));
@@ -304,6 +304,146 @@ describe('OrderService order status transitions', () => {
       BadRequestException,
     );
     expect(findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  describe('OrderService tracking', () => {
+    const orderId = '507f1f77bcf86cd799439011';
+    const userId = '507f1f77bcf86cd799439012';
+
+    it('appends tracking updates using the current order status', async () => {
+      const order = {
+        _id: orderId,
+        status: 'SHIPPED',
+        trackingEvents: [] as Record<string, unknown>[],
+      };
+      const findOneAndUpdate = jest.fn().mockImplementation(
+        (
+          filter: { _id: string; status: string },
+          update: { $push: { trackingEvents: Record<string, unknown> } },
+        ) => ({
+          exec: async () => {
+            if (filter.status !== order.status) return null;
+            order.trackingEvents.push(update.$push.trackingEvents);
+            return order;
+          },
+        }),
+      );
+      const orderModel = {
+        findById: jest.fn().mockReturnValue({ exec: async () => order }),
+        findOneAndUpdate,
+      };
+      const service = new OrderService(
+        orderModel as unknown as ConstructorParameters<typeof OrderService>[0],
+        {} as ConstructorParameters<typeof OrderService>[1],
+        {} as ConstructorParameters<typeof OrderService>[2],
+        {} as ConstructorParameters<typeof OrderService>[3],
+      );
+
+      await service.addTrackingEvent(orderId, {
+        message: 'Courier picked up the parcel',
+        location: 'Jaipur',
+        latitude: 26.9124,
+        longitude: 75.7873,
+      });
+
+      expect(findOneAndUpdate).toHaveBeenCalledWith(
+        { _id: orderId, status: 'SHIPPED' },
+        {
+          $push: {
+            trackingEvents: expect.objectContaining({
+              status: 'SHIPPED',
+              message: 'Courier picked up the parcel',
+              location: 'Jaipur',
+              coordinates: { latitude: 26.9124, longitude: 75.7873 },
+            }),
+          },
+        },
+        { new: true, runValidators: true },
+      );
+      expect(order.trackingEvents).toHaveLength(1);
+    });
+
+    it('rejects tracking updates unless both coordinates are supplied', async () => {
+      const service = new OrderService(
+        {} as ConstructorParameters<typeof OrderService>[0],
+        {} as ConstructorParameters<typeof OrderService>[1],
+        {} as ConstructorParameters<typeof OrderService>[2],
+        {} as ConstructorParameters<typeof OrderService>[3],
+      );
+
+      await expect(
+        service.addTrackingEvent(orderId, {
+          message: 'Courier picked up the parcel',
+          latitude: 26.9124,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('does not allow tracking updates before an order is shipped', async () => {
+      const order = { _id: orderId, status: 'PROCESSING', trackingEvents: [] };
+      const findOneAndUpdate = jest.fn();
+      const service = new OrderService(
+        {
+          findById: jest.fn().mockReturnValue({ exec: async () => order }),
+          findOneAndUpdate,
+        } as unknown as ConstructorParameters<typeof OrderService>[0],
+        {} as ConstructorParameters<typeof OrderService>[1],
+        {} as ConstructorParameters<typeof OrderService>[2],
+        {} as ConstructorParameters<typeof OrderService>[3],
+      );
+
+      await expect(
+        service.addTrackingEvent(orderId, {
+          message: 'Courier picked up the parcel',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+    it('returns tracking data only when the requesting user owns the order', async () => {
+      const trackingEvents = [{ status: 'SHIPPED', message: 'On the way' }];
+      const order = {
+        status: 'SHIPPED',
+        trackingNumber: 'TRACK-123',
+        trackingEvents,
+      };
+      const findOne = jest.fn().mockReturnValue({
+        select: () => ({ exec: async () => order }),
+      });
+      const service = new OrderService(
+        { findOne } as unknown as ConstructorParameters<typeof OrderService>[0],
+        {} as ConstructorParameters<typeof OrderService>[1],
+        {} as ConstructorParameters<typeof OrderService>[2],
+        {} as ConstructorParameters<typeof OrderService>[3],
+      );
+
+      await expect(service.getOrderTracking(orderId, userId)).resolves.toEqual({
+        status: 'SHIPPED',
+        trackingNumber: 'TRACK-123',
+        trackingEvents,
+      });
+      expect(findOne).toHaveBeenCalledWith({
+        _id: orderId,
+        'customer.userId': userId,
+      });
+    });
+
+    it('returns not found when the user does not own the order', async () => {
+      const service = new OrderService(
+        {
+          findOne: jest.fn().mockReturnValue({
+            select: () => ({ exec: async () => null }),
+          }),
+        } as unknown as ConstructorParameters<typeof OrderService>[0],
+        {} as ConstructorParameters<typeof OrderService>[1],
+        {} as ConstructorParameters<typeof OrderService>[2],
+        {} as ConstructorParameters<typeof OrderService>[3],
+      );
+
+      await expect(
+        service.getOrderTracking(orderId, userId),
+      ).rejects.toThrow(NotFoundException);
+    });
   });
 
   it('requires COD payment confirmation before delivery', async () => {

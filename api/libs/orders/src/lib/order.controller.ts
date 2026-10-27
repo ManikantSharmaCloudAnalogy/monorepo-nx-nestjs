@@ -16,6 +16,7 @@ import {
     CreateReturnRequestDto,
     ResolveReturnRequestDto,
     ReturnRequestDecision,
+    UpdateOrderTrackingDto,
     UserRole,
 } from '@poster-parlor-api/models';
 import { HttpResponse } from '@poster-parlor-api/utils';
@@ -200,6 +201,16 @@ export class OrderController {
         return HttpResponse.success(order, 'Order marked as shipped');
     }
 
+    @Post('admin/:id/tracking')
+    @Auth(UserRole.ADMIN)
+    async addTrackingEvent(
+        @Param('id') orderId: string,
+        @Body() dto: UpdateOrderTrackingDto,
+    ) {
+        const order = await this.orderService.addTrackingEvent(orderId, dto);
+        return HttpResponse.success(order, 'Order tracking updated');
+    }
+
     @Patch('admin/:id/deliver')
     @Auth(UserRole.ADMIN)
     async markOrderDelivered(
@@ -253,6 +264,19 @@ export class OrderController {
     ) {
         const order = await this.orderService.requestReturn(orderId, user.id, dto.message);
         return HttpResponse.success(order, 'Return request sent to admin');
+    }
+
+    @Get(':id/tracking')
+    @Auth()
+    async getOrderTracking(
+        @Param('id') orderId: string,
+        @CurrentUser() user: AuthenticatedUser,
+    ) {
+        const tracking = await this.orderService.getOrderTracking(
+            orderId,
+            user.id,
+        );
+        return HttpResponse.success(tracking, 'Order tracking fetched successfully');
     }
 
     @Get(':id')

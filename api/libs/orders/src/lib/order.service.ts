@@ -9,11 +9,13 @@ import {
   Order,
   OrderDocument,
   OrderRefundStatus,
+  OrderTrackingEvent,
   OrderStatus,
   ReturnRequestDecision,
   ReturnRequestStatus,
   Poster,
   PosterDocument,
+  UpdateOrderTrackingDto,
   User,
   UserDocument,
 } from '@poster-parlor-api/models';
@@ -186,6 +188,55 @@ public async shipOrder(orderId: string): Promise<OrderDocument> {
     OrderStatus.SHIPPED,
     'Only processing orders can be shipped',
   );
+}
+
+public async addTrackingEvent(
+  orderId: string,
+  update: UpdateOrderTrackingDto,
+): Promise<OrderDocument> {
+  const hasLatitude = update.latitude !== undefined;
+  const hasLongitude = update.longitude !== undefined;
+  if (hasLatitude !== hasLongitude) {
+    throw new BadRequestException(
+      'Latitude and longitude must be provided together',
+    );
+  }
+
+  const order = await this.findOrder(orderId);
+  if (
+    order.status !== OrderStatus.SHIPPED &&
+    order.status !== OrderStatus.DELIVERED
+  ) {
+    throw new BadRequestException(
+      'Tracking updates are only available for shipped or delivered orders',
+    );
+  }
+
+  const event: OrderTrackingEvent = {
+    status: order.status,
+    message: update.message.trim(),
+    timestamp: new Date(),
+    ...(update.location?.trim() ? { location: update.location.trim() } : {}),
+    ...(update.latitude !== undefined && update.longitude !== undefined
+      ? {
+          coordinates: {
+            latitude: update.latitude,
+            longitude: update.longitude,
+          },
+        }
+      : {}),
+  };
+  const updatedOrder = await this.orderModel
+    .findOneAndUpdate(
+      { _id: orderId, status: order.status },
+      { $push: { trackingEvents: event } },
+      { new: true, runValidators: true },
+    )
+    .exec();
+  if (!updatedOrder) {
+    throw new BadRequestException('Order status changed; refresh and try again');
+  }
+  return updatedOrder;
 }
 
 public async markOrderDelivered(
@@ -561,6 +612,31 @@ public async getOrderById(orderId:string,userId?:string,):Promise<OrderDocument>
     throw new NotFoundException(`order with ID ${orderId} not found`);
   }
   return order ;
+}
+
+public async getOrderTracking(
+  orderId: string,
+  userId: string,
+): Promise<{
+  status: OrderStatus;
+  trackingNumber?: string;
+  trackingEvents: OrderTrackingEvent[];
+}> {
+  if (!this.isValidObjectId(orderId)) {
+    throw new BadRequestException('Invalid OrderId format');
+  }
+  const order = await this.orderModel
+    .findOne({ _id: orderId, 'customer.userId': userId })
+    .select('status trackingNumber trackingEvents')
+    .exec();
+  if (!order) {
+    throw new NotFoundException(`order with ID ${orderId} not found`);
+  }
+  return {
+    status: order.status,
+    ...(order.trackingNumber ? { trackingNumber: order.trackingNumber } : {}),
+    trackingEvents: order.trackingEvents ?? [],
+  };
 }
 
 public getPriceBreakdown(subtotal: number, state: string) {

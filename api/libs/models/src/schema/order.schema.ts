@@ -35,6 +35,39 @@ export interface OrderReturnRequest {
   refundId?: string;
 }
 
+@Schema({ _id: false })
+export class TrackingCoordinates {
+  @Prop({ required: true, min: -90, max: 90 })
+  latitude!: number;
+
+  @Prop({ required: true, min: -180, max: 180 })
+  longitude!: number;
+}
+
+const TrackingCoordinatesSchema =
+  SchemaFactory.createForClass(TrackingCoordinates);
+
+@Schema({ _id: false })
+export class OrderTrackingEvent {
+  @Prop({ required: true, enum: OrderStatus })
+  status!: OrderStatus;
+
+  @Prop({ required: true, trim: true, minlength: 1 })
+  message!: string;
+
+  @Prop({ required: true, default: Date.now })
+  timestamp!: Date;
+
+  @Prop({ trim: true })
+  location?: string;
+
+  @Prop({ type: TrackingCoordinatesSchema, required: false })
+  coordinates?: TrackingCoordinates;
+}
+
+const OrderTrackingEventSchema =
+  SchemaFactory.createForClass(OrderTrackingEvent);
+
 export interface OrderItem {
   posterId: Types.ObjectId | string; // Can be populated
   quantity: number;
@@ -153,6 +186,12 @@ export class Order {
 
   @Prop({ type: String })
   trackingNumber?: string;
+
+  @Prop({
+    type: [OrderTrackingEventSchema],
+    default: undefined,
+  })
+  trackingEvents?: OrderTrackingEvent[];
 
   @Prop({ type: String })
   notes?: string;
