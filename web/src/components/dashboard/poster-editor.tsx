@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { ArrowLeft, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -107,6 +107,7 @@ function PosterEditorForm({ poster }: { poster?: InventoryItem }) {
     isAvailable: poster.isAvailable !== false,
   } : emptyForm);
   const [images, setImages] = useState<File[]>([]);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const [createPoster, { isLoading: isCreating }] = useCreateInventoryItemMutation();
   const [updatePoster, { isLoading: isUpdating }] = useUpdateInventoryItemMutation();
   const busy = isCreating || isUpdating;
@@ -152,6 +153,7 @@ function PosterEditorForm({ poster }: { poster?: InventoryItem }) {
         await createPoster({ ...payload, images }).unwrap();
         setForm(emptyForm);
         setImages([]);
+        if (imageInputRef.current) imageInputRef.current.value = "";
         toast.success("Poster added to the store.");
       }
       router.push("/dashboard");
@@ -203,7 +205,7 @@ function PosterEditorForm({ poster }: { poster?: InventoryItem }) {
             <input value={form.tags} onChange={(event) => setForm({ ...form, tags: event.target.value })} className="mt-1.5 h-10 w-full rounded-md border border-zinc-200 px-3 font-normal outline-none focus:border-zinc-500" />
           </label>
           <label className="block text-sm font-medium">Poster images {editing && <span className="font-normal text-zinc-500">(optional; replaces existing images)</span>}
-            <input type="file" accept="image/*" multiple required={!editing} onChange={(event) => setImages(Array.from(event.target.files ?? []))} className="mt-1.5 block w-full text-sm text-zinc-600 file:mr-3 file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-zinc-800 hover:file:bg-zinc-200" />
+            <input ref={imageInputRef} type="file" accept="image/*" multiple required={!editing} onChange={(event) => setImages(Array.from(event.target.files ?? []))} className="mt-1.5 block w-full text-sm text-zinc-600 file:mr-3 file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-zinc-800 hover:file:bg-zinc-200" />
           </label>
           <label className="flex items-center gap-2 text-sm font-medium">
             <input type="checkbox" checked={form.isAvailable} onChange={(event) => setForm({ ...form, isAvailable: event.target.checked })} className="size-4 accent-zinc-900" />
