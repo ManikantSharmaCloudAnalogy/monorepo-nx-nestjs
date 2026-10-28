@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
 import {
   ArrowLeft,
@@ -31,6 +31,44 @@ import {
 } from "@/store/api/order.api";
 
 const PAGE_SIZE = 10;
+const DEFAULT_SHIPMENT_TRACKING = {
+  location: "Sector 90, PIN 201305",
+  latitude: "28.5124624",
+  longitude: "77.4115052",
+};
+
+const findLocationCoordinates = async (
+  location: string,
+): Promise<{ latitude: number; longitude: number } | null> => {
+  const url = new URL("https://nominatim.openstreetmap.org/search");
+  url.search = new URLSearchParams({
+    q: location,
+    format: "jsonv2",
+    limit: "1",
+  }).toString();
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`OpenStreetMap search failed with status ${response.status}`);
+  }
+
+  const results: { lat: string; lon: string }[] = await response.json();
+  const result = results[0];
+  if (!result) return null;
+
+  const latitude = Number(result.lat);
+  const longitude = Number(result.lon);
+  if (
+    !Number.isFinite(latitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    !Number.isFinite(longitude) ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    throw new Error("OpenStreetMap returned invalid coordinates");
+  }
+  return { latitude, longitude };
+};
 
 const statusLabels: Record<OrderStatus, string> = {
   PENDING: "Order placed",
@@ -121,10 +159,16 @@ function OrderCard({
   const [trackingLocation, setTrackingLocation] = useState("");
   const [trackingLatitude, setTrackingLatitude] = useState("");
   const [trackingLongitude, setTrackingLongitude] = useState("");
+  const [isGeocodingLocation, setIsGeocodingLocation] = useState(false);
+  const [geocodingMessage, setGeocodingMessage] = useState("");
+  const geocodingRequestId = useRef(0);
   const [milestoneAction, setMilestoneAction] = useState<"SHIPPED" | "DELIVERED" | null>(null);
   const [milestoneLocation, setMilestoneLocation] = useState("");
   const [milestoneLatitude, setMilestoneLatitude] = useState("");
   const [milestoneLongitude, setMilestoneLongitude] = useState("");
+  const [isGeocodingMilestone, setIsGeocodingMilestone] = useState(false);
+  const [milestoneGeocodingMessage, setMilestoneGeocodingMessage] = useState("");
+  const milestoneGeocodingRequestId = useRef(0);
   const id = getOrderId(order);
   const itemCount = order.items.reduce((total, item) => total + item.quantity, 0);
   const address = order.shippingAddress;
@@ -180,6 +224,35 @@ function OrderCard({
     }
   };
 
+  const lookupTrackingLocation = async () => {
+    const query = trackingLocation.trim();
+    if (!query || trackingLatitude.trim() || trackingLongitude.trim()) return;
+
+    const requestId = ++geocodingRequestId.current;
+    setIsGeocodingLocation(true);
+    setGeocodingMessage("Searching OpenStreetMap for coordinates…");
+    try {
+      const coordinates = await findLocationCoordinates(query);
+      if (requestId !== geocodingRequestId.current) return;
+
+      if (!coordinates) {
+        setGeocodingMessage("Location not found. Enter latitude and longitude manually.");
+        return;
+      }
+
+      setTrackingLatitude(String(coordinates.latitude));
+      setTrackingLongitude(String(coordinates.longitude));
+      setGeocodingMessage("Coordinates filled from OpenStreetMap. You can edit them if needed.");
+    } catch {
+      if (requestId !== geocodingRequestId.current) return;
+      setGeocodingMessage("Could not find coordinates. Enter latitude and longitude manually.");
+    } finally {
+      if (requestId === geocodingRequestId.current) {
+        setIsGeocodingLocation(false);
+      }
+    }
+  };
+
   const submitMilestone = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!milestoneAction) return;
@@ -224,10 +297,60 @@ function OrderCard({
   };
 
   const openMilestoneForm = (action: "SHIPPED" | "DELIVERED") => {
-    setMilestoneLocation("");
-    setMilestoneLatitude("");
-    setMilestoneLongitude("");
+    const requestId = ++milestoneGeocodingRequestId.current;
+    const shippingAddress = order.shippingAddress;
+    const addressQuery =
+      action === "DELIVERED"
+        ? [
+            shippingAddress.street,
+            shippingAddress.city,
+            shippingAddress.state,
+            shippingAddress.postalCode,
+            shippingAddress.country,
+          ]
+            .filter((part) => part.trim())
+            .join(", ")
+        : "";
+    const location =
+      action === "SHIPPED" ? DEFAULT_SHIPMENT_TRACKING.location : addressQuery;
+    setMilestoneLocation(location);
+    setMilestoneLatitude(action === "SHIPPED" ? DEFAULT_SHIPMENT_TRACKING.latitude : "");
+    setMilestoneLongitude(action === "SHIPPED" ? DEFAULT_SHIPMENT_TRACKING.longitude : "");
+    setMilestoneGeocodingMessage(
+      action === "DELIVERED" && addressQuery
+        ? "Looking up the checkout shipping address…"
+        : "",
+    );
+    setIsGeocodingMilestone(action === "DELIVERED" && Boolean(addressQuery));
     setMilestoneAction(action);
+
+    if (action !== "DELIVERED" || !addressQuery) return;
+    void findLocationCoordinates(addressQuery)
+      .then((coordinates) => {
+        if (requestId !== milestoneGeocodingRequestId.current) return;
+        if (!coordinates) {
+          setMilestoneGeocodingMessage(
+            "Shipping address not found. Enter delivery coordinates manually.",
+          );
+          return;
+        }
+        setMilestoneLatitude(String(coordinates.latitude));
+        setMilestoneLongitude(String(coordinates.longitude));
+        setMilestoneGeocodingMessage(
+          "Coordinates filled from the checkout shipping address. You can edit them if needed.",
+        );
+      })
+      .catch(() => {
+        if (requestId !== milestoneGeocodingRequestId.current) return;
+        setMilestoneGeocodingMessage(
+          "Could not look up the shipping address. Enter delivery coordinates manually.",
+        );
+      })
+      .finally(() => {
+        if (requestId === milestoneGeocodingRequestId.current) {
+          setIsGeocodingMilestone(false);
+        }
+      });
   };
 
   useEffect(() => {
@@ -371,16 +494,30 @@ function OrderCard({
             </h3>
           </div>
           <p className="mt-1 text-xs text-zinc-600">
-            Enter the real location and coordinates for this milestone. The status will not change until these are saved.
+            {milestoneAction === "SHIPPED"
+              ? "Shipment location and coordinates are prefilled. Update them if this shipment starts elsewhere."
+              : "The checkout shipping address is used to find delivery coordinates. If lookup fails, enter coordinates manually."}
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label className="text-xs font-medium text-zinc-700 sm:col-span-2">
               Location
               <input
                 required
+                readOnly={milestoneAction === "SHIPPED"}
                 maxLength={160}
                 value={milestoneLocation}
-                onChange={(event) => setMilestoneLocation(event.target.value)}
+                onChange={(event) => {
+                  if (milestoneAction === "DELIVERED") {
+                    milestoneGeocodingRequestId.current += 1;
+                    setIsGeocodingMilestone(false);
+                    setMilestoneLatitude("");
+                    setMilestoneLongitude("");
+                    setMilestoneGeocodingMessage(
+                      "Address changed. Enter the delivery coordinates manually.",
+                    );
+                  }
+                  setMilestoneLocation(event.target.value);
+                }}
                 placeholder="e.g. Jaipur distribution center"
                 className="mt-1 min-h-10 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm font-normal text-zinc-950 outline-none focus:border-zinc-600"
               />
@@ -389,12 +526,20 @@ function OrderCard({
               Latitude
               <input
                 required
+                readOnly={milestoneAction === "SHIPPED"}
                 type="number"
                 min={-90}
                 max={90}
                 step="any"
                 value={milestoneLatitude}
-                onChange={(event) => setMilestoneLatitude(event.target.value)}
+                onChange={(event) => {
+                  milestoneGeocodingRequestId.current += 1;
+                  setIsGeocodingMilestone(false);
+                  setMilestoneLatitude(event.target.value);
+                  if (milestoneAction === "DELIVERED") {
+                    setMilestoneGeocodingMessage("Enter delivery coordinates manually.");
+                  }
+                }}
                 placeholder="26.9124"
                 className="mt-1 min-h-10 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm font-normal text-zinc-950 outline-none focus:border-zinc-600"
               />
@@ -403,19 +548,44 @@ function OrderCard({
               Longitude
               <input
                 required
+                readOnly={milestoneAction === "SHIPPED"}
                 type="number"
                 min={-180}
                 max={180}
                 step="any"
                 value={milestoneLongitude}
-                onChange={(event) => setMilestoneLongitude(event.target.value)}
+                onChange={(event) => {
+                  milestoneGeocodingRequestId.current += 1;
+                  setIsGeocodingMilestone(false);
+                  setMilestoneLongitude(event.target.value);
+                  if (milestoneAction === "DELIVERED") {
+                    setMilestoneGeocodingMessage("Enter delivery coordinates manually.");
+                  }
+                }}
                 placeholder="75.7873"
                 className="mt-1 min-h-10 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm font-normal text-zinc-950 outline-none focus:border-zinc-600"
               />
             </label>
           </div>
+          {milestoneAction === "DELIVERED" && (
+            <p className="mt-2 text-xs text-zinc-600" role="status">
+              {milestoneGeocodingMessage || "You can enter delivery coordinates manually."}
+              {" "}Location lookup: ©{" "}
+              <a
+                href="https://www.openstreetmap.org/copyright"
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
+                OpenStreetMap contributors
+              </a>
+            </p>
+          )}
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button type="submit" disabled={isUpdating}>
+            <Button
+              type="submit"
+              disabled={isUpdating || isGeocodingMilestone}
+            >
               {isUpdating
                 ? "Saving…"
                 : milestoneAction === "SHIPPED"
@@ -426,7 +596,11 @@ function OrderCard({
               type="button"
               variant="outline"
               disabled={isUpdating}
-              onClick={() => setMilestoneAction(null)}
+              onClick={() => {
+                milestoneGeocodingRequestId.current += 1;
+                setIsGeocodingMilestone(false);
+                setMilestoneAction(null);
+              }}
             >
               Cancel
             </Button>
@@ -473,11 +647,32 @@ function OrderCard({
               <input
                 maxLength={160}
                 value={trackingLocation}
-                onChange={(event) => setTrackingLocation(event.target.value)}
+                onChange={(event) => {
+                  geocodingRequestId.current += 1;
+                  setIsGeocodingLocation(false);
+                  setGeocodingMessage("");
+                  setTrackingLocation(event.target.value);
+                  setTrackingLatitude("");
+                  setTrackingLongitude("");
+                }}
+                onBlur={() => void lookupTrackingLocation()}
                 placeholder="e.g. Jaipur distribution center"
                 className="mt-1 min-h-10 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm font-normal text-zinc-950 outline-none focus:border-zinc-600"
               />
             </label>
+            <p className="text-xs text-zinc-500 sm:col-span-2" role="status">
+              {geocodingMessage ||
+                "Coordinates are searched when you leave the location field. You can enter them manually if lookup fails."}
+              {" "}Location lookup: ©{" "}
+              <a
+                href="https://www.openstreetmap.org/copyright"
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
+                OpenStreetMap contributors
+              </a>
+            </p>
             <div className="grid grid-cols-2 gap-3">
               <label className="text-xs font-medium text-zinc-700">
                 Latitude (optional)
@@ -487,7 +682,12 @@ function OrderCard({
                   max={90}
                   step="any"
                   value={trackingLatitude}
-                  onChange={(event) => setTrackingLatitude(event.target.value)}
+                  onChange={(event) => {
+                    geocodingRequestId.current += 1;
+                    setIsGeocodingLocation(false);
+                    setGeocodingMessage("Enter coordinates manually.");
+                    setTrackingLatitude(event.target.value);
+                  }}
                   placeholder="26.9124"
                   className="mt-1 min-h-10 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm font-normal text-zinc-950 outline-none focus:border-zinc-600"
                 />
@@ -500,7 +700,12 @@ function OrderCard({
                   max={180}
                   step="any"
                   value={trackingLongitude}
-                  onChange={(event) => setTrackingLongitude(event.target.value)}
+                  onChange={(event) => {
+                    geocodingRequestId.current += 1;
+                    setIsGeocodingLocation(false);
+                    setGeocodingMessage("Enter coordinates manually.");
+                    setTrackingLongitude(event.target.value);
+                  }}
                   placeholder="75.7873"
                   className="mt-1 min-h-10 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm font-normal text-zinc-950 outline-none focus:border-zinc-600"
                 />
@@ -510,7 +715,12 @@ function OrderCard({
           <Button
             type="submit"
             className="mt-3"
-            disabled={isUpdating || !trackingMessage.trim() || hasForbiddenTrackingTerm}
+            disabled={
+              isUpdating ||
+              isGeocodingLocation ||
+              !trackingMessage.trim() ||
+              hasForbiddenTrackingTerm
+            }
           >
             {isSavingTracking ? "Saving update…" : "Save tracking update"}
           </Button>
