@@ -16,6 +16,9 @@ import {
     CreateReturnRequestDto,
     ResolveReturnRequestDto,
     ReturnRequestDecision,
+    UpdateOrderTrackingDto,
+    OrderMilestoneTrackingDto,
+    MarkOrderDeliveredDto,
     UserRole,
 } from '@poster-parlor-api/models';
 import { HttpResponse } from '@poster-parlor-api/utils';
@@ -195,20 +198,34 @@ export class OrderController {
 
     @Patch('admin/:id/ship')
     @Auth(UserRole.ADMIN)
-    async shipOrder(@Param('id') orderId: string) {
-        const order = await this.orderService.shipOrder(orderId);
+    async shipOrder(
+        @Param('id') orderId: string,
+        @Body() dto: OrderMilestoneTrackingDto,
+    ) {
+        const order = await this.orderService.shipOrder(orderId, dto);
         return HttpResponse.success(order, 'Order marked as shipped');
+    }
+
+    @Post('admin/:id/tracking')
+    @Auth(UserRole.ADMIN)
+    async addTrackingEvent(
+        @Param('id') orderId: string,
+        @Body() dto: UpdateOrderTrackingDto,
+    ) {
+        const order = await this.orderService.addTrackingEvent(orderId, dto);
+        return HttpResponse.success(order, 'Order tracking updated');
     }
 
     @Patch('admin/:id/deliver')
     @Auth(UserRole.ADMIN)
     async markOrderDelivered(
         @Param('id') orderId: string,
-        @Body('codPaymentReceived') codPaymentReceived?: boolean,
+        @Body() dto: MarkOrderDeliveredDto,
     ) {
         const order = await this.orderService.markOrderDelivered(
             orderId,
-            codPaymentReceived,
+            dto,
+            dto.codPaymentReceived,
         );
         return HttpResponse.success(order, 'Order marked as delivered');
     }
@@ -253,6 +270,19 @@ export class OrderController {
     ) {
         const order = await this.orderService.requestReturn(orderId, user.id, dto.message);
         return HttpResponse.success(order, 'Return request sent to admin');
+    }
+
+    @Get(':id/tracking')
+    @Auth()
+    async getOrderTracking(
+        @Param('id') orderId: string,
+        @CurrentUser() user: AuthenticatedUser,
+    ) {
+        const tracking = await this.orderService.getOrderTracking(
+            orderId,
+            user.id,
+        );
+        return HttpResponse.success(tracking, 'Order tracking fetched successfully');
     }
 
     @Get(':id')

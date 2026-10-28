@@ -9,11 +9,15 @@ import {
   Order,
   OrderDocument,
   OrderRefundStatus,
+  OrderTrackingEvent,
+  OrderTrackingEventType,
+  OrderMilestoneTrackingDto,
   OrderStatus,
   ReturnRequestDecision,
   ReturnRequestStatus,
   Poster,
   PosterDocument,
+  UpdateOrderTrackingDto,
   User,
   UserDocument,
 } from '@poster-parlor-api/models';
@@ -179,19 +183,87 @@ public async acceptOrder(orderId: string): Promise<OrderDocument> {
   );
 }
 
-public async shipOrder(orderId: string): Promise<OrderDocument> {
+public async shipOrder(
+  orderId: string,
+  tracking: OrderMilestoneTrackingDto,
+): Promise<OrderDocument> {
+  this.validateMilestoneTracking(tracking);
   return this.transitionOrder(
     orderId,
     OrderStatus.PROCESSING,
     OrderStatus.SHIPPED,
     'Only processing orders can be shipped',
+    tracking,
   );
+}
+
+public async addTrackingEvent(
+  orderId: string,
+  update: UpdateOrderTrackingDto,
+): Promise<OrderDocument> {
+  const hasLatitude = update.latitude !== undefined;
+  const hasLongitude = update.longitude !== undefined;
+  if (hasLatitude !== hasLongitude) {
+    throw new BadRequestException(
+      'Latitude and longitude must be provided together',
+    );
+  }
+
+  const messageWithoutOutForDelivery = update.message.replace(
+    /\bout\s+(?:for|of)\s+delivery\b/gi,
+    '',
+  );
+  if (
+    /\b(?:ship(?:ped|ping|ments?|s)?|deliver(?:ed|ing|y|ies)?)\b/i.test(
+      messageWithoutOutForDelivery,
+    )
+  ) {
+    throw new BadRequestException(
+      'Tracking updates cannot include shipping or delivery status terms; use the status actions instead',
+    );
+  }
+
+  const order = await this.findOrder(orderId);
+  if (order.status !== OrderStatus.SHIPPED) {
+    throw new BadRequestException(
+      'Tracking updates are only available after shipping and before delivery',
+    );
+  }
+
+  const event: OrderTrackingEvent = {
+    type: OrderTrackingEventType.UPDATE,
+    status: order.status,
+    message: update.message.trim(),
+    timestamp: new Date(),
+    ...(update.location?.trim() ? { location: update.location.trim() } : {}),
+    ...(update.latitude !== undefined && update.longitude !== undefined
+      ? {
+          coordinates: {
+            latitude: update.latitude,
+            longitude: update.longitude,
+          },
+        }
+      : {}),
+  };
+  const updatedOrder = await this.orderModel
+    .findOneAndUpdate(
+      { _id: orderId, status: order.status },
+      { $push: { trackingEvents: event } },
+      { new: true, runValidators: true },
+    )
+    .exec();
+  if (!updatedOrder) {
+    throw new BadRequestException('Order status changed; refresh and try again');
+  }
+  return updatedOrder;
 }
 
 public async markOrderDelivered(
   orderId: string,
+  tracking: OrderMilestoneTrackingDto,
   codPaymentReceived = false,
 ): Promise<OrderDocument> {
+  this.validateMilestoneTracking(tracking);
   const order = await this.findOrder(orderId);
   if (order.status !== OrderStatus.SHIPPED) {
     throw new BadRequestException('Only shipped orders can be delivered');
@@ -208,6 +280,12 @@ public async markOrderDelivered(
     $set: {
       status: OrderStatus.DELIVERED,
       ...(isCodOrder ? { isPaid: true } : {}),
+    },
+    $push: {
+      trackingEvents: this.createStatusTrackingEvent(
+        OrderStatus.DELIVERED,
+        tracking,
+      ),
     },
   };
   const filter = {
@@ -506,21 +584,83 @@ private async transitionOrder(
   currentStatus: OrderStatus,
   nextStatus: OrderStatus,
   invalidTransitionMessage: string,
+  tracking?: OrderMilestoneTrackingDto,
 ): Promise<OrderDocument> {
   const order = await this.findOrder(orderId);
   if (order.status !== currentStatus) {
     throw new BadRequestException(invalidTransitionMessage);
   }
 
+  let trackingEvent: OrderTrackingEvent | undefined;
+  if (
+    nextStatus === OrderStatus.SHIPPED ||
+    nextStatus === OrderStatus.DELIVERED
+  ) {
+    if (!tracking) {
+      throw new BadRequestException(
+        'Location and coordinates are required for shipment status updates',
+      );
+    }
+    trackingEvent = this.createStatusTrackingEvent(nextStatus, tracking);
+  }
+  const update = {
+    $set: { status: nextStatus },
+    ...(trackingEvent ? { $push: { trackingEvents: trackingEvent } } : {}),
+  };
   const transitionedOrder = await this.orderModel.findOneAndUpdate(
     { _id: orderId, status: currentStatus },
-    { $set: { status: nextStatus } },
+    update,
     { new: true },
   ).exec();
   if (!transitionedOrder) {
     throw new BadRequestException('Order status changed; refresh and try again');
   }
   return transitionedOrder;
+}
+
+private createStatusTrackingEvent(
+  status: OrderStatus,
+  tracking: OrderMilestoneTrackingDto,
+): OrderTrackingEvent {
+  const messages: Partial<Record<OrderStatus, string>> = {
+    [OrderStatus.SHIPPED]: 'Your order has been shipped.',
+    [OrderStatus.DELIVERED]: 'Your order has been delivered.',
+  };
+  const message = messages[status];
+  if (!message) {
+    throw new BadRequestException(
+      `No tracking milestone message is configured for ${status}`,
+    );
+  }
+  return {
+    type: OrderTrackingEventType.STATUS,
+    status,
+    message,
+    timestamp: new Date(),
+    location: tracking.location.trim(),
+    coordinates: {
+      latitude: tracking.latitude,
+      longitude: tracking.longitude,
+    },
+  };
+}
+
+private validateMilestoneTracking(tracking: OrderMilestoneTrackingDto): void {
+  if (
+    !tracking ||
+    typeof tracking.location !== 'string' ||
+    tracking.location.trim().length === 0 ||
+    !Number.isFinite(tracking.latitude) ||
+    tracking.latitude < -90 ||
+    tracking.latitude > 90 ||
+    !Number.isFinite(tracking.longitude) ||
+    tracking.longitude < -180 ||
+    tracking.longitude > 180
+  ) {
+    throw new BadRequestException(
+      'A location and valid latitude and longitude are required',
+    );
+  }
 }
 
 public async getOrderByUserId(userId:string,page=1,limit=10):Promise<PaginatedOrdersResponse<OrderDocument>>{
@@ -561,6 +701,31 @@ public async getOrderById(orderId:string,userId?:string,):Promise<OrderDocument>
     throw new NotFoundException(`order with ID ${orderId} not found`);
   }
   return order ;
+}
+
+public async getOrderTracking(
+  orderId: string,
+  userId: string,
+): Promise<{
+  status: OrderStatus;
+  trackingNumber?: string;
+  trackingEvents: OrderTrackingEvent[];
+}> {
+  if (!this.isValidObjectId(orderId)) {
+    throw new BadRequestException('Invalid OrderId format');
+  }
+  const order = await this.orderModel
+    .findOne({ _id: orderId, 'customer.userId': userId })
+    .select('status trackingNumber trackingEvents')
+    .exec();
+  if (!order) {
+    throw new NotFoundException(`order with ID ${orderId} not found`);
+  }
+  return {
+    status: order.status,
+    ...(order.trackingNumber ? { trackingNumber: order.trackingNumber } : {}),
+    trackingEvents: order.trackingEvents ?? [],
+  };
 }
 
 public getPriceBreakdown(subtotal: number, state: string) {

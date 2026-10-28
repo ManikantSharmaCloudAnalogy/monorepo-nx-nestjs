@@ -16,7 +16,7 @@ export default function PosterCard({ poster }: { poster: InventoryItem }) {
 	const imageUrl = poster.images?.[0]?.url;
 	const posterId = poster._id ?? poster.id;
 	const detailsHref = posterId ? `/posters/${posterId}` : "/posters";
-	const inStock = poster.stock > 0 && poster.isAvailable !== false;
+	// const inStock = poster.stock > 0 && poster.isAvailable !== false;
 
 	return (
 		<article className="group min-w-0">
@@ -48,7 +48,7 @@ export default function PosterCard({ poster }: { poster: InventoryItem }) {
 					<span className="line-clamp-2 text-base font-semibold">{poster.title}</span>
 					<span className="mt-1 text-2xl font-bold">{formatPrice(poster.price)}</span>
 					<span className="mt-2 flex items-center justify-between text-xs font-medium">
-						<span>{inStock ? `${poster.stock} in stock` : "Out of stock"}</span>
+						{/* <span>{inStock ? `${poster.stock} in stock` : "Out of stock"}</span> */}
 						<span className="inline-flex items-center gap-1">View Details <ArrowRight className="size-3.5" /></span>
 					</span>
 				</span>
@@ -61,9 +61,9 @@ export default function PosterCard({ poster }: { poster: InventoryItem }) {
 			</div>
 			<div className="flex items-center justify-between gap-2 px-1 pt-1">
 				<span className="text-base font-bold text-zinc-950">{formatPrice(poster.price)}</span>
-				<span className="shrink-0 text-xs text-zinc-500">
+				{/* <span className="shrink-0 text-xs text-zinc-500">
 					{inStock ? `${poster.stock} left` : "Out of stock"}
-				</span>
+				</span> */}
 			</div>
 		</article>
 	);

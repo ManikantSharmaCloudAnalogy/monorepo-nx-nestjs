@@ -19,6 +19,39 @@ export interface OrderReturnRequest {
   refundId?: string;
 }
 
+export interface OrderTrackingCoordinates {
+  latitude: number;
+  longitude: number;
+}
+
+export interface OrderTrackingEvent {
+  type?: "STATUS" | "UPDATE";
+  status: OrderStatus;
+  message: string;
+  timestamp?: string;
+  location?: string;
+  coordinates?: OrderTrackingCoordinates;
+}
+
+export interface OrderTrackingResponse {
+  status: OrderStatus;
+  trackingNumber?: string;
+  trackingEvents: OrderTrackingEvent[];
+}
+
+export interface UpdateOrderTrackingDto {
+  message: string;
+  location?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface OrderMilestoneTrackingDto {
+  location: string;
+  latitude: number;
+  longitude: number;
+}
+
 export interface CustomerInfo {
   userId?: string;
   name: string;
@@ -76,6 +109,7 @@ export interface OrderResponse {
   createdAt?: string;
   updatedAt?: string;
   returnRequest?: OrderReturnRequest;
+  trackingEvents?: OrderTrackingEvent[];
 }
 
 export interface GetOrdersParams {
@@ -206,6 +240,11 @@ export const orderApi = createApi({
       providesTags: ["Order"],
     }),
 
+    getOrderTracking: builder.query<OrderTrackingResponse, string>({
+      query: (id) => `/orders/${id}/tracking`,
+      providesTags: (_result, _error, id) => [{ type: "Order", id }],
+    }),
+
     cancelMyOrder: builder.mutation<OrderResponse, string>({
       query: (id) => ({ url: `/orders/${id}/cancel`, method: "PATCH" }),
       invalidatesTags: ["Order"],
@@ -224,19 +263,38 @@ export const orderApi = createApi({
       invalidatesTags: ["Order"],
     }),
 
-    shipOrder: builder.mutation<OrderResponse, string>({
-      query: (id) => ({ url: `/orders/admin/${id}/ship`, method: "PATCH" }),
+    shipOrder: builder.mutation<
+      OrderResponse,
+      { id: string; tracking: OrderMilestoneTrackingDto }
+    >({
+      query: ({ id, tracking }) => ({
+        url: `/orders/admin/${id}/ship`,
+        method: "PATCH",
+        body: tracking,
+      }),
+      invalidatesTags: ["Order"],
+    }),
+
+    addOrderTrackingEvent: builder.mutation<
+      OrderResponse,
+      { id: string; tracking: UpdateOrderTrackingDto }
+    >({
+      query: ({ id, tracking }) => ({
+        url: `/orders/admin/${id}/tracking`,
+        method: "POST",
+        body: tracking,
+      }),
       invalidatesTags: ["Order"],
     }),
 
     markOrderDelivered: builder.mutation<
       OrderResponse,
-      { id: string; codPaymentReceived?: boolean }
+      { id: string; codPaymentReceived?: boolean; tracking: OrderMilestoneTrackingDto }
     >({
-      query: ({ id, codPaymentReceived }) => ({
+      query: ({ id, codPaymentReceived, tracking }) => ({
         url: `/orders/admin/${id}/deliver`,
         method: "PATCH",
-        body: { codPaymentReceived },
+        body: { ...tracking, codPaymentReceived },
       }),
       invalidatesTags: ["Order"],
     }),
@@ -291,10 +349,12 @@ export const {
   useVerifyPaymentMutation,
   useCreateOrderMutation,
   useGetOrdersQuery,
+  useGetOrderTrackingQuery,
   useCancelMyOrderMutation,
   useGetAdminOrdersQuery,
   useAcceptOrderMutation,
   useShipOrderMutation,
+  useAddOrderTrackingEventMutation,
   useMarkOrderDeliveredMutation,
   useMarkCodPaymentReceivedMutation,
   useCancelOrderMutation,

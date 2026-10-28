@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -23,10 +23,13 @@ import {
 } from "@/store/api/review.api";
 import {
   useCancelMyOrderMutation,
+  useGetOrderTrackingQuery,
   useGetOrdersQuery,
+  type OrderTrackingResponse,
   type OrderResponse,
   type OrderStatus,
 } from "@/store/api/order.api";
+import OrderTrackingMap from "@/components/order-tracking/order-tracking-map";
 
 const PAGE_SIZE = 10;
 
@@ -86,6 +89,255 @@ const getActionErrorMessage = (error: unknown) => {
       ? message
       : "Please try again.";
 };
+
+function OrderTrackingPanel({ orderId }: { orderId: string }) {
+  const {
+    data: tracking,
+    isLoading,
+    isError,
+    refetch,
+  } = useGetOrderTrackingQuery(orderId, {
+    skip: !orderId || orderId === "Order",
+    pollingInterval: 15_000,
+  });
+
+  if (isLoading) {
+    return (
+      <section
+        aria-label="Loading order tracking"
+        className="border-t border-border px-5 py-5 sm:px-6"
+      >
+        <div className="h-24 animate-pulse rounded-md bg-muted" />
+      </section>
+    );
+  }
+
+  if (isError || !tracking) {
+    return (
+      <section className="border-t border-border px-5 py-5 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-rose-700 dark:text-rose-400">
+            Tracking updates could not be loaded.
+          </p>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="min-h-9 text-sm font-medium underline underline-offset-4"
+          >
+            Try again
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  return <OrderTrackingDetails orderId={orderId} tracking={tracking} />;
+}
+
+function OrderTrackingDetails({
+  orderId,
+  tracking,
+}: {
+  orderId: string;
+  tracking: OrderTrackingResponse;
+}) {
+  const [isMapVisible, setIsMapVisible] = useState(false);
+  const route = useMemo(
+    () =>
+      tracking.trackingEvents
+        .filter((event) => event.coordinates !== undefined)
+        .sort((left, right) => {
+          if (!left.timestamp) return right.timestamp ? -1 : 0;
+          if (!right.timestamp) return 1;
+          return (
+            new Date(left.timestamp).getTime() -
+            new Date(right.timestamp).getTime()
+          );
+        })
+        .flatMap((event) =>
+          event.coordinates
+            ? [
+                {
+                  ...event.coordinates,
+                  label: event.location ?? event.message,
+                },
+              ]
+            : [],
+        ),
+    [tracking.trackingEvents],
+  );
+  const shippedMilestone = tracking.trackingEvents.find(
+    (event) => event.type === "STATUS" && event.status === "SHIPPED",
+  );
+  const deliveredMilestone = tracking.trackingEvents.find(
+    (event) => event.type === "STATUS" && event.status === "DELIVERED",
+  );
+  const hasBeenShipped =
+    tracking.status === "SHIPPED" || tracking.status === "DELIVERED";
+  const shipmentUpdates = tracking.trackingEvents
+    .filter((event) => event.type !== "STATUS")
+    .filter(
+      (event) =>
+        !(
+          tracking.status === "DELIVERED" &&
+          /^your order (is |has been )?delivered[.!]?$/i.test(event.message.trim())
+        ),
+    )
+    .sort((left, right) => {
+      if (!left.timestamp) return right.timestamp ? -1 : 0;
+      if (!right.timestamp) return 1;
+      return new Date(left.timestamp).getTime() - new Date(right.timestamp).getTime();
+    });
+  const events = [
+    ...(hasBeenShipped
+      ? [
+          shippedMilestone ?? {
+            type: "STATUS" as const,
+            status: "SHIPPED" as const,
+            message: "Your order has been shipped.",
+          },
+        ]
+      : []),
+    ...shipmentUpdates,
+    ...(tracking.status === "DELIVERED"
+      ? [
+          deliveredMilestone ?? {
+            type: "STATUS" as const,
+            status: "DELIVERED" as const,
+            message: "Your order has been delivered.",
+          },
+        ]
+      : []),
+  ];
+  const latestEvent = events[events.length - 1];
+  const latestLocationEvent = [...tracking.trackingEvents]
+    .reverse()
+    .find((event) => event.coordinates !== undefined);
+  const latestCoordinates = latestLocationEvent?.coordinates;
+  const deliveredAtLastReportedLocation =
+    tracking.status === "DELIVERED" &&
+    latestEvent?.timestamp === latestLocationEvent?.timestamp;
+
+  return (
+    <section
+      aria-label="Order tracking updates"
+      className="space-y-5 border-t border-border px-5 py-5 sm:px-6"
+    >
+      <div>
+        <h3 className="text-base font-semibold">Track your order</h3>
+        {tracking.trackingNumber && (
+          <p className="mt-1 text-sm text-muted-foreground">
+            Tracking number: {tracking.trackingNumber}
+          </p>
+        )}
+      </div>
+
+      {latestCoordinates ? (
+        <div>
+          {tracking.status === "SHIPPED" && route.length > 1 && (
+            <p className="mb-2 text-xs text-muted-foreground">
+              Demo route simulation · not live courier GPS
+            </p>
+          )}
+          {tracking.status === "SHIPPED" && route.length === 1 && (
+            <p className="mb-2 text-xs text-muted-foreground">
+              Add another tracking update with coordinates to preview route
+              movement.
+            </p>
+          )}
+          {tracking.status === "DELIVERED" && (
+            <p className="mb-2 text-xs text-muted-foreground">
+              Delivery confirmed · showing the last reported location.
+            </p>
+          )}
+          <button
+            type="button"
+            aria-expanded={isMapVisible}
+            aria-controls={`order-tracking-map-${orderId}`}
+            onClick={() => setIsMapVisible((visible) => !visible)}
+            className="min-h-9 text-sm font-medium text-emerald-700 underline underline-offset-4 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+          >
+            {isMapVisible ? "Hide map" : "View on map"}
+          </button>
+          {isMapVisible && (
+            <div
+              id={`order-tracking-map-${orderId}`}
+              className="mt-3"
+            >
+              <OrderTrackingMap
+                currentLocation={{
+                  ...latestCoordinates,
+                  label:
+                    tracking.status === "DELIVERED"
+                      ? deliveredAtLastReportedLocation
+                        ? `Delivered · ${latestLocationEvent?.location ?? "delivery location"}`
+                        : `Last reported location${latestLocationEvent?.location ? ` · ${latestLocationEvent.location}` : ""}`
+                      : latestLocationEvent?.location
+                        ? `Last reported courier location · ${latestLocationEvent.location}`
+                        : "Last reported courier location",
+                }}
+                route={route}
+                simulateRoute={tracking.status === "SHIPPED" && route.length > 1}
+              />
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-md border border-dashed border-border bg-muted/40 px-4 py-5">
+          <p className="text-sm font-medium">Map location unavailable</p>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            A map will appear when tracking coordinates are provided. We do not
+            estimate a courier location from your delivery address.
+          </p>
+        </div>
+      )}
+
+      {events.length ? (
+        <ol className="space-y-0">
+          {events.map((event, index) => (
+            <li
+              key={`${event.timestamp}-${index}`}
+              className="relative flex gap-3 pb-5 last:pb-0"
+            >
+              {index < events.length - 1 && (
+                <span
+                  className="absolute left-[7px] top-4 h-full w-px bg-border"
+                  aria-hidden="true"
+                />
+              )}
+              <span
+                className={`relative mt-1 size-4 shrink-0 rounded-full border-2 ${
+                  index === events.length - 1
+                    ? "border-emerald-700 bg-emerald-600"
+                    : "border-muted-foreground/40 bg-background"
+                }`}
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {event.type === "STATUS"
+                    ? statusLabels[event.status]
+                    : "Tracking update"}
+                </p>
+                <p className="mt-1 text-sm font-medium">{event.message}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {event.location ? `${event.location} · ` : ""}
+                  {event.timestamp
+                    ? formatDate(event.timestamp)
+                    : "Current order status · transition time unavailable"}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Tracking updates will appear here once available.
+        </p>
+      )}
+    </section>
+  );
+}
 
 function OrderItemReview({ posterId, canReview }: { posterId: string; canReview: boolean }) {
   const { data: existingReview, isLoading } = useGetMyReviewQuery(posterId, { skip: !canReview });
@@ -372,6 +624,10 @@ function OrderCard({ order }: { order: OrderResponse }) {
           {order.refundId && !order.returnRequest?.refundId && <p className="mt-1 text-xs text-muted-foreground">Refund reference: {order.refundId}</p>}
         </div>
       </div>
+
+      {(order.status === "SHIPPED" || order.status === "DELIVERED") && (
+        <OrderTrackingPanel orderId={id} />
+      )}
 
       <div className="border-t border-border bg-muted/30 px-5 sm:px-6">
         <button

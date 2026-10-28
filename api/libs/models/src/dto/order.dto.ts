@@ -1,14 +1,16 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsEmail,
   IsIn,
+  IsNumber,
   IsMongoId,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsPhoneNumber,
   IsString,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
@@ -146,6 +148,53 @@ export class CreateReturnRequestDto {
   @IsNotEmpty()
   @MaxLength(500)
   message!: string;
+}
+
+export class UpdateOrderTrackingDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(300)
+  message!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(160)
+  location?: string;
+
+  @IsNumber()
+  @IsOptional()
+  @Min(-90)
+  @Max(90)
+  latitude?: number;
+
+  @IsNumber()
+  @IsOptional()
+  @Min(-180)
+  @Max(180)
+  longitude?: number;
+}
+
+export class OrderMilestoneTrackingDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(160)
+  location!: string;
+
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude!: number;
+
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude!: number;
+}
+
+export class MarkOrderDeliveredDto extends OrderMilestoneTrackingDto {
+  @IsBoolean()
+  @IsOptional()
+  codPaymentReceived?: boolean;
 }
 
 export enum ReturnRequestDecision {
