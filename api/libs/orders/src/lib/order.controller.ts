@@ -257,8 +257,33 @@ export class OrderController {
         @Param('id') orderId: string,
         @Body() dto: ResolveReturnRequestDto,
     ) {
-        const order = await this.orderService.resolveReturnRequest(orderId, dto.decision as ReturnRequestDecision);
-        return HttpResponse.success(order, dto.decision === ReturnRequestDecision.ACCEPT ? 'Refund processed' : 'Return request rejected');
+        const order = await this.orderService.resolveReturnRequest(
+            orderId,
+            dto.decision as ReturnRequestDecision,
+            dto.reason,
+        );
+        return HttpResponse.success(order, dto.decision === ReturnRequestDecision.ACCEPT ? 'Return or exchange approved' : 'Return or exchange request rejected');
+    }
+
+    @Patch('admin/:id/return-request/receive')
+    @Auth(UserRole.ADMIN)
+    async completeReturnRequest(@Param('id') orderId: string) {
+        const order = await this.orderService.completeReturnRequest(orderId);
+        return HttpResponse.success(order, 'Return received; refund processing started');
+    }
+
+    @Patch('admin/:id/return-request/manual-refund')
+    @Auth(UserRole.ADMIN)
+    async confirmManualReturnRefund(@Param('id') orderId: string) {
+        const order = await this.orderService.confirmManualReturnRefund(orderId);
+        return HttpResponse.success(order, 'Manual return refund confirmed');
+    }
+
+    @Patch('admin/:id/exchange/complete')
+    @Auth(UserRole.ADMIN)
+    async completeExchangeRequest(@Param('id') orderId: string) {
+        const order = await this.orderService.completeExchangeRequest(orderId);
+        return HttpResponse.success(order, 'Exchange completed');
     }
 
     @Post(':id/return-request')
@@ -268,8 +293,16 @@ export class OrderController {
         @Body() dto: CreateReturnRequestDto,
         @CurrentUser() user: AuthenticatedUser,
     ) {
-        const order = await this.orderService.requestReturn(orderId, user.id, dto.message);
-        return HttpResponse.success(order, 'Return request sent to admin');
+        const order = await this.orderService.requestReturn(
+            orderId,
+            user.id,
+            dto.message,
+            dto.type,
+            dto.sourcePosterId,
+            dto.quantity,
+            dto.replacementPosterId,
+        );
+        return HttpResponse.success(order, 'Return or exchange request sent to admin');
     }
 
     @Get(':id/tracking')

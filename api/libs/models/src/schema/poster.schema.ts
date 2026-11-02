@@ -42,6 +42,9 @@ export class Poster {
   @Prop({ type: [String], default: [] })
   stockRestorationOrderIds!: string[];
 
+  @Prop({ type: [String], default: [], select: false })
+  stockAdjustmentIds!: string[];
+
   @Prop({ required: true, min: 0, default: 0 })
   price!: number;
 }

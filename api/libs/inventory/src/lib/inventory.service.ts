@@ -138,17 +138,23 @@ export class InventoryService {
     return poster;
   }
   async searchInventoryItems(searchTerm:string, limit=20){
-const query:QueryFilter<PosterDocument>=
-{
-  $or:[
-      { title: new RegExp(searchTerm, 'i') },
-        { description: new RegExp(searchTerm, 'i') },
-        { tags: new RegExp(searchTerm, 'i') },
-  ]
-}
-const items= await this.posterModel.find(query).limit(limit).lean().exec();
-return items;
-  };
+    const term = searchTerm?.trim();
+    if (!term) {
+      return [];
+    }
+
+    const safeSearchTerm = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const query: QueryFilter<PosterDocument> = {
+      $or: [
+        { title: new RegExp(safeSearchTerm, 'i') },
+        { description: new RegExp(safeSearchTerm, 'i') },
+        { tags: new RegExp(safeSearchTerm, 'i') },
+      ],
+    };
+
+    const items = await this.posterModel.find(query).limit(limit).lean().exec();
+    return items;
+  }
   async updateInventoryItem(id:string,newImages:FileStructure[],updatedDetails:UpdatePosterDto){
      const existingPoster = (await this.posterModel.findById(id)) as (PosterDocument & { images?: PosterImage[] }) | null;
 

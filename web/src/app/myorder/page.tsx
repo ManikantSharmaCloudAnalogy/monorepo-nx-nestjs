@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -25,10 +26,12 @@ import {
   useCancelMyOrderMutation,
   useGetOrderTrackingQuery,
   useGetOrdersQuery,
+  useRequestOrderReturnMutation,
   type OrderTrackingResponse,
   type OrderResponse,
   type OrderStatus,
 } from "@/store/api/order.api";
+import { useSearchInventoryQuery } from "@/store/api/inventory.api";
 import OrderTrackingMap from "@/components/order-tracking/order-tracking-map";
 
 const PAGE_SIZE = 10;
@@ -462,17 +465,44 @@ function OrderItemReview({ posterId, canReview }: { posterId: string; canReview:
 function OrderCard({ order }: { order: OrderResponse }) {
   const [showDetails, setShowDetails] = useState(false);
   const [cancelMyOrder, { isLoading: isCancelling }] = useCancelMyOrderMutation();
+  const [requestOrderReturn, { isLoading: isSubmittingReturn }] = useRequestOrderReturnMutation();
+  const [isReturnFormOpen, setIsReturnFormOpen] = useState(false);
+  const [returnType, setReturnType] = useState<"RETURN" | "EXCHANGE">("RETURN");
+  const [returnMessage, setReturnMessage] = useState("");
+  const [sourcePosterId, setSourcePosterId] = useState(order.items[0]?.posterId ?? "");
+  const [exchangeQuantity, setExchangeQuantity] = useState(1);
+  const [replacementSearch, setReplacementSearch] = useState("");
+  const [replacementPosterId, setReplacementPosterId] = useState("");
   const [completedRefundTimestamp, setCompletedRefundTimestamp] = useState<string | null>(null);
   const [showOnlineRefundProcessing, setShowOnlineRefundProcessing] = useState(false);
   const [cancelDelayElapsed, setCancelDelayElapsed] = useState(false);
   const id = orderId(order);
+  const requestBadgeLabel = order.returnRequest?.type === "EXCHANGE" ? "Exchange requested" : "Return requested";
   const itemCount = order.items.reduce((total, item) => total + item.quantity, 0);
   const subtotal = order.items.reduce(
     (total, item) => total + item.price * item.quantity,
     0,
   );
   const address = order.shippingAddress;
-  const canCancel = ["PENDING", "PROCESSING", "SHIPPED"].includes(order.status);
+  const { data: replacementOptions = [] } = useSearchInventoryQuery(
+    replacementSearch.trim(),
+    { skip: returnType !== "EXCHANGE" || replacementSearch.trim().length < 2 },
+  );
+  const sourceItem = order.items.find((item) => item.posterId === sourcePosterId);
+  const eligibleReplacementOptions = replacementOptions.filter(
+    (poster) =>
+      poster._id !== sourcePosterId &&
+      poster.isAvailable !== false &&
+      poster.stock >= exchangeQuantity &&
+      sourceItem !== undefined &&
+      Math.abs(poster.price - sourceItem.price) <= 0.01,
+  );
+  const canRequestReturn =
+    order.status === "DELIVERED" &&
+    (!order.returnRequest || order.returnRequest.status === "REJECTED");
+  const canCancel =
+    ["PENDING", "PROCESSING", "SHIPPED"].includes(order.status) &&
+    order.returnRequest?.status !== "EXCHANGED";
   const refundCompletedAt = order.refundCompletedAt;
   const refundGracePeriodEndsAt = refundCompletedAt
     ? new Date(refundCompletedAt).getTime() + 15_000
@@ -489,6 +519,8 @@ function OrderCard({ order }: { order: OrderResponse }) {
     ? "Refund processing"
     : order.refundStatus === "REFUNDED"
       ? "Refunded"
+      : order.refundStatus === "MANUAL_PENDING"
+        ? "Manual refund pending"
       : order.refundStatus === "FAILED"
         ? "Refund failed"
         : order.status === "CANCELLED" && !order.isPaid
@@ -549,6 +581,29 @@ function OrderCard({ order }: { order: OrderResponse }) {
     }
   };
 
+  const submitReturnRequest = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    try {
+      await requestOrderReturn({
+        id,
+        message: returnMessage.trim(),
+        type: returnType,
+        ...(returnType === "EXCHANGE"
+          ? {
+              sourcePosterId,
+              quantity: exchangeQuantity,
+              replacementPosterId,
+            }
+          : {}),
+      }).unwrap();
+      setIsReturnFormOpen(false);
+      setReturnMessage("");
+      toast.success(`${returnType === "RETURN" ? "Return" : "Exchange"} request submitted.`);
+    } catch (error) {
+      toast.error(getActionErrorMessage(error));
+    }
+  };
+
   return (
     <article className="overflow-hidden rounded-lg border border-border bg-card text-card-foreground">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
@@ -564,15 +619,37 @@ function OrderCard({ order }: { order: OrderResponse }) {
         <span
           className={`inline-flex min-h-7 items-center rounded-full px-3 text-xs font-semibold ${statusStyles[order.status]}`}
         >
-          {statusLabels[order.status]}
+          {order.returnRequest ? requestBadgeLabel : statusLabels[order.status]}
         </span>
       </div>
 
-      {order.returnRequest?.status === "REJECTED" && (
-        <p className="border-b border-border px-5 py-2 text-xs text-rose-700 sm:px-6">Your previous return request was declined.</p>
-      )}
-      {order.returnRequest?.status === "REFUNDING" && (
-        <p className="border-b border-border px-5 py-2 text-xs text-amber-700 sm:px-6">Your refund is being processed.</p>
+      {order.returnRequest && (
+        <div className="border-b border-border px-5 py-3 text-xs sm:px-6">
+          <p className="font-semibold">
+            {order.returnRequest.type === "EXCHANGE" ? "Exchange" : "Return"} ·{" "}
+            {order.returnRequest.status.replaceAll("_", " ").toLowerCase()}
+          </p>
+          {order.returnRequest.status === "REJECTED" && (
+            <p className="mt-1 text-rose-700">
+              {order.returnRequest.resolutionMessage ?? "Your request was declined."} You may submit another request if your order is still eligible under our return policy.
+            </p>
+          )}
+          {order.returnRequest.status === "APPROVED" && (
+            <p className="mt-1 text-muted-foreground">Approved. The store will confirm receipt and inspection before completing it.</p>
+          )}
+          {order.returnRequest.status === "MANUAL_REFUND_PENDING" && (
+            <p className="mt-1 text-amber-700">Return received. Your COD refund is awaiting manual payout confirmation.</p>
+          )}
+          {order.returnRequest.status === "REFUNDING" && (
+            <p className="mt-1 text-amber-700">Your refund is processing.</p>
+          )}
+          {order.returnRequest.status === "EXCHANGE_PROCESSING" && (
+            <p className="mt-1 text-amber-700">Your exchange is being completed by the store.</p>
+          )}
+          {order.returnRequest.status === "EXCHANGED" && (
+            <p className="mt-1 text-emerald-700">Your exchange has been completed.</p>
+          )}
+        </div>
       )}
 
       <div className="grid gap-5 px-5 py-5 sm:px-6 md:grid-cols-[1fr_auto]">
@@ -624,6 +701,143 @@ function OrderCard({ order }: { order: OrderResponse }) {
           {order.refundId && !order.returnRequest?.refundId && <p className="mt-1 text-xs text-muted-foreground">Refund reference: {order.refundId}</p>}
         </div>
       </div>
+
+      {canRequestReturn && (
+        <div className="border-t border-border px-5 py-4 sm:px-6">
+          {!isReturnFormOpen ? (
+            <button
+              type="button"
+              onClick={() => setIsReturnFormOpen(true)}
+              className="min-h-9 text-sm font-semibold text-emerald-700 underline underline-offset-4 hover:text-emerald-800 dark:text-emerald-400"
+            >
+              Request return or exchange
+            </button>
+          ) : (
+            <form onSubmit={(event) => void submitReturnRequest(event)} className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-xs font-medium">
+                  Request type
+                  <select
+                    value={returnType}
+                    onChange={(event) => setReturnType(event.target.value as "RETURN" | "EXCHANGE")}
+                    className="mt-1 min-h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+                  >
+                    <option value="RETURN">Return and refund</option>
+                    <option value="EXCHANGE">Exchange an item</option>
+                  </select>
+                </label>
+                {returnType === "EXCHANGE" && (
+                  <>
+                    <label className="text-xs font-medium">
+                      Purchased item
+                      <select
+                        value={sourcePosterId}
+                        onChange={(event) => {
+                          setSourcePosterId(event.target.value);
+                          setExchangeQuantity(1);
+                          setReplacementPosterId("");
+                        }}
+                        className="mt-1 min-h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+                      >
+                        {order.items.map((item, index) => (
+                          <option key={`${item.posterId}-${index}`} value={item.posterId}>
+                            Poster {item.posterId.slice(-6).toUpperCase()} · qty {item.quantity}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="text-xs font-medium">
+                      Quantity
+                      <input
+                        type="number"
+                        min={1}
+                        max={sourceItem?.quantity ?? 1}
+                        step={1}
+                        value={exchangeQuantity}
+                        onChange={(event) => {
+                          setExchangeQuantity(Number(event.target.value));
+                          setReplacementPosterId("");
+                        }}
+                        className="mt-1 min-h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+                      />
+                    </label>
+                    <label className="text-xs font-medium sm:col-span-2">
+                      Find replacement poster
+                      <input
+                        value={replacementSearch}
+                        onChange={(event) => {
+                          setReplacementSearch(event.target.value);
+                          setReplacementPosterId("");
+                        }}
+                        minLength={2}
+                        placeholder="Search poster title"
+                        className="mt-1 min-h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+                      />
+                      <select
+                        required
+                        value={replacementPosterId}
+                        onChange={(event) => setReplacementPosterId(event.target.value)}
+                        className="mt-2 min-h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+                      >
+                        <option value="">Select an available, same-price replacement</option>
+                        {eligibleReplacementOptions.map((poster) => (
+                          <option key={poster._id} value={poster._id}>
+                            {poster.title} · {formatPrice(poster.price)} · {poster.stock} in stock
+                          </option>
+                        ))}
+                      </select>
+                      {replacementSearch.trim().length >= 2 && eligibleReplacementOptions.length === 0 && (
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          No matching same-price replacements were found. Try another poster title.
+                        </p>
+                      )}
+                      <span className="mt-1 block text-muted-foreground">
+                        Exchange replacements must be in stock and have the same unit price.
+                      </span>
+                    </label>
+                  </>
+                )}
+              </div>
+              <label className="block text-xs font-medium">
+                Reason
+                <textarea
+                  required
+                  maxLength={500}
+                  value={returnMessage}
+                  onChange={(event) => setReturnMessage(event.target.value)}
+                  rows={3}
+                  className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                  placeholder="Tell us why you are requesting this."
+                />
+              </label>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="submit"
+                  disabled={
+                    isSubmittingReturn ||
+                    !returnMessage.trim() ||
+                    (returnType === "EXCHANGE" &&
+                      (!replacementPosterId ||
+                        !Number.isInteger(exchangeQuantity) ||
+                        exchangeQuantity < 1 ||
+                        exchangeQuantity > (sourceItem?.quantity ?? 0)))
+                  }
+                  className="min-h-10 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                >
+                  {isSubmittingReturn ? "Submitting…" : "Submit request"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsReturnFormOpen(false)}
+                  className="min-h-10 px-3 text-sm font-medium underline underline-offset-4"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
 
       {(order.status === "SHIPPED" || order.status === "DELIVERED") && (
         <OrderTrackingPanel orderId={id} />

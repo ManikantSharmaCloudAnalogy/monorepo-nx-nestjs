@@ -3,6 +3,7 @@ import {
   IsArray,
   IsBoolean,
   IsEmail,
+  IsInt,
   IsIn,
   IsNumber,
   IsMongoId,
@@ -15,7 +16,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { OrderStatus } from '../schema/order.schema';
+import { OrderStatus, ReturnRequestType } from '../schema/order.schema';
 
 export class ShippingAddressDto {
   @IsString()
@@ -148,6 +149,24 @@ export class CreateReturnRequestDto {
   @IsNotEmpty()
   @MaxLength(500)
   message!: string;
+
+  @IsIn(Object.values(ReturnRequestType))
+  @IsOptional()
+  type?: ReturnRequestType;
+
+  @IsMongoId()
+  @IsOptional()
+  sourcePosterId?: string;
+
+  @IsNumber()
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  quantity?: number;
+
+  @IsMongoId()
+  @IsOptional()
+  replacementPosterId?: string;
 }
 
 export class UpdateOrderTrackingDto {
@@ -205,6 +224,11 @@ export enum ReturnRequestDecision {
 export class ResolveReturnRequestDto {
   @IsIn(Object.values(ReturnRequestDecision))
   decision!: ReturnRequestDecision;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  reason?: string;
 }
 
 export class InitiatePaymentDto {

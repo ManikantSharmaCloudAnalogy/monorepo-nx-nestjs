@@ -1,7 +1,10 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
+  OnModuleDestroy,
+  OnModuleInit,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import {
@@ -15,6 +18,7 @@ import {
   OrderStatus,
   ReturnRequestDecision,
   ReturnRequestStatus,
+  ReturnRequestType,
   Poster,
   PosterDocument,
   UpdateOrderTrackingDto,
@@ -26,13 +30,70 @@ import { Model } from 'mongoose';
 import { PaymentService } from './payment.service';
 
 @Injectable()
-export class OrderService {
+export class OrderService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(OrderService.name);
+  private refundCompletionTimer?: ReturnType<typeof setInterval>;
+  private isCompletingDueRefunds = false;
+  private refundSweepBackoffUntil = 0;
+
   constructor(
     @InjectModel(Order.name) private orderModel: Model<OrderDocument>,
     @InjectModel(Poster.name) private posterModel: Model<PosterDocument>,
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     private readonly paymentService: PaymentService,
   ) {}
+
+  onModuleInit(): void {
+    this.refundCompletionTimer = setInterval(() => {
+      void this.completeDueTestRefunds();
+    }, 1_000);
+    void this.completeDueTestRefunds();
+  }
+
+  onModuleDestroy(): void {
+    if (this.refundCompletionTimer) {
+      clearInterval(this.refundCompletionTimer);
+    }
+  }
+
+  private async completeDueTestRefunds(): Promise<void> {
+    if (
+      this.isCompletingDueRefunds ||
+      Date.now() < this.refundSweepBackoffUntil
+    ) {
+      return;
+    }
+    this.isCompletingDueRefunds = true;
+    try {
+      await this.orderModel.updateMany(
+        {
+          'returnRequest.type': ReturnRequestType.RETURN,
+          'returnRequest.status': ReturnRequestStatus.REFUNDING,
+          refundStatus: OrderRefundStatus.PROCESSING,
+          refundScheduledAt: { $lte: new Date() },
+        },
+        {
+          $set: {
+            status: OrderStatus.RETURNED,
+            isPaid: false,
+            refundStatus: OrderRefundStatus.REFUNDED,
+            refundCompletedAt: new Date(),
+            'returnRequest.status': ReturnRequestStatus.REFUNDED,
+            'returnRequest.resolvedAt': new Date(),
+          },
+          $unset: { refundScheduledAt: 1 },
+        },
+      ).exec();
+    } catch (error) {
+      this.refundSweepBackoffUntil = Date.now() + 5_000;
+      this.logger.error(
+        'Could not complete scheduled test-mode return refunds',
+        error instanceof Error ? error.stack : String(error),
+      );
+    } finally {
+      this.isCompletingDueRefunds = false;
+    }
+  }
 
   public async validateOrderItems(
     items: { posterId: string; quantity: number; price: number }[],
@@ -357,6 +418,7 @@ private async cancelOrderAndRestock(
       status: {
         $in: [OrderStatus.PENDING, OrderStatus.PROCESSING, OrderStatus.SHIPPED],
       },
+      'returnRequest.status': { $ne: ReturnRequestStatus.EXCHANGED },
       ...(userId ? { 'customer.userId': userId } : {}),
     },
     {
@@ -511,65 +573,609 @@ public async refundCancelledOrder(orderId: string): Promise<OrderDocument> {
   return refunded;
 }
 
-public async requestReturn(orderId: string, userId: string, message: string): Promise<OrderDocument> {
+public async requestReturn(
+  orderId: string,
+  userId: string,
+  message: string,
+  type: ReturnRequestType = ReturnRequestType.RETURN,
+  sourcePosterId?: string,
+  quantity?: number,
+  replacementPosterId?: string,
+): Promise<OrderDocument> {
   const order = await this.findOrder(orderId);
-  if (order.customer?.userId?.toString() !== userId) throw new NotFoundException(`Order with ID ${orderId} not found`);
-  if (order.status !== OrderStatus.DELIVERED || order.returnRequest?.status === ReturnRequestStatus.REQUESTED || order.returnRequest?.status === ReturnRequestStatus.REFUNDED) {
-    throw new BadRequestException('A return can only be requested for a delivered order without an active return');
+  if (order.customer?.userId?.toString() !== userId) {
+    throw new NotFoundException(`Order with ID ${orderId} not found`);
   }
-  order.status = OrderStatus.RETURN_REQUESTED;
-  order.returnRequest = { message: message.trim(), status: ReturnRequestStatus.REQUESTED, requestedAt: new Date() };
-  return order.save();
+  if (order.status !== OrderStatus.DELIVERED) {
+    throw new BadRequestException('A return or exchange can only be requested for a delivered order');
+  }
+  if (
+    order.returnRequest &&
+    order.returnRequest.status !== ReturnRequestStatus.REJECTED
+  ) {
+    throw new BadRequestException('This order already has a return or exchange case');
+  }
+
+  const deliveredAt = [...(order.trackingEvents ?? [])]
+    .reverse()
+    .find(
+      (event) =>
+        event.type === OrderTrackingEventType.STATUS &&
+        event.status === OrderStatus.DELIVERED,
+    )?.timestamp;
+  if (!deliveredAt || Number.isNaN(new Date(deliveredAt).getTime())) {
+    throw new BadRequestException(
+      'Delivery time is unavailable; contact support to request a return or exchange',
+    );
+  }
+  const returnWindowMs = 7 * 24 * 60 * 60 * 1000;
+  if (Date.now() - new Date(deliveredAt).getTime() > returnWindowMs) {
+    throw new BadRequestException('The 7-day return and exchange window has expired');
+  }
+  if (new Date(deliveredAt).getTime() > Date.now()) {
+    throw new BadRequestException('The recorded delivery time is invalid');
+  }
+  if (!message?.trim()) {
+    throw new BadRequestException('A reason is required for a return or exchange');
+  }
+
+  const request: Record<string, unknown> = {
+    message: message.trim(),
+    type,
+    status: ReturnRequestStatus.REQUESTED,
+    requestedAt: new Date(),
+  };
+  if (type === ReturnRequestType.EXCHANGE) {
+    if (
+      !sourcePosterId ||
+      !replacementPosterId ||
+      !this.isValidObjectId(sourcePosterId) ||
+      !this.isValidObjectId(replacementPosterId) ||
+      !Number.isInteger(quantity) ||
+      (quantity ?? 0) < 1
+    ) {
+      throw new BadRequestException(
+        'Select an item, a positive whole quantity, and an exchange replacement',
+      );
+    }
+    if (sourcePosterId === replacementPosterId) {
+      throw new BadRequestException('Choose a different poster for an exchange');
+    }
+    const sourceQuantity = order.items
+      .filter((item) => item.posterId.toString() === sourcePosterId)
+      .reduce((total, item) => total + item.quantity, 0);
+    if (sourceQuantity < quantity!) {
+      throw new BadRequestException('Exchange quantity exceeds the purchased quantity');
+    }
+
+    const replacement = await this.posterModel
+      .findById(replacementPosterId)
+      .lean()
+      .exec();
+    if (
+      !replacement ||
+      replacement.isAvailable === false ||
+      replacement.stock < quantity!
+    ) {
+      throw new BadRequestException('The exchange replacement is unavailable or out of stock');
+    }
+    const sourceItem = order.items.find(
+      (item) => item.posterId.toString() === sourcePosterId,
+    );
+    if (!sourceItem || Math.abs(sourceItem.price - replacement.price) > 0.01) {
+      throw new BadRequestException(
+        'Exchanges currently require a replacement with the same unit price',
+      );
+    }
+    Object.assign(request, {
+      sourcePosterId,
+      quantity,
+      replacementPosterId,
+    });
+  } else if (
+    type !== ReturnRequestType.RETURN ||
+    sourcePosterId ||
+    quantity !== undefined ||
+    replacementPosterId
+  ) {
+    throw new BadRequestException('Invalid return or exchange request details');
+  }
+
+  const created = await this.orderModel
+    .findOneAndUpdate(
+      {
+        _id: orderId,
+        status: OrderStatus.DELIVERED,
+        $or: [
+          { 'returnRequest.status': { $exists: false } },
+          { 'returnRequest.status': ReturnRequestStatus.REJECTED },
+        ],
+      },
+      {
+        $set: {
+          status: OrderStatus.RETURN_REQUESTED,
+          returnRequest: request,
+        },
+      },
+      { new: true, runValidators: true },
+    )
+    .exec();
+  if (!created) {
+    throw new BadRequestException(
+      'Order status changed or another return/exchange request was submitted; refresh and try again',
+    );
+  }
+  return created;
 }
 
-public async resolveReturnRequest(orderId: string, decision: ReturnRequestDecision): Promise<OrderDocument> {
-  if (!this.isValidObjectId(orderId)) throw new BadRequestException('Invalid OrderId format');
-  const order = await this.orderModel.findOne({
-    _id: orderId,
-    status: OrderStatus.RETURN_REQUESTED,
-    'returnRequest.status': ReturnRequestStatus.REQUESTED,
-  }).exec();
-  if (!order) throw new BadRequestException('No pending return request exists for this order');
-
-  if (decision === ReturnRequestDecision.REJECT) {
-    const rejected = await this.orderModel.findOneAndUpdate(
-      { _id: orderId, status: OrderStatus.RETURN_REQUESTED, 'returnRequest.status': ReturnRequestStatus.REQUESTED },
-      { $set: { status: OrderStatus.DELIVERED, 'returnRequest.status': ReturnRequestStatus.REJECTED, 'returnRequest.resolvedAt': new Date() } },
-      { new: true },
-    ).exec();
-    if (!rejected) throw new BadRequestException('Return request was already resolved');
-    return rejected;
+public async resolveReturnRequest(
+  orderId: string,
+  decision: ReturnRequestDecision,
+  reason?: string,
+): Promise<OrderDocument> {
+  if (!this.isValidObjectId(orderId)) {
+    throw new BadRequestException('Invalid OrderId format');
+  }
+  if (![ReturnRequestDecision.ACCEPT, ReturnRequestDecision.REJECT].includes(decision)) {
+    throw new BadRequestException('Invalid return request decision');
   }
 
-  if (order.paymentDetails.method !== 'ONLINE' || !order.isPaid || !order.paymentDetails.transactionId) {
-    throw new BadRequestException('Automatic refunds are only available for paid online orders');
-  }
-  const lockedOrder = await this.orderModel.findOneAndUpdate(
-    { _id: orderId, status: OrderStatus.RETURN_REQUESTED, 'returnRequest.status': ReturnRequestStatus.REQUESTED },
-    { $set: { 'returnRequest.status': ReturnRequestStatus.REFUNDING, refundStatus: OrderRefundStatus.PROCESSING } },
+  const approved = decision === ReturnRequestDecision.ACCEPT;
+  const allowedStatuses = approved
+    ? [ReturnRequestStatus.REQUESTED]
+    : [ReturnRequestStatus.REQUESTED, ReturnRequestStatus.APPROVED];
+  const resolved = await this.orderModel.findOneAndUpdate(
+    {
+      _id: orderId,
+      status: OrderStatus.RETURN_REQUESTED,
+      'returnRequest.status': { $in: allowedStatuses },
+    },
+    {
+      $set: approved
+        ? {
+            'returnRequest.status': ReturnRequestStatus.APPROVED,
+            'returnRequest.approvedAt': new Date(),
+          }
+        : {
+            status: OrderStatus.DELIVERED,
+            'returnRequest.status': ReturnRequestStatus.REJECTED,
+            'returnRequest.resolutionMessage':
+              reason?.trim() || 'The request did not meet the return/exchange policy.',
+            'returnRequest.resolvedAt': new Date(),
+          },
+    },
     { new: true },
   ).exec();
-  if (!lockedOrder) throw new BadRequestException('Return request was already resolved');
+  if (!resolved) {
+    throw new BadRequestException(
+      approved
+        ? 'No pending return or exchange request exists for this order'
+        : 'Return or exchange request is already being processed or was resolved',
+    );
+  }
+  return resolved;
+}
 
-  let refundId: string;
+public async completeReturnRequest(orderId: string): Promise<OrderDocument> {
+  const order = await this.findOrder(orderId);
+  if (
+    order.status !== OrderStatus.RETURN_REQUESTED ||
+    order.returnRequest?.status !== ReturnRequestStatus.APPROVED ||
+    (order.returnRequest.type ?? ReturnRequestType.RETURN) !== ReturnRequestType.RETURN
+  ) {
+    throw new BadRequestException('Only an approved return can be completed after inspection');
+  }
+
+  const isCod = order.paymentDetails.method === 'COD';
+  if (!order.isPaid || (!isCod && !order.paymentDetails.transactionId)) {
+    throw new BadRequestException('An unpaid order cannot be refunded');
+  }
+  const isTestRefund = !isCod && this.paymentService.isTestMode();
+  const nextRequestStatus = isCod
+    ? ReturnRequestStatus.MANUAL_REFUND_PENDING
+    : ReturnRequestStatus.REFUNDING;
+  const scheduledAt = isTestRefund
+    ? new Date(Date.now() + 15_000)
+    : undefined;
+  const testRefundId = isTestRefund
+    ? `TEST-REFUND-${orderId}-${Date.now()}`
+    : undefined;
+
+  const locked = await this.orderModel.findOneAndUpdate(
+    {
+      _id: orderId,
+      status: OrderStatus.RETURN_REQUESTED,
+      'returnRequest.status': ReturnRequestStatus.APPROVED,
+    },
+    {
+      $set: {
+        'returnRequest.status': nextRequestStatus,
+        refundStatus: isCod
+          ? OrderRefundStatus.MANUAL_PENDING
+          : OrderRefundStatus.PROCESSING,
+        ...(scheduledAt ? { refundScheduledAt: scheduledAt } : {}),
+        ...(testRefundId
+          ? {
+              refundId: testRefundId,
+              'returnRequest.refundId': testRefundId,
+            }
+          : {}),
+      },
+    },
+    { new: true },
+  ).exec();
+  if (!locked) {
+    throw new BadRequestException('Return request changed; refresh and try again');
+  }
+
   try {
-    const refund = await this.paymentService.refundPayment(order.paymentDetails.transactionId, order.totalPrice);
-    refundId = refund.id;
+    await this.restockReturnItems(locked);
+  } catch (error) {
+    await this.orderModel.updateOne(
+      { _id: orderId, 'returnRequest.status': nextRequestStatus },
+      {
+        $set: {
+          'returnRequest.status': ReturnRequestStatus.APPROVED,
+          refundStatus: OrderRefundStatus.FAILED,
+        },
+        $unset: {
+          refundScheduledAt: 1,
+          ...(isTestRefund ? { refundId: 1, 'returnRequest.refundId': 1 } : {}),
+        },
+      },
+    ).exec();
+    throw error;
+  }
+
+  if (isCod || isTestRefund) return locked;
+
+  let refund: Awaited<ReturnType<PaymentService['refundPayment']>>;
+  try {
+    refund = await this.paymentService.refundPayment(
+      order.paymentDetails.transactionId!,
+      order.totalPrice,
+    );
   } catch (error) {
     await this.orderModel.updateOne(
       { _id: orderId, 'returnRequest.status': ReturnRequestStatus.REFUNDING },
-      { $set: { 'returnRequest.status': ReturnRequestStatus.REQUESTED }, $unset: { refundStatus: 1 } },
+      {
+        $set: {
+          'returnRequest.status': ReturnRequestStatus.APPROVED,
+          refundStatus: OrderRefundStatus.FAILED,
+        },
+        $unset: { refundScheduledAt: 1 },
+      },
     ).exec();
     throw error;
   }
 
   const refunded = await this.orderModel.findOneAndUpdate(
-    { _id: orderId, 'returnRequest.status': ReturnRequestStatus.REFUNDING },
-    { $set: { status: OrderStatus.RETURNED, isPaid: false, refundStatus: OrderRefundStatus.REFUNDED, refundId, 'returnRequest.status': ReturnRequestStatus.REFUNDED, 'returnRequest.refundId': refundId, 'returnRequest.resolvedAt': new Date() } },
+    {
+      _id: orderId,
+      'returnRequest.status': ReturnRequestStatus.REFUNDING,
+    },
+    {
+      $set: {
+        status: OrderStatus.RETURNED,
+        isPaid: false,
+        refundStatus: OrderRefundStatus.REFUNDED,
+        refundId: refund.id,
+        refundCompletedAt: new Date(),
+        'returnRequest.status': ReturnRequestStatus.REFUNDED,
+        'returnRequest.refundId': refund.id,
+        'returnRequest.resolvedAt': new Date(),
+      },
+    },
     { new: true },
   ).exec();
-  if (!refunded) throw new BadRequestException('Refund was issued but the order could not be updated');
+  if (!refunded) {
+    throw new BadRequestException(
+      `Refund ${refund.id} was issued, but the order status could not be updated; verify the provider refund before retrying`,
+    );
+  }
   return refunded;
+}
+
+public async confirmManualReturnRefund(orderId: string): Promise<OrderDocument> {
+  if (!this.isValidObjectId(orderId)) {
+    throw new BadRequestException('Invalid OrderId format');
+  }
+  const refunded = await this.orderModel.findOneAndUpdate(
+    {
+      _id: orderId,
+      status: OrderStatus.RETURN_REQUESTED,
+      'returnRequest.type': ReturnRequestType.RETURN,
+      'returnRequest.status': ReturnRequestStatus.MANUAL_REFUND_PENDING,
+      'paymentDetails.method': 'COD',
+      isPaid: true,
+    },
+    {
+      $set: {
+        status: OrderStatus.RETURNED,
+        isPaid: false,
+        refundStatus: OrderRefundStatus.REFUNDED,
+        refundCompletedAt: new Date(),
+        'returnRequest.status': ReturnRequestStatus.REFUNDED,
+        'returnRequest.resolvedAt': new Date(),
+      },
+    },
+    { new: true },
+  ).exec();
+  if (!refunded) {
+    throw new BadRequestException(
+      'Only a received, paid COD return awaiting manual payout can be completed',
+    );
+  }
+  return refunded;
+}
+
+public async completeExchangeRequest(orderId: string): Promise<OrderDocument> {
+  if (!this.isValidObjectId(orderId)) {
+    throw new BadRequestException('Invalid OrderId format');
+  }
+  let order = await this.orderModel.findOne({
+    _id: orderId,
+    status: OrderStatus.RETURN_REQUESTED,
+    'returnRequest.type': ReturnRequestType.EXCHANGE,
+    'returnRequest.status': {
+      $in: [
+        ReturnRequestStatus.APPROVED,
+        ReturnRequestStatus.EXCHANGE_PROCESSING,
+      ],
+    },
+  }).exec();
+  if (!order) {
+    throw new BadRequestException('No approved exchange is ready to complete');
+  }
+
+  if (order.returnRequest?.status === ReturnRequestStatus.APPROVED) {
+    order = await this.orderModel.findOneAndUpdate(
+      {
+        _id: orderId,
+        status: OrderStatus.RETURN_REQUESTED,
+        'returnRequest.type': ReturnRequestType.EXCHANGE,
+        'returnRequest.status': ReturnRequestStatus.APPROVED,
+      },
+      { $set: { 'returnRequest.status': ReturnRequestStatus.EXCHANGE_PROCESSING } },
+      { new: true },
+    ).exec();
+    if (!order) {
+      throw new BadRequestException('Exchange request changed; refresh and try again');
+    }
+  }
+
+  const request = order.returnRequest;
+  const sourcePosterId = request?.sourcePosterId?.toString();
+  const replacementPosterId = request?.replacementPosterId?.toString();
+  const quantity = request?.quantity;
+  if (
+    !sourcePosterId ||
+    !replacementPosterId ||
+    !quantity ||
+    sourcePosterId === replacementPosterId
+  ) {
+    await this.releaseExchangeProcessing(orderId);
+    throw new BadRequestException('Exchange request details are incomplete');
+  }
+
+  if (!request.exchangeApplied) {
+    const [sourcePoster, replacementPoster] = await Promise.all([
+      this.posterModel.findById(sourcePosterId).lean().exec(),
+      this.posterModel.findById(replacementPosterId).lean().exec(),
+    ]);
+    if (!sourcePoster || !replacementPoster) {
+      await this.releaseExchangeProcessing(orderId);
+      throw new NotFoundException('The original or replacement poster no longer exists');
+    }
+    const sourceItem = order.items.find(
+      (item) => item.posterId.toString() === sourcePosterId,
+    );
+    if (
+      replacementPoster.isAvailable === false ||
+      !sourceItem ||
+      Math.abs(sourceItem.price - replacementPoster.price) > 0.01
+    ) {
+      await this.releaseExchangeProcessing(orderId);
+      throw new BadRequestException(
+        'Replacement is unavailable or its price no longer matches the original item',
+      );
+    }
+
+    const marker = `exchange:${orderId}`;
+    const reservation = await this.posterModel.updateOne(
+      {
+        _id: replacementPosterId,
+        isAvailable: { $ne: false },
+        stock: { $gte: quantity },
+        stockAdjustmentIds: { $ne: `${marker}:replacement` },
+      },
+      {
+        $inc: { stock: -quantity },
+        $addToSet: { stockAdjustmentIds: `${marker}:replacement` },
+      },
+    ).exec();
+    if (reservation.matchedCount === 0) {
+      const alreadyReserved = await this.posterModel.exists({
+        _id: replacementPosterId,
+        stockAdjustmentIds: `${marker}:replacement`,
+      }).exec();
+      if (!alreadyReserved) {
+        await this.orderModel.updateOne(
+          { _id: orderId, 'returnRequest.status': ReturnRequestStatus.EXCHANGE_PROCESSING },
+          { $set: { 'returnRequest.status': ReturnRequestStatus.APPROVED } },
+        ).exec();
+        throw new BadRequestException('Replacement stock is no longer available');
+      }
+    }
+
+    const restored = await this.posterModel.updateOne(
+      {
+        _id: sourcePosterId,
+        stockAdjustmentIds: { $ne: `${marker}:original` },
+      },
+      {
+        $inc: { stock: quantity },
+        $addToSet: { stockAdjustmentIds: `${marker}:original` },
+      },
+    ).exec();
+    if (restored.matchedCount === 0) {
+      const alreadyRestored = await this.posterModel.exists({
+        _id: sourcePosterId,
+        stockAdjustmentIds: `${marker}:original`,
+      }).exec();
+      if (!alreadyRestored) {
+        await this.posterModel.updateOne(
+          {
+            _id: replacementPosterId,
+            stockAdjustmentIds: `${marker}:replacement`,
+          },
+          {
+            $inc: { stock: quantity },
+            $pull: { stockAdjustmentIds: `${marker}:replacement` },
+          },
+        ).exec();
+        await this.orderModel.updateOne(
+          { _id: orderId, 'returnRequest.status': ReturnRequestStatus.EXCHANGE_PROCESSING },
+          { $set: { 'returnRequest.status': ReturnRequestStatus.APPROVED } },
+        ).exec();
+        throw new NotFoundException('The returned poster could not be restocked');
+      }
+    }
+
+    let remainingToExchange = quantity;
+    let replacementQuantity = 0;
+    const updatedItems = order.items.flatMap((item) => {
+      if (item.posterId.toString() !== sourcePosterId || remainingToExchange === 0) {
+        return [{ posterId: item.posterId, quantity: item.quantity, price: item.price }];
+      }
+      const exchanged = Math.min(item.quantity, remainingToExchange);
+      remainingToExchange -= exchanged;
+      replacementQuantity += exchanged;
+      return item.quantity > exchanged
+        ? [{ posterId: item.posterId, quantity: item.quantity - exchanged, price: item.price }]
+        : [];
+    });
+    if (remainingToExchange !== 0 || replacementQuantity !== quantity) {
+      await this.posterModel.updateOne(
+        {
+          _id: replacementPosterId,
+          stockAdjustmentIds: `${marker}:replacement`,
+        },
+        {
+          $inc: { stock: quantity },
+          $pull: { stockAdjustmentIds: `${marker}:replacement` },
+        },
+      ).exec();
+      await this.posterModel.updateOne(
+        { _id: sourcePosterId, stockAdjustmentIds: `${marker}:original` },
+        {
+          $inc: { stock: -quantity },
+          $pull: { stockAdjustmentIds: `${marker}:original` },
+        },
+      ).exec();
+      await this.orderModel.updateOne(
+        { _id: orderId, 'returnRequest.status': ReturnRequestStatus.EXCHANGE_PROCESSING },
+        { $set: { 'returnRequest.status': ReturnRequestStatus.APPROVED } },
+      ).exec();
+      throw new BadRequestException('Exchange quantity no longer matches the order');
+    }
+
+    const replacementLine = updatedItems.find(
+      (item) => item.posterId.toString() === replacementPosterId,
+    );
+    if (replacementLine) {
+      replacementLine.quantity += quantity;
+    } else {
+      updatedItems.push({
+        posterId: replacementPoster._id,
+        quantity,
+        price: replacementPoster.price,
+      });
+    }
+
+    order = await this.orderModel.findOneAndUpdate(
+      {
+        _id: orderId,
+        status: OrderStatus.RETURN_REQUESTED,
+        'returnRequest.status': ReturnRequestStatus.EXCHANGE_PROCESSING,
+        'returnRequest.exchangeApplied': { $ne: true },
+      },
+      {
+        $set: {
+          items: updatedItems,
+          'returnRequest.exchangeApplied': true,
+        },
+      },
+      { new: true, runValidators: true },
+    ).exec();
+    if (!order) {
+      throw new BadRequestException(
+        'Exchange stock was updated, but the order update needs an admin retry',
+      );
+    }
+  }
+
+  const completed = await this.orderModel.findOneAndUpdate(
+    {
+      _id: orderId,
+      status: OrderStatus.RETURN_REQUESTED,
+      'returnRequest.type': ReturnRequestType.EXCHANGE,
+      'returnRequest.status': ReturnRequestStatus.EXCHANGE_PROCESSING,
+      'returnRequest.exchangeApplied': true,
+    },
+    {
+      $set: {
+        status: OrderStatus.PROCESSING,
+        trackingEvents: [],
+        'returnRequest.status': ReturnRequestStatus.EXCHANGED,
+        'returnRequest.resolvedAt': new Date(),
+      },
+      $unset: { trackingNumber: 1 },
+    },
+    { new: true },
+  ).exec();
+  if (!completed) {
+    throw new BadRequestException('Exchange was applied but could not be finalized; retry it');
+  }
+  return completed;
+}
+
+private async releaseExchangeProcessing(orderId: string): Promise<void> {
+  await this.orderModel.updateOne(
+    {
+      _id: orderId,
+      'returnRequest.status': ReturnRequestStatus.EXCHANGE_PROCESSING,
+      'returnRequest.exchangeApplied': { $ne: true },
+    },
+    { $set: { 'returnRequest.status': ReturnRequestStatus.APPROVED } },
+  ).exec();
+}
+
+private async restockReturnItems(order: OrderDocument): Promise<void> {
+  const quantities = new Map<string, number>();
+  for (const item of order.items) {
+    const posterId = item.posterId.toString();
+    quantities.set(posterId, (quantities.get(posterId) ?? 0) + item.quantity);
+  }
+  const marker = `return:${order._id.toString()}`;
+  for (const [posterId, quantity] of quantities) {
+    const result = await this.posterModel.updateOne(
+      { _id: posterId, stockAdjustmentIds: { $ne: marker } },
+      {
+        $inc: { stock: quantity },
+        $addToSet: { stockAdjustmentIds: marker },
+      },
+    ).exec();
+    if (result.matchedCount === 0) {
+      const alreadyRestocked = await this.posterModel.exists({
+        _id: posterId,
+        stockAdjustmentIds: marker,
+      }).exec();
+      if (!alreadyRestocked) {
+        throw new NotFoundException(`Poster ${posterId} could not be restocked`);
+      }
+    }
+  }
 }
 
 private async findOrder(orderId: string): Promise<OrderDocument> {

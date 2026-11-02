@@ -13,10 +13,25 @@ export type OrderStatus =
 
 export interface OrderReturnRequest {
   message: string;
-  status: "REQUESTED" | "REFUNDING" | "REJECTED" | "REFUNDED";
+  type?: "RETURN" | "EXCHANGE";
+  status:
+    | "REQUESTED"
+    | "APPROVED"
+    | "REFUNDING"
+    | "MANUAL_REFUND_PENDING"
+    | "REJECTED"
+    | "REFUNDED"
+    | "EXCHANGE_PROCESSING"
+    | "EXCHANGED";
   requestedAt: string;
+  approvedAt?: string;
   resolvedAt?: string;
   refundId?: string;
+  resolutionMessage?: string;
+  sourcePosterId?: string;
+  quantity?: number;
+  replacementPosterId?: string;
+  exchangeApplied?: boolean;
 }
 
 export interface OrderTrackingCoordinates {
@@ -98,7 +113,7 @@ export interface OrderResponse {
   paymentDetails: PaymentDetails;
   status: OrderStatus;
   isPaid: boolean;
-  refundStatus?: "PROCESSING" | "REFUNDED" | "FAILED";
+  refundStatus?: "PROCESSING" | "REFUNDED" | "FAILED" | "MANUAL_PENDING";
   refundId?: string;
   refundCompletedAt?: string;
   shippingCost: number;
@@ -317,20 +332,57 @@ export const orderApi = createApi({
       invalidatesTags: ["Order"],
     }),
 
-    requestOrderReturn: builder.mutation<OrderResponse, { id: string; message: string }>({
-      query: ({ id, message }) => ({
+    requestOrderReturn: builder.mutation<
+      OrderResponse,
+      {
+        id: string;
+        message: string;
+        type?: "RETURN" | "EXCHANGE";
+        sourcePosterId?: string;
+        quantity?: number;
+        replacementPosterId?: string;
+      }
+    >({
+      query: ({ id, ...body }) => ({
         url: `/orders/${id}/return-request`,
         method: "POST",
-        body: { message },
+        body,
       }),
       invalidatesTags: ["Order"],
     }),
 
-    resolveOrderReturn: builder.mutation<OrderResponse, { id: string; decision: "ACCEPT" | "REJECT" }>({
-      query: ({ id, decision }) => ({
+    resolveOrderReturn: builder.mutation<
+      OrderResponse,
+      { id: string; decision: "ACCEPT" | "REJECT"; reason?: string }
+    >({
+      query: ({ id, decision, reason }) => ({
         url: `/orders/admin/${id}/return-request`,
         method: "PATCH",
-        body: { decision },
+        body: { decision, reason },
+      }),
+      invalidatesTags: ["Order"],
+    }),
+
+    completeOrderReturn: builder.mutation<OrderResponse, string>({
+      query: (id) => ({
+        url: `/orders/admin/${id}/return-request/receive`,
+        method: "PATCH",
+      }),
+      invalidatesTags: ["Order"],
+    }),
+
+    confirmManualReturnRefund: builder.mutation<OrderResponse, string>({
+      query: (id) => ({
+        url: `/orders/admin/${id}/return-request/manual-refund`,
+        method: "PATCH",
+      }),
+      invalidatesTags: ["Order"],
+    }),
+
+    completeOrderExchange: builder.mutation<OrderResponse, string>({
+      query: (id) => ({
+        url: `/orders/admin/${id}/exchange/complete`,
+        method: "PATCH",
       }),
       invalidatesTags: ["Order"],
     }),
@@ -361,5 +413,8 @@ export const {
   useRefundCancelledOrderMutation,
   useRequestOrderReturnMutation,
   useResolveOrderReturnMutation,
+  useCompleteOrderReturnMutation,
+  useConfirmManualReturnRefundMutation,
+  useCompleteOrderExchangeMutation,
   useGetOrderByIdQuery,
 } = orderApi;
