@@ -21,6 +21,9 @@
       "@poster-parlor-api/inventory": ["./libs/inventory/src/index.ts"],
       "@poster-parlor-api/order": ["./libs/orders/src/index.ts"],
       "@poster-parlor-api/models": ["./libs/models/src/index.ts"],
+      "@poster-parlor-api/models/return-request-schema": [
+        "./libs/models/src/schema/return-request.schema.ts"
+      ],
       "@poster-parlor-api/config": ["./libs/config/src/index.ts"],
       "@poster-parlor-api/logger": ["./libs/logger/src/index.ts"],
       "@poster-parlor-api/admin": ["./libs/admin/src/index.ts"],

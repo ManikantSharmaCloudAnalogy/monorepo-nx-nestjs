@@ -1,5 +1,5 @@
 import { model, Schema } from 'mongoose';
-import { OrderReturnRequestSchema } from '../../../models/src/schema/return-request.schema';
+import { OrderReturnRequestSchema } from '@poster-parlor-api/models/return-request-schema';
 
 describe('OrderSchema return request', () => {
   const TestOrderModel = model(
