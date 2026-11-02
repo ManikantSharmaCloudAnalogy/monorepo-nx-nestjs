@@ -21,6 +21,10 @@ export class PaymentService {
     return this.config.paymentConfig.razorpayKeyId;
   }
 
+  isTestMode(): boolean {
+    return this.getKeyId().startsWith('rzp_test_');
+  }
+
   async createOrder(dto: CreatePaymentOrderDto): Promise<Orders.RazorpayOrder> {
     try {
       const options = {

@@ -11,10 +11,30 @@ jest.mock('@poster-parlor-api/models', () => ({
     DELIVERED: 'DELIVERED',
     CANCELLED: 'CANCELLED',
     CANCELLED_REFUNDED: 'CANCELLED_REFUNDED',
+    RETURN_REQUESTED: 'RETURN_REQUESTED',
+    RETURNED: 'RETURNED',
   },
   OrderTrackingEventType: {
     STATUS: 'STATUS',
     UPDATE: 'UPDATE',
+  },
+  ReturnRequestType: {
+    RETURN: 'RETURN',
+    EXCHANGE: 'EXCHANGE',
+  },
+  ReturnRequestStatus: {
+    REQUESTED: 'REQUESTED',
+    APPROVED: 'APPROVED',
+    REFUNDING: 'REFUNDING',
+    MANUAL_REFUND_PENDING: 'MANUAL_REFUND_PENDING',
+    REJECTED: 'REJECTED',
+    REFUNDED: 'REFUNDED',
+    EXCHANGE_PROCESSING: 'EXCHANGE_PROCESSING',
+    EXCHANGED: 'EXCHANGED',
+  },
+  ReturnRequestDecision: {
+    ACCEPT: 'ACCEPT',
+    REJECT: 'REJECT',
   },
   OrderRefundStatus: {
     PROCESSING: 'PROCESSING',
@@ -29,6 +49,7 @@ jest.mock('./payment.service', () => ({
 }));
 
 import { OrderService } from './order.service';
+import { ReturnRequestType } from '@poster-parlor-api/models';
 
 describe('OrderService.validateOrderItems', () => {
   const posterId = '507f1f77bcf86cd799439011';
@@ -960,5 +981,401 @@ describe('OrderService customer cancellation', () => {
     );
     expect(posterModel.updateOne).not.toHaveBeenCalled();
     expect(orderModel.findOneAndUpdate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('OrderService return and exchange requests', () => {
+  const orderId = '507f1f77bcf86cd799439011';
+  const userId = '507f1f77bcf86cd799439012';
+  const posterId = '507f1f77bcf86cd799439013';
+
+  const createService = (
+    orderOverrides: Record<string, unknown> = {},
+    options: { testMode?: boolean; updateMany?: jest.Mock } = {},
+  ) => {
+    const order = {
+      _id: orderId,
+      customer: { userId },
+      status: 'DELIVERED',
+      isPaid: true,
+      paymentDetails: {
+        method: 'ONLINE',
+        transactionId: 'payment-reference',
+      },
+      totalPrice: 299,
+      items: [{ posterId, quantity: 2, price: 299 }],
+      trackingEvents: [
+        {
+          type: 'STATUS',
+          status: 'DELIVERED',
+          timestamp: new Date(Date.now() - 60_000),
+        },
+      ],
+      ...orderOverrides,
+    };
+    const orderModel = {
+      findById: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue(order),
+      }),
+      findOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue(order),
+      }),
+      findOneAndUpdate: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue(order),
+      }),
+      updateOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+      }),
+      updateMany:
+        options.updateMany ??
+        jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({ modifiedCount: 0 }),
+        }),
+    };
+    const posterModel = {
+      findById: jest.fn().mockReturnValue({
+        lean: () => ({
+          exec: jest.fn().mockResolvedValue({
+            _id: '507f1f77bcf86cd799439014',
+            price: 299,
+            stock: 5,
+            isAvailable: true,
+          }),
+        }),
+      }),
+      updateOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+      }),
+      exists: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue(null),
+      }),
+    };
+    const paymentService = {
+      isTestMode: jest.fn().mockReturnValue(options.testMode ?? false),
+      refundPayment: jest.fn().mockResolvedValue({ id: 'real-refund-id' }),
+    };
+    const service = new OrderService(
+      orderModel as unknown as ConstructorParameters<typeof OrderService>[0],
+      posterModel as unknown as ConstructorParameters<typeof OrderService>[1],
+      {} as ConstructorParameters<typeof OrderService>[2],
+      paymentService as unknown as ConstructorParameters<typeof OrderService>[3],
+    );
+    return { service, order, orderModel, posterModel, paymentService };
+  };
+
+  it('creates a return request only for the owning customer and atomically claims the delivered order', async () => {
+    const { service, orderModel } = createService();
+
+    await service.requestReturn(orderId, userId, '  Damaged print  ');
+
+    expect(orderModel.findOneAndUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        _id: orderId,
+        status: 'DELIVERED',
+      }),
+      expect.objectContaining({
+        $set: expect.objectContaining({
+          status: 'RETURN_REQUESTED',
+          returnRequest: expect.objectContaining({
+            message: 'Damaged print',
+            type: 'RETURN',
+            status: 'REQUESTED',
+          }),
+        }),
+      }),
+      expect.objectContaining({ new: true, runValidators: true }),
+    );
+  });
+
+  it('rejects a return after the seven-day window', async () => {
+    const { service, orderModel } = createService({
+      trackingEvents: [
+        {
+          type: 'STATUS',
+          status: 'DELIVERED',
+          timestamp: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000),
+        },
+      ],
+    });
+
+    await expect(
+      service.requestReturn(orderId, userId, 'Too late'),
+    ).rejects.toThrow('7-day return and exchange window has expired');
+    expect(orderModel.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('rejects exchanges for a different-price replacement', async () => {
+    const { service, orderModel, posterModel } = createService();
+    posterModel.findById.mockReturnValue({
+      lean: () => ({
+        exec: jest.fn().mockResolvedValue({
+          _id: '507f1f77bcf86cd799439014',
+          price: 350,
+          stock: 5,
+          isAvailable: true,
+        }),
+      }),
+    });
+
+    await expect(
+      service.requestReturn(
+        orderId,
+        userId,
+        'Exchange requested',
+        ReturnRequestType.EXCHANGE,
+        posterId,
+        1,
+        '507f1f77bcf86cd799439014',
+      ),
+    ).rejects.toThrow('same unit price');
+    expect(orderModel.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('completes an approved exchange with atomic stock adjustments and a replacement shipment state', async () => {
+    const replacementPosterId = '507f1f77bcf86cd799439014';
+    const approvedExchange = {
+      _id: orderId,
+      status: 'RETURN_REQUESTED',
+      items: [{ posterId, quantity: 2, price: 299 }],
+      returnRequest: {
+        type: 'EXCHANGE',
+        status: 'APPROVED',
+        sourcePosterId: posterId,
+        replacementPosterId,
+        quantity: 1,
+      },
+    };
+    const { service, orderModel, posterModel } = createService(approvedExchange);
+    const processingExchange = {
+      ...approvedExchange,
+      returnRequest: { ...approvedExchange.returnRequest, status: 'EXCHANGE_PROCESSING' },
+    };
+    const appliedExchange = {
+      ...processingExchange,
+      items: [
+        { posterId, quantity: 1, price: 299 },
+        { posterId: replacementPosterId, quantity: 1, price: 299 },
+      ],
+      returnRequest: { ...processingExchange.returnRequest, exchangeApplied: true },
+    };
+    const completedExchange = {
+      ...appliedExchange,
+      status: 'PROCESSING',
+      returnRequest: { ...appliedExchange.returnRequest, status: 'EXCHANGED' },
+    };
+    orderModel.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(approvedExchange),
+    });
+    orderModel.findOneAndUpdate
+      .mockReturnValueOnce({ exec: jest.fn().mockResolvedValue(processingExchange) })
+      .mockReturnValueOnce({ exec: jest.fn().mockResolvedValue(appliedExchange) })
+      .mockReturnValueOnce({ exec: jest.fn().mockResolvedValue(completedExchange) });
+    posterModel.findById.mockImplementation((id) => ({
+      lean: () => ({
+        exec: jest.fn().mockResolvedValue({
+          _id: id,
+          price: 299,
+          stock: 5,
+          isAvailable: true,
+        }),
+      }),
+    }));
+
+    const result = await service.completeExchangeRequest(orderId);
+
+    expect(result.status).toBe('PROCESSING');
+    expect(result.items).toEqual([
+      { posterId, quantity: 1, price: 299 },
+      { posterId: replacementPosterId, quantity: 1, price: 299 },
+    ]);
+    expect(posterModel.updateOne).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ _id: replacementPosterId, stock: { $gte: 1 } }),
+      expect.objectContaining({ $inc: { stock: -1 } }),
+    );
+    expect(posterModel.updateOne).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ _id: posterId }),
+      expect.objectContaining({ $inc: { stock: 1 } }),
+    );
+  });
+
+  it('releases an exchange approval when replacement inventory is no longer available', async () => {
+    const replacementPosterId = '507f1f77bcf86cd799439014';
+    const approvedExchange = {
+      _id: orderId,
+      status: 'RETURN_REQUESTED',
+      items: [{ posterId, quantity: 1, price: 299 }],
+      returnRequest: {
+        type: 'EXCHANGE',
+        status: 'APPROVED',
+        sourcePosterId: posterId,
+        replacementPosterId,
+        quantity: 1,
+      },
+    };
+    const { service, orderModel, posterModel } = createService(approvedExchange);
+    orderModel.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(approvedExchange),
+    });
+    orderModel.findOneAndUpdate.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({
+        ...approvedExchange,
+        returnRequest: {
+          ...approvedExchange.returnRequest,
+          status: 'EXCHANGE_PROCESSING',
+        },
+      }),
+    });
+    posterModel.updateOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ matchedCount: 0 }),
+    });
+    posterModel.exists.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(null),
+    });
+
+    await expect(service.completeExchangeRequest(orderId)).rejects.toThrow(
+      'Replacement stock is no longer available',
+    );
+    expect(orderModel.updateOne).toHaveBeenCalledWith(
+      expect.objectContaining({ _id: orderId }),
+      { $set: { 'returnRequest.status': 'APPROVED' } },
+    );
+  });
+
+  it('keeps test-mode return refunds processing for a persisted 15-second delay', async () => {
+    const approvedReturn = {
+      _id: orderId,
+      customer: { userId },
+      status: 'RETURN_REQUESTED',
+      isPaid: true,
+      paymentDetails: { method: 'ONLINE', transactionId: 'test-payment-id' },
+      totalPrice: 299,
+      items: [{ posterId, quantity: 2, price: 299 }],
+      returnRequest: { type: 'RETURN', status: 'APPROVED' },
+    };
+    const { service, orderModel, posterModel, paymentService } = createService(
+      approvedReturn,
+      { testMode: true },
+    );
+    const lockedReturn = {
+      ...approvedReturn,
+      returnRequest: { type: 'RETURN', status: 'REFUNDING' },
+    };
+    orderModel.findById.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(approvedReturn),
+    });
+    orderModel.findOneAndUpdate.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(lockedReturn),
+    });
+    const startedAt = Date.now();
+
+    await service.completeReturnRequest(orderId);
+
+    const update = orderModel.findOneAndUpdate.mock.calls[0][1] as {
+      $set: { refundScheduledAt: Date; refundStatus: string };
+    };
+    expect(update.$set.refundStatus).toBe('PROCESSING');
+    expect(update.$set.refundScheduledAt.getTime()).toBeGreaterThanOrEqual(
+      startedAt + 15_000,
+    );
+    expect(update.$set.refundScheduledAt.getTime()).toBeLessThanOrEqual(
+      Date.now() + 15_000,
+    );
+    expect(paymentService.refundPayment).not.toHaveBeenCalled();
+    expect(posterModel.updateOne).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts COD return refund processing for 15 seconds after admin confirmation', async () => {
+    const codReturn = {
+      _id: orderId,
+      status: 'RETURN_REQUESTED',
+      isPaid: true,
+      paymentDetails: { method: 'COD' },
+      returnRequest: {
+        type: 'RETURN',
+        status: 'MANUAL_REFUND_PENDING',
+      },
+    };
+    const { service, orderModel } = createService(codReturn);
+    const startedAt = Date.now();
+
+    await service.confirmManualReturnRefund(orderId);
+
+    const [filter, update] = orderModel.findOneAndUpdate.mock.calls[0] as [
+      Record<string, unknown>,
+      { $set: { refundScheduledAt: Date; refundStatus: string; 'returnRequest.status': string } },
+    ];
+    expect(filter).toEqual(
+      expect.objectContaining({
+        _id: orderId,
+        status: 'RETURN_REQUESTED',
+        'returnRequest.type': 'RETURN',
+        'returnRequest.status': 'MANUAL_REFUND_PENDING',
+        'paymentDetails.method': 'COD',
+        isPaid: true,
+      }),
+    );
+    expect(update.$set.refundStatus).toBe('PROCESSING');
+    expect(update.$set['returnRequest.status']).toBe('REFUNDING');
+    expect(update.$set.refundScheduledAt.getTime()).toBeGreaterThanOrEqual(
+      startedAt + 15_000,
+    );
+    expect(update.$set.refundScheduledAt.getTime()).toBeLessThanOrEqual(
+      Date.now() + 15_000,
+    );
+  });
+
+  it('recovers scheduled refunds after service startup', () => {
+    const updateMany = jest.fn().mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ modifiedCount: 0 }),
+    });
+    const { service } = createService({}, { updateMany });
+
+    service.onModuleInit();
+    service.onModuleDestroy();
+
+    expect(updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        'returnRequest.status': 'REFUNDING',
+        refundStatus: 'PROCESSING',
+        refundScheduledAt: { $lte: expect.any(Date) },
+      }),
+      expect.objectContaining({
+        $set: expect.objectContaining({
+          status: 'RETURNED',
+          'returnRequest.status': 'REFUNDED',
+          refundStatus: 'REFUNDED',
+        }),
+      }),
+    );
+  });
+
+  it('does not complete a scheduled test refund before 15 seconds, then completes it automatically', async () => {
+    jest.useFakeTimers();
+    try {
+      const startedAt = Date.now();
+      const dueAt = startedAt + 15_000;
+      let completed = false;
+      const updateMany = jest.fn().mockImplementation((filter) => ({
+        exec: async () => {
+          if (filter.refundScheduledAt.$lte.getTime() >= dueAt) {
+            completed = true;
+          }
+          return { modifiedCount: completed ? 1 : 0 };
+        },
+      }));
+      const { service } = createService({}, { updateMany });
+
+      service.onModuleInit();
+      await jest.advanceTimersByTimeAsync(14_999);
+      expect(completed).toBe(false);
+
+      await jest.advanceTimersByTimeAsync(1);
+      expect(completed).toBe(true);
+      service.onModuleDestroy();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

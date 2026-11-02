@@ -1,5 +1,15 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
+import {
+  OrderReturnRequest,
+  OrderReturnRequestSchema,
+} from './return-request.schema';
+
+export {
+  OrderReturnRequest,
+  ReturnRequestStatus,
+  ReturnRequestType,
+} from './return-request.schema';
 
 export type OrderDocument = Order & Document;
 
@@ -18,21 +28,7 @@ export enum OrderRefundStatus {
   PROCESSING = 'PROCESSING',
   REFUNDED = 'REFUNDED',
   FAILED = 'FAILED',
-}
-
-export enum ReturnRequestStatus {
-  REQUESTED = 'REQUESTED',
-  REFUNDING = 'REFUNDING',
-  REJECTED = 'REJECTED',
-  REFUNDED = 'REFUNDED',
-}
-
-export interface OrderReturnRequest {
-  message: string;
-  status: ReturnRequestStatus;
-  requestedAt: Date;
-  resolvedAt?: Date;
-  refundId?: string;
+  MANUAL_PENDING = 'MANUAL_PENDING',
 }
 
 export enum OrderTrackingEventType {
@@ -177,6 +173,9 @@ export class Order {
   @Prop({ type: Date })
   refundCompletedAt?: Date;
 
+  @Prop({ type: Date, select: false })
+  refundScheduledAt?: Date;
+
   @Prop({ type: Boolean, default: false })
   cancelledByCustomer?: boolean;
 
@@ -204,15 +203,7 @@ export class Order {
   @Prop({ type: String })
   notes?: string;
 
-  @Prop({
-    type: {
-      message: { type: String, required: true },
-      status: { type: String, enum: ReturnRequestStatus, required: true },
-      requestedAt: { type: Date, required: true },
-      resolvedAt: { type: Date },
-      refundId: { type: String },
-    },
-  })
+  @Prop({ type: OrderReturnRequestSchema, required: false })
   returnRequest?: OrderReturnRequest;
 }
 
@@ -221,4 +212,5 @@ export const OrderSchema = SchemaFactory.createForClass(Order);
 OrderSchema.index({ 'customer.userId': 1, createdAt: -1 });
 OrderSchema.index({ status: 1, createdAt: -1 });
 OrderSchema.index({ 'paymentDetails.transactionId': 1 });
+OrderSchema.index({ 'returnRequest.status': 1, refundScheduledAt: 1 });
  
