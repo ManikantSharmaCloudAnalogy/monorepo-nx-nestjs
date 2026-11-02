@@ -880,7 +880,8 @@ public async confirmManualReturnRefund(orderId: string): Promise<OrderDocument> 
   if (!this.isValidObjectId(orderId)) {
     throw new BadRequestException('Invalid OrderId format');
   }
-  const refunded = await this.orderModel.findOneAndUpdate(
+  const scheduledAt = new Date(Date.now() + 15_000);
+  const processing = await this.orderModel.findOneAndUpdate(
     {
       _id: orderId,
       status: OrderStatus.RETURN_REQUESTED,
@@ -891,22 +892,19 @@ public async confirmManualReturnRefund(orderId: string): Promise<OrderDocument> 
     },
     {
       $set: {
-        status: OrderStatus.RETURNED,
-        isPaid: false,
-        refundStatus: OrderRefundStatus.REFUNDED,
-        refundCompletedAt: new Date(),
-        'returnRequest.status': ReturnRequestStatus.REFUNDED,
-        'returnRequest.resolvedAt': new Date(),
+        refundStatus: OrderRefundStatus.PROCESSING,
+        refundScheduledAt: scheduledAt,
+        'returnRequest.status': ReturnRequestStatus.REFUNDING,
       },
     },
     { new: true },
   ).exec();
-  if (!refunded) {
+  if (!processing) {
     throw new BadRequestException(
-      'Only a received, paid COD return awaiting manual payout can be completed',
+      'Only a received, paid COD return awaiting refund confirmation can be processed',
     );
   }
-  return refunded;
+  return processing;
 }
 
 public async completeExchangeRequest(orderId: string): Promise<OrderDocument> {

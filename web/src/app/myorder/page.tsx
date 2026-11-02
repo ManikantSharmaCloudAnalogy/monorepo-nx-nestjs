@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
 import {
   ArrowLeft,
@@ -470,14 +470,24 @@ function OrderCard({ order }: { order: OrderResponse }) {
   const [returnType, setReturnType] = useState<"RETURN" | "EXCHANGE">("RETURN");
   const [returnMessage, setReturnMessage] = useState("");
   const [sourcePosterId, setSourcePosterId] = useState(order.items[0]?.posterId ?? "");
-  const [exchangeQuantity, setExchangeQuantity] = useState(1);
+  const [exchangeQuantityInput, setExchangeQuantityInput] = useState("1");
   const [replacementSearch, setReplacementSearch] = useState("");
   const [replacementPosterId, setReplacementPosterId] = useState("");
   const [completedRefundTimestamp, setCompletedRefundTimestamp] = useState<string | null>(null);
   const [showOnlineRefundProcessing, setShowOnlineRefundProcessing] = useState(false);
   const [cancelDelayElapsed, setCancelDelayElapsed] = useState(false);
   const id = orderId(order);
-  const requestBadgeLabel = order.returnRequest?.type === "EXCHANGE" ? "Exchange requested" : "Return requested";
+  const requestBadgeLabel = order.returnRequest
+    ? order.returnRequest.type === "EXCHANGE"
+      ? order.returnRequest.status === "EXCHANGED"
+        ? "Exchange completed"
+        : "Exchange requested"
+      : order.returnRequest.status === "REFUNDED"
+        ? "Return refunded"
+        : order.returnRequest.status === "REFUNDING"
+          ? "Return refund processing"
+          : "Return requested"
+    : statusLabels[order.status];
   const itemCount = order.items.reduce((total, item) => total + item.quantity, 0);
   const subtotal = order.items.reduce(
     (total, item) => total + item.price * item.quantity,
@@ -489,10 +499,13 @@ function OrderCard({ order }: { order: OrderResponse }) {
     { skip: returnType !== "EXCHANGE" || replacementSearch.trim().length < 2 },
   );
   const sourceItem = order.items.find((item) => item.posterId === sourcePosterId);
+  const exchangeQuantity = Number(exchangeQuantityInput);
   const eligibleReplacementOptions = replacementOptions.filter(
     (poster) =>
       poster._id !== sourcePosterId &&
       poster.isAvailable !== false &&
+      Number.isInteger(exchangeQuantity) &&
+      exchangeQuantity >= 1 &&
       poster.stock >= exchangeQuantity &&
       sourceItem !== undefined &&
       Math.abs(poster.price - sourceItem.price) <= 0.01,
@@ -512,7 +525,8 @@ function OrderCard({ order }: { order: OrderResponse }) {
     (showOnlineRefundProcessing &&
       order.status === "CANCELLED" &&
       order.paymentDetails.method === "ONLINE") ||
-    (order.refundStatus === "REFUNDED" &&
+    (order.status === "CANCELLED" &&
+      order.refundStatus === "REFUNDED" &&
       refundCompletedAt !== undefined &&
       completedRefundTimestamp !== refundCompletedAt);
   const paymentStatus = showRefundProcessing
@@ -583,6 +597,16 @@ function OrderCard({ order }: { order: OrderResponse }) {
 
   const submitReturnRequest = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (
+      returnType === "EXCHANGE" &&
+      (!Number.isInteger(exchangeQuantity) ||
+        exchangeQuantity < 1 ||
+        exchangeQuantity > (sourceItem?.quantity ?? 0))
+    ) {
+      toast.error("Quantity must be between 1 and the purchased quantity.");
+      return;
+    }
+
     try {
       await requestOrderReturn({
         id,
@@ -619,7 +643,7 @@ function OrderCard({ order }: { order: OrderResponse }) {
         <span
           className={`inline-flex min-h-7 items-center rounded-full px-3 text-xs font-semibold ${statusStyles[order.status]}`}
         >
-          {order.returnRequest ? requestBadgeLabel : statusLabels[order.status]}
+          {requestBadgeLabel}
         </span>
       </div>
 
@@ -638,7 +662,7 @@ function OrderCard({ order }: { order: OrderResponse }) {
             <p className="mt-1 text-muted-foreground">Approved. The store will confirm receipt and inspection before completing it.</p>
           )}
           {order.returnRequest.status === "MANUAL_REFUND_PENDING" && (
-            <p className="mt-1 text-amber-700">Return received. Your COD refund is awaiting manual payout confirmation.</p>
+            <p className="mt-1 text-amber-700">Return received. Your refund is awaiting confirmation.</p>
           )}
           {order.returnRequest.status === "REFUNDING" && (
             <p className="mt-1 text-amber-700">Your refund is processing.</p>
@@ -722,7 +746,7 @@ function OrderCard({ order }: { order: OrderResponse }) {
                     onChange={(event) => setReturnType(event.target.value as "RETURN" | "EXCHANGE")}
                     className="mt-1 min-h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
                   >
-                    <option value="RETURN">Return and refund</option>
+                    <option value="RETURN">Return an item</option>
                     <option value="EXCHANGE">Exchange an item</option>
                   </select>
                 </label>
@@ -734,7 +758,7 @@ function OrderCard({ order }: { order: OrderResponse }) {
                         value={sourcePosterId}
                         onChange={(event) => {
                           setSourcePosterId(event.target.value);
-                          setExchangeQuantity(1);
+                          setExchangeQuantityInput("1");
                           setReplacementPosterId("");
                         }}
                         className="mt-1 min-h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
@@ -753,10 +777,21 @@ function OrderCard({ order }: { order: OrderResponse }) {
                         min={1}
                         max={sourceItem?.quantity ?? 1}
                         step={1}
-                        value={exchangeQuantity}
+                        required
+                        value={exchangeQuantityInput}
                         onChange={(event) => {
-                          setExchangeQuantity(Number(event.target.value));
+                          setExchangeQuantityInput(event.target.value);
                           setReplacementPosterId("");
+                        }}
+                        onBlur={() => {
+                          const maxQuantity = sourceItem?.quantity ?? 1;
+                          const parsedQuantity = Number(exchangeQuantityInput);
+                          const quantity = Number.isFinite(parsedQuantity)
+                            ? Math.floor(parsedQuantity)
+                            : 1;
+                          setExchangeQuantityInput(
+                            String(Math.min(maxQuantity, Math.max(1, quantity))),
+                          );
                         }}
                         className="mt-1 min-h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
                       />
@@ -920,7 +955,10 @@ export default function MyOrder() {
 }
 
 function OrdersHistory() {
-  const { data: user, isLoading: checkingUser } = useGetCurrentUserQuery();
+  const isHydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const { data: user, isLoading: checkingUser } = useGetCurrentUserQuery(undefined, {
+    skip: !isHydrated,
+  });
   const [page, setPage] = useState(1);
   const {
     data,
@@ -928,7 +966,10 @@ function OrdersHistory() {
     isFetching,
     isError,
     refetch,
-  } = useGetOrdersQuery({ page, limit: PAGE_SIZE }, { skip: !user, pollingInterval: 5_000 });
+  } = useGetOrdersQuery(
+    { page, limit: PAGE_SIZE },
+    { skip: !isHydrated || !user, pollingInterval: 5_000 },
+  );
 
   return (
     <main className="min-h-[calc(100vh-4rem)] flex-1 bg-background text-foreground">
@@ -952,7 +993,7 @@ function OrdersHistory() {
         </div>
 
         <section className="mt-6" aria-live="polite">
-          {checkingUser ? (
+          {!isHydrated || checkingUser ? (
             <OrdersLoading />
           ) : !user ? (
             <div className="flex flex-col items-center px-5 py-16 text-center">

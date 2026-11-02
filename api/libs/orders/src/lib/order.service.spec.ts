@@ -1286,6 +1286,46 @@ describe('OrderService return and exchange requests', () => {
     expect(posterModel.updateOne).toHaveBeenCalledTimes(1);
   });
 
+  it('starts COD return refund processing for 15 seconds after admin confirmation', async () => {
+    const codReturn = {
+      _id: orderId,
+      status: 'RETURN_REQUESTED',
+      isPaid: true,
+      paymentDetails: { method: 'COD' },
+      returnRequest: {
+        type: 'RETURN',
+        status: 'MANUAL_REFUND_PENDING',
+      },
+    };
+    const { service, orderModel } = createService(codReturn);
+    const startedAt = Date.now();
+
+    await service.confirmManualReturnRefund(orderId);
+
+    const [filter, update] = orderModel.findOneAndUpdate.mock.calls[0] as [
+      Record<string, unknown>,
+      { $set: { refundScheduledAt: Date; refundStatus: string; 'returnRequest.status': string } },
+    ];
+    expect(filter).toEqual(
+      expect.objectContaining({
+        _id: orderId,
+        status: 'RETURN_REQUESTED',
+        'returnRequest.type': 'RETURN',
+        'returnRequest.status': 'MANUAL_REFUND_PENDING',
+        'paymentDetails.method': 'COD',
+        isPaid: true,
+      }),
+    );
+    expect(update.$set.refundStatus).toBe('PROCESSING');
+    expect(update.$set['returnRequest.status']).toBe('REFUNDING');
+    expect(update.$set.refundScheduledAt.getTime()).toBeGreaterThanOrEqual(
+      startedAt + 15_000,
+    );
+    expect(update.$set.refundScheduledAt.getTime()).toBeLessThanOrEqual(
+      Date.now() + 15_000,
+    );
+  });
+
   it('recovers scheduled refunds after service startup', () => {
     const updateMany = jest.fn().mockReturnValue({
       exec: jest.fn().mockResolvedValue({ modifiedCount: 0 }),

@@ -468,7 +468,7 @@ function OrderCard({
             <p className="mt-1 text-xs text-rose-700">Refund failed. Retry it or contact the payment provider.</p>
           )}
           {order.refundStatus === "MANUAL_PENDING" && (
-            <p className="mt-1 text-xs text-amber-700">COD refund is waiting for manual payout confirmation.</p>
+            <p className="mt-1 text-xs text-amber-700">COD refund is awaiting confirmation.</p>
           )}
           <ul className="mt-3 space-y-1 text-xs text-zinc-600">
             {order.items.map((item, index) => (
@@ -1091,14 +1091,11 @@ function AdminOrdersContent() {
                     )
                   }
                   onConfirmManualReturn={(id) => {
-                    if (!window.confirm("Confirm that the COD refund has actually been paid to the customer?")) {
-                      return;
-                    }
                     void runOrderAction(
                       id,
                       confirmManualReturnRefund,
-                      "COD refund marked as paid.",
-                      "COD refund could not be confirmed.",
+                      "COD refund processing started.",
+                      "COD refund processing could not be started.",
                     );
                   }}
                   onCompleteExchange={(id) =>

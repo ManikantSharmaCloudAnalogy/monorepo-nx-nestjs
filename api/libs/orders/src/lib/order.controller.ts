@@ -276,7 +276,7 @@ export class OrderController {
     @Auth(UserRole.ADMIN)
     async confirmManualReturnRefund(@Param('id') orderId: string) {
         const order = await this.orderService.confirmManualReturnRefund(orderId);
-        return HttpResponse.success(order, 'Manual return refund confirmed');
+        return HttpResponse.success(order, 'Return refund processing started');
     }
 
     @Patch('admin/:id/exchange/complete')
