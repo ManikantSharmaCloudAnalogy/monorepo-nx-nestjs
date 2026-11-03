@@ -51,6 +51,15 @@ jest.mock('./payment.service', () => ({
 import { OrderService } from './order.service';
 import { ReturnRequestType } from '@poster-parlor-api/models';
 
+const updateResult = (matchedCount: number) => ({
+  exec: jest.fn().mockResolvedValue({ matchedCount }),
+});
+
+const createTransactionSession = () => ({
+  withTransaction: jest.fn(async (callback: () => Promise<void>) => callback()),
+  endSession: jest.fn().mockResolvedValue(undefined),
+});
+
 describe('OrderService.validateOrderItems', () => {
   const posterId = '507f1f77bcf86cd799439011';
 
@@ -118,7 +127,12 @@ describe('OrderService.createOrder delivery timing', () => {
     async (method, expectedIsPaid, transactionId) => {
       jest.useFakeTimers();
       try {
+        const session = createTransactionSession();
         class FakeOrderModel {
+          static db = {
+            startSession: jest.fn().mockResolvedValue(session),
+          };
+
           status!: string;
           isPaid!: boolean;
           paymentDetails!: { method: string };
@@ -145,6 +159,7 @@ describe('OrderService.createOrder delivery timing', () => {
             }),
           }),
           findByIdAndUpdate: jest.fn().mockResolvedValue(undefined),
+          updateOne: jest.fn().mockReturnValue(updateResult(1)),
         };
         const userModel = {
           findById: jest.fn().mockResolvedValue({
@@ -191,11 +206,172 @@ describe('OrderService.createOrder delivery timing', () => {
         expect(order.status).toBe('PENDING');
         expect(order.isPaid).toBe(expectedIsPaid);
         expect(order.paymentDetails.method).toBe(method);
+        expect(session.withTransaction).toHaveBeenCalledTimes(1);
+        expect(session.endSession).toHaveBeenCalledTimes(1);
       } finally {
         jest.useRealTimers();
       }
     },
   );
+});
+
+describe('OrderService.createOrder stock reservation', () => {
+  const firstPosterId = '507f1f77bcf86cd799439012';
+  const secondPosterId = '507f1f77bcf86cd799439013';
+  const userId = '507f1f77bcf86cd799439011';
+
+  const createOrderInput = (items: { posterId: string; quantity: number }[]) => ({
+    userId,
+    customer: {
+      name: 'Customer',
+      email: 'customer@example.com',
+      phone: '+919999999999',
+    },
+    items: items.map((item) => ({ ...item, price: 100 })),
+    shippingAddress: {
+      addressLine1: '1 Main Street',
+      city: 'Mumbai',
+      state: 'Maharashtra',
+      postalCode: '400001',
+      country: 'India',
+    },
+    paymentDetails: {
+      method: 'COD',
+      amount: (() => {
+        const subtotal =
+          100 * items.reduce((sum, item) => sum + item.quantity, 0);
+        return subtotal + (subtotal >= 250 ? 0 : 50) + Math.round(subtotal * 0.18);
+      })(),
+      currency: 'INR',
+    },
+  });
+
+  const createPosterQuery = (posterId: string) => ({
+    lean: () => ({
+      exec: async () => ({
+        _id: posterId,
+        title: `Poster ${posterId}`,
+        price: 100,
+        isAvailable: true,
+        stock: 5,
+      }),
+    }),
+  });
+
+  it('reserves stock with an atomic availability and quantity condition', async () => {
+    const session = createTransactionSession();
+    class FakeOrderModel {
+      static db = {
+        startSession: jest.fn().mockResolvedValue(session),
+      };
+
+      async save() {
+        return this;
+      }
+    }
+    const posterModel = {
+      findById: jest.fn().mockReturnValue(createPosterQuery(firstPosterId)),
+      updateOne: jest.fn().mockReturnValue(updateResult(1)),
+    };
+    const service = new OrderService(
+      FakeOrderModel as unknown as ConstructorParameters<typeof OrderService>[0],
+      posterModel as unknown as ConstructorParameters<typeof OrderService>[1],
+      { findById: jest.fn().mockResolvedValue({ name: 'Customer', email: 'customer@example.com' }) } as unknown as ConstructorParameters<typeof OrderService>[2],
+      {} as ConstructorParameters<typeof OrderService>[3],
+    );
+
+    await service.createOrder(createOrderInput([{ posterId: firstPosterId, quantity: 2 }]));
+
+    expect(posterModel.updateOne).toHaveBeenCalledWith(
+      {
+        _id: firstPosterId,
+        isAvailable: { $ne: false },
+        stock: { $gte: 2 },
+      },
+      { $inc: { stock: -2 } },
+      { session },
+    );
+    expect(session.withTransaction).toHaveBeenCalledTimes(1);
+    expect(session.endSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborts all reservations when a later item cannot be reserved', async () => {
+    let orderSaved = false;
+    const session = createTransactionSession();
+    class FakeOrderModel {
+      static db = {
+        startSession: jest.fn().mockResolvedValue(session),
+      };
+
+      async save() {
+        orderSaved = true;
+        return this;
+      }
+    }
+    const posterModel = {
+      findById: jest
+        .fn()
+        .mockReturnValueOnce(createPosterQuery(firstPosterId))
+        .mockReturnValueOnce(createPosterQuery(secondPosterId)),
+      updateOne: jest
+        .fn()
+        .mockReturnValueOnce(updateResult(1))
+        .mockReturnValueOnce(updateResult(0)),
+    };
+    const service = new OrderService(
+      FakeOrderModel as unknown as ConstructorParameters<typeof OrderService>[0],
+      posterModel as unknown as ConstructorParameters<typeof OrderService>[1],
+      { findById: jest.fn().mockResolvedValue({ name: 'Customer', email: 'customer@example.com' }) } as unknown as ConstructorParameters<typeof OrderService>[2],
+      {} as ConstructorParameters<typeof OrderService>[3],
+    );
+
+    await expect(
+      service.createOrder(
+        createOrderInput([
+          { posterId: firstPosterId, quantity: 2 },
+          { posterId: secondPosterId, quantity: 1 },
+        ]),
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(posterModel.updateOne).toHaveBeenCalledTimes(2);
+    expect(orderSaved).toBe(false);
+    expect(session.withTransaction).toHaveBeenCalledTimes(1);
+    expect(session.endSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborts the stock reservation if saving the order fails', async () => {
+    const session = createTransactionSession();
+    class FakeOrderModel {
+      static db = {
+        startSession: jest.fn().mockResolvedValue(session),
+      };
+
+      async save() {
+        throw new Error('database unavailable');
+      }
+    }
+    const posterModel = {
+      findById: jest.fn().mockReturnValue(createPosterQuery(firstPosterId)),
+      updateOne: jest
+        .fn()
+        .mockReturnValueOnce(updateResult(1)),
+    };
+    const service = new OrderService(
+      FakeOrderModel as unknown as ConstructorParameters<typeof OrderService>[0],
+      posterModel as unknown as ConstructorParameters<typeof OrderService>[1],
+      { findById: jest.fn().mockResolvedValue({ name: 'Customer', email: 'customer@example.com' }) } as unknown as ConstructorParameters<typeof OrderService>[2],
+      {} as ConstructorParameters<typeof OrderService>[3],
+    );
+
+    await expect(
+      service.createOrder(createOrderInput([{ posterId: firstPosterId, quantity: 2 }])),
+    ).rejects.toThrow('database unavailable');
+
+    expect(posterModel.updateOne).toHaveBeenCalledTimes(1);
+    expect(session.withTransaction).toHaveBeenCalledTimes(1);
+    expect(session.endSession).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('OrderService.getOrderByUserId', () => {
@@ -991,7 +1167,11 @@ describe('OrderService return and exchange requests', () => {
 
   const createService = (
     orderOverrides: Record<string, unknown> = {},
-    options: { testMode?: boolean; updateMany?: jest.Mock } = {},
+    options: {
+      testMode?: boolean;
+      updateMany?: jest.Mock;
+      backfillPaymentIds?: jest.Mock;
+    } = {},
   ) => {
     const order = {
       _id: orderId,
@@ -1014,6 +1194,12 @@ describe('OrderService return and exchange requests', () => {
       ...orderOverrides,
     };
     const orderModel = {
+      collection: {
+        createIndex: jest.fn().mockResolvedValue('uniq_order_payment_idempotency'),
+        updateMany:
+          options.backfillPaymentIds ??
+          jest.fn().mockResolvedValue({ modifiedCount: 0 }),
+      },
       findById: jest.fn().mockReturnValue({
         exec: jest.fn().mockResolvedValue(order),
       }),
@@ -1326,13 +1512,13 @@ describe('OrderService return and exchange requests', () => {
     );
   });
 
-  it('recovers scheduled refunds after service startup', () => {
+  it('recovers scheduled refunds after service startup', async () => {
     const updateMany = jest.fn().mockReturnValue({
       exec: jest.fn().mockResolvedValue({ modifiedCount: 0 }),
     });
     const { service } = createService({}, { updateMany });
 
-    service.onModuleInit();
+    await service.onModuleInit();
     service.onModuleDestroy();
 
     expect(updateMany).toHaveBeenCalledWith(
@@ -1351,6 +1537,29 @@ describe('OrderService return and exchange requests', () => {
     );
   });
 
+  it('backfills payment idempotency keys through the native collection pipeline', async () => {
+    const backfillPaymentIds = jest.fn().mockResolvedValue({ modifiedCount: 1 });
+    const { service } = createService({}, { backfillPaymentIds });
+
+    await service.onModuleInit();
+    service.onModuleDestroy();
+
+    expect(backfillPaymentIds).toHaveBeenCalledWith(
+      {
+        paymentIdempotencyKey: { $exists: false },
+        'paymentDetails.method': 'ONLINE',
+        'paymentDetails.transactionId': { $type: 'string', $ne: '' },
+      },
+      [
+        {
+          $set: {
+            paymentIdempotencyKey: '$paymentDetails.transactionId',
+          },
+        },
+      ],
+    );
+  });
+
   it('does not complete a scheduled test refund before 15 seconds, then completes it automatically', async () => {
     jest.useFakeTimers();
     try {
@@ -1359,7 +1568,10 @@ describe('OrderService return and exchange requests', () => {
       let completed = false;
       const updateMany = jest.fn().mockImplementation((filter) => ({
         exec: async () => {
-          if (filter.refundScheduledAt.$lte.getTime() >= dueAt) {
+          if (
+            filter.refundScheduledAt?.$lte &&
+            filter.refundScheduledAt.$lte.getTime() >= dueAt
+          ) {
             completed = true;
           }
           return { modifiedCount: completed ? 1 : 0 };
@@ -1367,7 +1579,7 @@ describe('OrderService return and exchange requests', () => {
       }));
       const { service } = createService({}, { updateMany });
 
-      service.onModuleInit();
+      await service.onModuleInit();
       await jest.advanceTimersByTimeAsync(14_999);
       expect(completed).toBe(false);
 

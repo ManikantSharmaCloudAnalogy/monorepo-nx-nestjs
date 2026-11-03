@@ -9,6 +9,8 @@ import {
   updateQuantity as updateQuantityAction,
 } from "@/store/slices/cart.slice";
 
+export const OPEN_CART_EVENT = "poster-parlor:open-cart";
+
 /** Cart state and actions for cart UI and product components. */
 export function useCart() {
   const dispatch = useDispatch();
@@ -16,15 +18,16 @@ export function useCart() {
     (state: RootState) => state.cart,
   );
 
-  const addToCart = (item: CartItem) => {
+  const addToCart = (item: CartItem): boolean => {
     const existingItem = items.find((cartItem) => cartItem.posterId === item.posterId);
     if (existingItem && existingItem.quantity >= existingItem.stock) {
       toast.error(`Cannot add more of ${existingItem.title}. Stock limit reached.`);
-      return;
+      return false;
     }
 
     dispatch(addToCartAction(item));
     toast.success(`${item.title} has been added to your cart.`);
+    return true;
   };
 
   const removeFromCart = (id: string) => {

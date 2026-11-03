@@ -1,7 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useState, type FormEvent } from "react";
+import {
+  Suspense,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -54,6 +59,10 @@ const emptyCheckoutForm: CheckoutForm = {
   postalCode: "",
   notes: "",
 };
+
+const subscribeToMount = () => () => undefined;
+const getClientMountSnapshot = () => true;
+const getServerMountSnapshot = () => false;
 
 type RazorpayResponse = {
   razorpay_order_id: string;
@@ -151,6 +160,11 @@ export default function CheckoutPage() {
 function CheckoutContent() {
   const { items, subtotal, incrementQuantity, decrementQuantity, removeFromCart, clearCart } = useCart();
   const { data: user, isLoading: checkingUser } = useGetCurrentUserQuery();
+  const hasMounted = useSyncExternalStore(
+    subscribeToMount,
+    getClientMountSnapshot,
+    getServerMountSnapshot,
+  );
   const [createOrder, { isLoading: creatingOrder }] = useCreateOrderMutation();
   const [initiatePayment, { isLoading: startingPayment }] = useInitiatePaymentMutation();
   const [verifyPayment, { isLoading: verifyingPayment }] = useVerifyPaymentMutation();
@@ -318,7 +332,7 @@ function CheckoutContent() {
     }
   };
 
-  if (checkingUser) {
+  if (!hasMounted || checkingUser) {
     return <main className="flex min-h-[calc(100vh-4rem)] flex-1 items-center justify-center bg-background text-muted-foreground">Loading checkout…</main>;
   }
 

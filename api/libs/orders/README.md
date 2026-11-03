@@ -1,5 +1,12 @@
 # Orders
 
+## Checkout stock safety
+
+- Order creation reserves every poster's stock and writes the order in one MongoDB transaction. The database must be a replica set; the root Docker Compose configuration initializes a single-node `rs0` replica set automatically.
+- When running the API against an external or locally installed MongoDB, configure a replica set and include its name in `DB_URL` (for example, `?replicaSet=rs0`). A standalone MongoDB server cannot provide this guarantee.
+- Online payment verification is idempotent by payment ID. The API ensures a unique sparse index for this key at startup. If MongoDB reports an uncertain transaction commit, retry the same verified payment callback; do not make a second payment.
+- If an order definitively fails after payment verification, the controller attempts a refund. If refund processing also fails, the response includes the payment ID for support follow-up.
+
 ## Return and exchange flow
 
 - Customers can request a return or exchange for a delivered order within 7 days of its recorded delivery event. The API checks order ownership, delivery time, active cases, item quantity, replacement availability, and price.

@@ -1,0 +1,142 @@
+import { BadRequestException, Logger } from '@nestjs/common';
+jest.mock('@poster-parlor-api/auth', () => ({
+  Auth: () => () => undefined,
+  CurrentUser: () => () => undefined,
+}));
+jest.mock('@poster-parlor-api/models', () => ({
+  UserRole: { ADMIN: 'ADMIN' },
+  ReturnRequestDecision: { ACCEPT: 'ACCEPT' },
+}));
+jest.mock('@poster-parlor-api/utils', () => ({
+  HttpResponse: { success: (data: unknown) => data },
+}));
+jest.mock('./payment.service', () => ({
+  PaymentService: class PaymentService {},
+}));
+jest.mock('./order.service', () => ({
+  OrderService: class OrderService {},
+}));
+
+import { OrderController } from './order.controller';
+
+describe('OrderController.verifyPaymentAndCreateOrder', () => {
+  const paymentId = 'payment-reference';
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  const createController = (
+    orderError: Error,
+    refundError?: Error,
+  ) => {
+    const orderService = {
+      findOrderByPaymentId: jest.fn().mockResolvedValue(null),
+      createOrder: jest.fn().mockRejectedValue(orderError),
+    };
+    const paymentService = {
+      verifyPaymentSignature: jest.fn().mockReturnValue({ isValid: true }),
+      refundPayment: refundError
+        ? jest.fn().mockRejectedValue(refundError)
+        : jest.fn().mockResolvedValue({ id: 'refund-reference' }),
+    };
+    return {
+      controller: new OrderController(
+        orderService as never,
+        paymentService as never,
+      ),
+      orderService,
+      paymentService,
+    };
+  };
+
+  const dto = {
+    razorpay_order_id: 'razorpay-order',
+    razorpay_payment_id: paymentId,
+    razorpay_signature: 'valid-signature',
+    customer: { name: 'Customer', email: 'customer@example.com' },
+    items: [{ posterId: '507f1f77bcf86cd799439012', quantity: 1 }],
+    shippingAddress: {
+      addressLine1: '1 Main Street',
+      city: 'Mumbai',
+      state: 'Maharashtra',
+      postalCode: '400001',
+      country: 'India',
+    },
+    totalPrice: 168,
+    shippingCost: 50,
+    taxAmount: 18,
+  };
+
+  it('refunds a verified payment when order creation fails', async () => {
+    const orderError = new BadRequestException('Stock changed');
+    const { controller, paymentService } = createController(orderError);
+
+    await expect(
+      controller.verifyPaymentAndCreateOrder(dto as never, { id: 'user-id' } as never),
+    ).rejects.toBe(orderError);
+
+    expect(paymentService.refundPayment).toHaveBeenCalledWith(paymentId, 168);
+  });
+
+  it('returns the existing order for a repeated verified payment callback', async () => {
+    const existingOrder = { id: 'existing-order' };
+    const { controller, orderService, paymentService } = createController(
+      new Error('must not create another order'),
+    );
+    orderService.findOrderByPaymentId.mockResolvedValue(existingOrder);
+
+    await expect(
+      controller.verifyPaymentAndCreateOrder(dto as never, { id: 'user-id' } as never),
+    ).resolves.toBe(existingOrder);
+
+    expect(orderService.createOrder).not.toHaveBeenCalled();
+    expect(paymentService.refundPayment).not.toHaveBeenCalled();
+  });
+
+  it('returns the committed order instead of refunding after a duplicate retry', async () => {
+    const existingOrder = { id: 'committed-order' };
+    const { controller, orderService, paymentService } = createController(
+      new Error('duplicate payment idempotency key'),
+    );
+    orderService.findOrderByPaymentId
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(existingOrder);
+
+    await expect(
+      controller.verifyPaymentAndCreateOrder(dto as never, { id: 'user-id' } as never),
+    ).resolves.toBe(existingOrder);
+
+    expect(paymentService.refundPayment).not.toHaveBeenCalled();
+  });
+
+  it('does not refund when MongoDB reports an unknown transaction commit result', async () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const unknownCommitError = Object.assign(
+      new Error('commit result unknown'),
+      { hasErrorLabel: (label: string) => label === 'UnknownTransactionCommitResult' },
+    );
+    const { controller, paymentService } = createController(unknownCommitError);
+
+    await expect(
+      controller.verifyPaymentAndCreateOrder(dto as never, { id: 'user-id' } as never),
+    ).rejects.toThrow('do not pay again');
+
+    expect(paymentService.refundPayment).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a support message if automatic refund fails', async () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const { controller, paymentService } = createController(
+      new BadRequestException('Stock changed'),
+      new Error('gateway unavailable'),
+    );
+
+    await expect(
+      controller.verifyPaymentAndCreateOrder(dto as never, { id: 'user-id' } as never),
+    ).rejects.toThrow(
+      `Payment was received but the order could not be completed and the automatic refund failed. Contact support with payment ID ${paymentId}.`,
+    );
+    expect(paymentService.refundPayment).toHaveBeenCalledWith(paymentId, 168);
+  });
+});

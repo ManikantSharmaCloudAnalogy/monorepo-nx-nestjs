@@ -43,7 +43,25 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     private readonly paymentService: PaymentService,
   ) {}
 
-  onModuleInit(): void {
+  async onModuleInit(): Promise<void> {
+    await this.orderModel.collection.updateMany(
+      {
+        paymentIdempotencyKey: { $exists: false },
+        'paymentDetails.method': 'ONLINE',
+        'paymentDetails.transactionId': { $type: 'string', $ne: '' },
+      },
+      [
+        {
+          $set: {
+            paymentIdempotencyKey: '$paymentDetails.transactionId',
+          },
+        },
+      ],
+    );
+    await this.orderModel.collection.createIndex(
+      { paymentIdempotencyKey: 1 },
+      { unique: true, sparse: true, name: 'uniq_order_payment_idempotency' },
+    );
     this.refundCompletionTimer = setInterval(() => {
       void this.completeDueTestRefunds();
     }, 1_000);
@@ -138,6 +156,22 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     }
     return { validatedItems, subtotal };
   }
+
+  async findOrderByPaymentId(
+    paymentId: string,
+    userId: string,
+  ): Promise<OrderDocument | null> {
+    const order = await this.orderModel
+      .findOne({ paymentIdempotencyKey: paymentId })
+      .exec();
+    if (order && order.customer?.userId?.toString() !== userId) {
+      throw new BadRequestException(
+        'Payment is already associated with a different customer',
+      );
+    }
+    return order;
+  }
+
 public async createOrder(
   orderDetail: CreateOrderDto,
   paymentInfo?: { razorpayPaymentId?: string; razorpayOrderId?: string },
@@ -191,28 +225,67 @@ public async createOrder(
         postalCode: orderDetail.shippingAddress.postalCode,
         country: orderDetail.shippingAddress.country,
       };
-      const order = new this.orderModel({
+      const orderData = {
         customer: customerInfo,
         items: validatedItems,
         shippingAddress,
         paymentDetails,
+        ...(orderDetail.paymentDetails.method !== 'COD' && transactionId
+          ? { paymentIdempotencyKey: transactionId }
+          : {}),
         status: OrderStatus.PENDING,
         isPaid: orderDetail.paymentDetails.method !== 'COD',
         shippingCost,
         taxAmount,
         totalPrice,
         notes: orderDetail.notes,
-      });
-const saveOrder= await order.save();
-if(!saveOrder){
-  throw new BadRequestException('failed to create Order');
-}
-for (const item of validatedItems){
-  await this.posterModel.findByIdAndUpdate(item.posterId,{
-    $inc:{stock:-item.quantity},
-  });
-}
-return saveOrder;
+      };
+      const quantitiesByPoster = new Map<string, number>();
+      for (const item of validatedItems) {
+        const posterId = item.posterId;
+        quantitiesByPoster.set(
+          posterId,
+          (quantitiesByPoster.get(posterId) ?? 0) + item.quantity,
+        );
+      }
+
+      const session = await this.orderModel.db.startSession();
+      let savedOrder: OrderDocument | null = null;
+      try {
+        await session.withTransaction(async () => {
+          for (const [posterId, quantity] of quantitiesByPoster) {
+            const reservation = await this.posterModel
+              .updateOne(
+                {
+                  _id: posterId,
+                  isAvailable: { $ne: false },
+                  stock: { $gte: quantity },
+                },
+                { $inc: { stock: -quantity } },
+                { session },
+              )
+              .exec();
+
+            if (reservation.matchedCount !== 1) {
+              throw new BadRequestException(
+                'Poster stock changed while placing your order. Please review your cart and try again.',
+              );
+            }
+          }
+
+          const order = new this.orderModel(orderData);
+          savedOrder = await order.save({ session });
+          if (!savedOrder) {
+            throw new BadRequestException('failed to create Order');
+          }
+        });
+        if (!savedOrder) {
+          throw new BadRequestException('failed to create Order');
+        }
+        return savedOrder;
+      } finally {
+        await session.endSession();
+      }
 }
 
 public async getAllOrders(page = 1, limit = 10): Promise<PaginatedOrdersResponse<OrderDocument>> {

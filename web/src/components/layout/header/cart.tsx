@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { OPEN_CART_EVENT } from "@/features/cart/use-cart";
 import {
   Sheet,
   SheetClose,
@@ -124,6 +125,12 @@ export default function Cart() {
     previousTotalItems.current = totalItems;
     hasSeenHydration.current = true;
   }, [hasHydrated, totalItems]);
+
+  useEffect(() => {
+    const openCart = () => setOpen(true);
+    window.addEventListener(OPEN_CART_EVENT, openCart);
+    return () => window.removeEventListener(OPEN_CART_EVENT, openCart);
+  }, []);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
