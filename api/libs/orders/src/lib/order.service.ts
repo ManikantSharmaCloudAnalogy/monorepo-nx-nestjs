@@ -43,7 +43,25 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     private readonly paymentService: PaymentService,
   ) {}
 
-  onModuleInit(): void {
+  async onModuleInit(): Promise<void> {
+    await this.orderModel.collection.updateMany(
+      {
+        paymentIdempotencyKey: { $exists: false },
+        'paymentDetails.method': 'ONLINE',
+        'paymentDetails.transactionId': { $type: 'string', $ne: '' },
+      },
+      [
+        {
+          $set: {
+            paymentIdempotencyKey: '$paymentDetails.transactionId',
+          },
+        },
+      ],
+    );
+    await this.orderModel.collection.createIndex(
+      { paymentIdempotencyKey: 1 },
+      { unique: true, sparse: true, name: 'uniq_order_payment_idempotency' },
+    );
     this.refundCompletionTimer = setInterval(() => {
       void this.completeDueTestRefunds();
     }, 1_000);
@@ -138,10 +156,49 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     }
     return { validatedItems, subtotal };
   }
+
+  async findOrderByPaymentId(
+    paymentId: string,
+    userId: string,
+  ): Promise<OrderDocument | null> {
+    const order = await this.orderModel
+      .findOne({ paymentIdempotencyKey: paymentId })
+      .exec();
+    if (order && order.customer?.userId?.toString() !== userId) {
+      throw new BadRequestException(
+        'Payment is already associated with a different customer',
+      );
+    }
+    return order;
+  }
+
 public async createOrder(
   orderDetail: CreateOrderDto,
-  paymentInfo?: { razorpayPaymentId?: string; razorpayOrderId?: string },
+  paymentInfo?: { razorpayPaymentId: string; razorpayOrderId: string },
 ): Promise<OrderDocument> {
+    const paymentMethod = orderDetail.paymentDetails?.method;
+    if (paymentMethod !== 'COD' && paymentMethod !== 'ONLINE') {
+      throw new BadRequestException('Unsupported payment method');
+    }
+    if (
+      paymentMethod === 'ONLINE' &&
+      (!paymentInfo?.razorpayPaymentId?.trim() ||
+        !paymentInfo.razorpayOrderId?.trim())
+    ) {
+      throw new BadRequestException(
+        'Online orders require verified payment details',
+      );
+    }
+    if (
+      paymentMethod === 'ONLINE' &&
+      orderDetail.paymentDetails.transactionId &&
+      orderDetail.paymentDetails.transactionId !==
+        paymentInfo?.razorpayPaymentId
+    ) {
+      throw new BadRequestException(
+        'Payment transaction ID does not match the verified payment',
+      );
+    }
     if (
       (orderDetail.userId && !this.isValidObjectId(orderDetail.userId)) ||
       orderDetail.items?.some((item) => !this.isValidObjectId(item.posterId))
@@ -176,10 +233,12 @@ public async createOrder(
         throw new BadRequestException('payment amount mismatch');
       }
       const transactionId =
-        paymentInfo?.razorpayPaymentId || orderDetail.paymentDetails.transactionId;
+        paymentMethod === 'ONLINE'
+          ? paymentInfo?.razorpayPaymentId
+          : undefined;
       const paymentDetails = {
         ...orderDetail.paymentDetails,
-        ...(transactionId ? { transactionId } : {}),
+        transactionId,
       };
       const shippingAddress = {
         street: [
@@ -191,28 +250,67 @@ public async createOrder(
         postalCode: orderDetail.shippingAddress.postalCode,
         country: orderDetail.shippingAddress.country,
       };
-      const order = new this.orderModel({
+      const orderData = {
         customer: customerInfo,
         items: validatedItems,
         shippingAddress,
         paymentDetails,
+        ...(paymentMethod === 'ONLINE' && transactionId
+          ? { paymentIdempotencyKey: transactionId }
+          : {}),
         status: OrderStatus.PENDING,
-        isPaid: orderDetail.paymentDetails.method !== 'COD',
+        isPaid: paymentMethod === 'ONLINE',
         shippingCost,
         taxAmount,
         totalPrice,
         notes: orderDetail.notes,
-      });
-const saveOrder= await order.save();
-if(!saveOrder){
-  throw new BadRequestException('failed to create Order');
-}
-for (const item of validatedItems){
-  await this.posterModel.findByIdAndUpdate(item.posterId,{
-    $inc:{stock:-item.quantity},
-  });
-}
-return saveOrder;
+      };
+      const quantitiesByPoster = new Map<string, number>();
+      for (const item of validatedItems) {
+        const posterId = item.posterId;
+        quantitiesByPoster.set(
+          posterId,
+          (quantitiesByPoster.get(posterId) ?? 0) + item.quantity,
+        );
+      }
+
+      const session = await this.orderModel.db.startSession();
+      let savedOrder: OrderDocument | null = null;
+      try {
+        await session.withTransaction(async () => {
+          for (const [posterId, quantity] of quantitiesByPoster) {
+            const reservation = await this.posterModel
+              .updateOne(
+                {
+                  _id: posterId,
+                  isAvailable: { $ne: false },
+                  stock: { $gte: quantity },
+                },
+                { $inc: { stock: -quantity } },
+                { session },
+              )
+              .exec();
+
+            if (reservation.matchedCount !== 1) {
+              throw new BadRequestException(
+                'Poster stock changed while placing your order. Please review your cart and try again.',
+              );
+            }
+          }
+
+          const order = new this.orderModel(orderData);
+          savedOrder = await order.save({ session });
+          if (!savedOrder) {
+            throw new BadRequestException('failed to create Order');
+          }
+        });
+        if (!savedOrder) {
+          throw new BadRequestException('failed to create Order');
+        }
+        return savedOrder;
+      } finally {
+        await session.endSession();
+      }
 }
 
 public async getAllOrders(page = 1, limit = 10): Promise<PaginatedOrdersResponse<OrderDocument>> {
@@ -721,14 +819,31 @@ public async resolveReturnRequest(
   }
 
   const approved = decision === ReturnRequestDecision.ACCEPT;
-  const allowedStatuses = approved
-    ? [ReturnRequestStatus.REQUESTED]
-    : [ReturnRequestStatus.REQUESTED, ReturnRequestStatus.APPROVED];
+  const requestFilter = approved
+    ? {
+        $or: [
+          { 'returnRequest.status': ReturnRequestStatus.REQUESTED },
+          {
+            'returnRequest.type': ReturnRequestType.EXCHANGE,
+            'returnRequest.status': {
+              $in: [
+                ReturnRequestStatus.APPROVED,
+                ReturnRequestStatus.EXCHANGE_PROCESSING,
+              ],
+            },
+          },
+        ],
+      }
+    : {
+        'returnRequest.status': {
+          $in: [ReturnRequestStatus.REQUESTED, ReturnRequestStatus.APPROVED],
+        },
+      };
   const resolved = await this.orderModel.findOneAndUpdate(
     {
       _id: orderId,
       status: OrderStatus.RETURN_REQUESTED,
-      'returnRequest.status': { $in: allowedStatuses },
+      ...requestFilter,
     },
     {
       $set: approved
@@ -752,6 +867,12 @@ public async resolveReturnRequest(
         ? 'No pending return or exchange request exists for this order'
         : 'Return or exchange request is already being processed or was resolved',
     );
+  }
+  if (
+    approved &&
+    resolved.returnRequest?.type === ReturnRequestType.EXCHANGE
+  ) {
+    return this.completeExchangeRequest(orderId);
   }
   return resolved;
 }

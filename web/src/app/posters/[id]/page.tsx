@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import PosterCard from "@/components/ui/posterCard";
 import { useCart } from "@/features/cart/use-cart";
+import WishlistButton from "@/components/wishlist/wishlist-button";
 import {
   useGetInventoryItemByIdQuery,
   useGetAllInventoryQuery,
@@ -242,9 +243,12 @@ function PosterDetails({ posterId }: { posterId: string }) {
               </div>
               <p className="pb-3 text-sm text-muted-foreground">Total: <strong className="text-base text-foreground">{formatPrice(poster.price * quantity)}</strong></p>
             </div>
-            <button type="button" onClick={addPosterToCart} disabled={!inStock} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
-              <ShoppingCart className="size-4" />{inStock ? "Add to Cart" : "Out of Stock"}
-            </button>
+            <div className="mt-5 flex gap-3">
+              <button type="button" onClick={addPosterToCart} disabled={!inStock} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
+                <ShoppingCart className="size-4" />{inStock ? "Add to Cart" : "Out of Stock"}
+              </button>
+              <WishlistButton posterId={poster._id ?? poster.id ?? posterId} posterTitle={poster.title} showLabel />
+            </div>
 
             <div className="mt-5 grid grid-cols-3 gap-2 rounded-lg border border-border bg-card p-4 text-center">
               <div className="flex flex-col items-center gap-2"><Truck className="size-6" /><span className="text-xs font-semibold">Free Shipping</span><span className="text-[11px] text-muted-foreground">On orders over ₹250</span></div>

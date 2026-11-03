@@ -2,10 +2,18 @@
 
 import { useEffect } from "react";
 import { store } from "@/store/slices";
-import { hydrateCart, syncCartItem } from "@/store/slices/cart.slice";
+import {
+  hydrateCart,
+  setCartItemAvailabilityIssue,
+  syncCartItem,
+} from "@/store/slices/cart.slice";
 import { inventoryApi } from "@/store/api/inventory.api";
 import type { CartItem } from "@/types/header-types";
 import { Provider } from "react-redux";
+import {
+  getCartAvailabilityIssue,
+  isInventoryNotFoundError,
+} from "@/features/cart/cart-availability";
 
 const isCartItem = (item: unknown): item is CartItem => {
   if (!item || typeof item !== "object") return false;
@@ -58,9 +66,20 @@ export function ReduxProvider({ children }: { children: React.ReactNode }) {
               imageUrl: poster.images?.[0]?.url,
               dimensions: poster.dimensions,
               material: poster.material,
+              availabilityIssue: getCartAvailabilityIssue(
+                poster,
+                item.quantity,
+              ),
             }));
-          } catch {
-            // Keep saved cart data if the inventory service is temporarily unavailable.
+          } catch (error) {
+            if (isInventoryNotFoundError(error)) {
+              store.dispatch(
+                setCartItemAvailabilityIssue({
+                  posterId,
+                  issue: "This poster no longer exists. Remove it to continue.",
+                }),
+              );
+            }
           }
         }));
       } finally {

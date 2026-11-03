@@ -3,6 +3,7 @@ import {
     Body,
     Controller,
     Get,
+    Logger,
     Param,
     Patch,
     Post,
@@ -12,10 +13,12 @@ import { Auth, AuthenticatedUser, CurrentUser } from '@poster-parlor-api/auth';
 import {
     CreateOrderDto,
     InitiatePaymentDto,
+    OrderDocument,
     VerifyPaymentAndCreateOrderDto,
     CreateReturnRequestDto,
     ResolveReturnRequestDto,
     ReturnRequestDecision,
+    ReturnRequestType,
     UpdateOrderTrackingDto,
     OrderMilestoneTrackingDto,
     MarkOrderDeliveredDto,
@@ -27,6 +30,8 @@ import { PaymentService } from './payment.service';
 
 @Controller('orders')
 export class OrderController {
+    private readonly logger = new Logger(OrderController.name);
+
     constructor(
         private readonly orderService: OrderService,
         private readonly paymentService: PaymentService,
@@ -116,6 +121,17 @@ export class OrderController {
             );
     }
 
+        const existingOrder = await this.orderService.findOrderByPaymentId(
+            dto.razorpay_payment_id,
+            user.id,
+        );
+        if (existingOrder) {
+            return HttpResponse.success(
+                existingOrder,
+                'Payment was already processed for this order',
+            );
+        }
+
         const orderData: CreateOrderDto = {
             userId: user.id,
             customer: dto.customer,
@@ -133,10 +149,71 @@ export class OrderController {
             notes: dto.notes,
         };
 
-        const order = await this.orderService.createOrder(orderData, {
-            razorpayPaymentId: dto.razorpay_payment_id,
-            razorpayOrderId: dto.razorpay_order_id,
-        });
+        let order: OrderDocument;
+        try {
+            order = await this.orderService.createOrder(orderData, {
+                razorpayPaymentId: dto.razorpay_payment_id,
+                razorpayOrderId: dto.razorpay_order_id,
+            });
+        } catch (orderError) {
+            let existingOrder: OrderDocument | null;
+            try {
+                existingOrder = await this.orderService.findOrderByPaymentId(
+                    dto.razorpay_payment_id,
+                    user.id,
+                );
+            } catch (lookupError) {
+                this.logger.error(
+                    `Could not determine whether payment ${dto.razorpay_payment_id} already has an order`,
+                    lookupError instanceof Error
+                        ? lookupError.stack
+                        : String(lookupError),
+                );
+                throw new BadRequestException(
+                    `Payment was verified, but order status could not be confirmed. Contact support with payment ID ${dto.razorpay_payment_id}.`,
+                );
+            }
+            if (existingOrder) {
+                return HttpResponse.success(
+                    existingOrder,
+                    'Payment was already processed for this order',
+                );
+            }
+            if (
+                typeof orderError === 'object' &&
+                orderError !== null &&
+                'hasErrorLabel' in orderError &&
+                typeof orderError.hasErrorLabel === 'function' &&
+                orderError.hasErrorLabel('UnknownTransactionCommitResult')
+            ) {
+                this.logger.error(
+                    `Transaction outcome is unknown for payment ${dto.razorpay_payment_id}`,
+                    orderError instanceof Error
+                        ? orderError.stack
+                        : String(orderError),
+                );
+                throw new BadRequestException(
+                    `Payment was verified, but the order result is still being confirmed. Retry with payment ID ${dto.razorpay_payment_id}; do not pay again.`,
+                );
+            }
+            try {
+                await this.paymentService.refundPayment(
+                    dto.razorpay_payment_id,
+                    dto.totalPrice,
+                );
+            } catch (refundError) {
+                this.logger.error(
+                    `Order creation failed and payment refund failed for payment ${dto.razorpay_payment_id}`,
+                    refundError instanceof Error
+                        ? refundError.stack
+                        : String(refundError),
+                );
+                throw new BadRequestException(
+                    `Payment was received but the order could not be completed and the automatic refund failed. Contact support with payment ID ${dto.razorpay_payment_id}.`,
+                );
+            }
+            throw orderError;
+        }
 
         return HttpResponse.success(order, 'Payment verified and order created');
     }
@@ -147,6 +224,11 @@ export class OrderController {
         @Body() orderDetail: CreateOrderDto,
         @CurrentUser() user: AuthenticatedUser,
     ) {
+        if (orderDetail.paymentDetails.method !== 'COD') {
+            throw new BadRequestException(
+                'Online orders must be created through payment verification',
+            );
+        }
         orderDetail.userId = user.id;
         const order = await this.orderService.createOrder(orderDetail);
         return HttpResponse.success(order, 'Order created successfully');
@@ -262,7 +344,13 @@ export class OrderController {
             dto.decision as ReturnRequestDecision,
             dto.reason,
         );
-        return HttpResponse.success(order, dto.decision === ReturnRequestDecision.ACCEPT ? 'Return or exchange approved' : 'Return or exchange request rejected');
+        const message =
+            dto.decision === ReturnRequestDecision.ACCEPT
+                ? order.returnRequest?.type === ReturnRequestType.EXCHANGE
+                    ? 'Exchange accepted; replacement processing started'
+                    : 'Return request approved'
+                : 'Return or exchange request rejected';
+        return HttpResponse.success(order, message);
     }
 
     @Patch('admin/:id/return-request/receive')

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import type { InventoryItem } from "@/store/api/inventory.api";
+import WishlistButton from "@/components/wishlist/wishlist-button";
 
 const formatPrice = (price: number) =>
 	new Intl.NumberFormat("en-IN", {
@@ -19,7 +20,7 @@ export default function PosterCard({ poster }: { poster: InventoryItem }) {
 	// const inStock = poster.stock > 0 && poster.isAvailable !== false;
 
 	return (
-		<article className="group min-w-0">
+		<article className="group relative min-w-0">
 			<Link
 				href={detailsHref}
 				aria-label={`View details for ${poster.title}`}
@@ -53,6 +54,9 @@ export default function PosterCard({ poster }: { poster: InventoryItem }) {
 					</span>
 				</span>
 			</Link>
+			<div className="absolute right-3 top-3 z-10">
+				<WishlistButton posterId={posterId} posterTitle={poster.title} />
+			</div>
 
 			<div className="flex min-w-0 items-center justify-between gap-2 px-1 pt-3">
 				<Link href={detailsHref} className="min-w-0 truncate text-sm font-medium text-zinc-900 hover:text-blue-700" title={poster.title}>

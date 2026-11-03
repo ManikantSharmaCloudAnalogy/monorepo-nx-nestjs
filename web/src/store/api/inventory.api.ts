@@ -21,6 +21,7 @@ export interface InventoryItem {
   dimensions?: string;
   tags?: string[];
   isAvailable?: boolean;
+  isPublished?: boolean;
   images: InventoryImage[];
   createdAt?: string;
   updatedAt?: string;

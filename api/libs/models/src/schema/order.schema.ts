@@ -173,6 +173,9 @@ export class Order {
   @Prop({ type: Date })
   refundCompletedAt?: Date;
 
+  @Prop({ type: String })
+  paymentIdempotencyKey?: string;
+
   @Prop({ type: Date, select: false })
   refundScheduledAt?: Date;
 
@@ -212,5 +215,9 @@ export const OrderSchema = SchemaFactory.createForClass(Order);
 OrderSchema.index({ 'customer.userId': 1, createdAt: -1 });
 OrderSchema.index({ status: 1, createdAt: -1 });
 OrderSchema.index({ 'paymentDetails.transactionId': 1 });
+OrderSchema.index(
+  { paymentIdempotencyKey: 1 },
+  { unique: true, sparse: true, name: 'uniq_order_payment_idempotency' },
+);
 OrderSchema.index({ 'returnRequest.status': 1, refundScheduledAt: 1 });
  
