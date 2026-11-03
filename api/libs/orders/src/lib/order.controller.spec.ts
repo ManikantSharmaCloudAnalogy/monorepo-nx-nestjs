@@ -70,13 +70,26 @@ describe('OrderController.verifyPaymentAndCreateOrder', () => {
 
   it('refunds a verified payment when order creation fails', async () => {
     const orderError = new BadRequestException('Stock changed');
-    const { controller, paymentService } = createController(orderError);
+    const { controller, paymentService, orderService } =
+      createController(orderError);
 
     await expect(
       controller.verifyPaymentAndCreateOrder(dto as never, { id: 'user-id' } as never),
     ).rejects.toBe(orderError);
 
     expect(paymentService.refundPayment).toHaveBeenCalledWith(paymentId, 168);
+    expect(orderService.createOrder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paymentDetails: expect.objectContaining({
+          method: 'ONLINE',
+          transactionId: paymentId,
+        }),
+      }),
+      {
+        razorpayPaymentId: paymentId,
+        razorpayOrderId: 'razorpay-order',
+      },
+    );
   });
 
   it('returns the existing order for a repeated verified payment callback', async () => {
@@ -138,5 +151,41 @@ describe('OrderController.verifyPaymentAndCreateOrder', () => {
       `Payment was received but the order could not be completed and the automatic refund failed. Contact support with payment ID ${paymentId}.`,
     );
     expect(paymentService.refundPayment).toHaveBeenCalledWith(paymentId, 168);
+  });
+});
+
+describe('OrderController.createOrder', () => {
+  it('rejects non-COD orders without calling the order service', async () => {
+    const orderService = { createOrder: jest.fn() };
+    const controller = new OrderController(orderService as never, {} as never);
+
+    await expect(
+      controller.createOrder(
+        { paymentDetails: { method: 'ONLINE' } } as never,
+        { id: 'user-id' } as never,
+      ),
+    ).rejects.toThrow(
+      'Online orders must be created through payment verification',
+    );
+
+    expect(orderService.createOrder).not.toHaveBeenCalled();
+  });
+
+  it('continues to create COD orders normally', async () => {
+    const createdOrder = { id: 'cod-order' };
+    const orderService = {
+      createOrder: jest.fn().mockResolvedValue(createdOrder),
+    };
+    const controller = new OrderController(orderService as never, {} as never);
+    const orderDetails = {
+      paymentDetails: { method: 'COD' },
+    };
+
+    await expect(
+      controller.createOrder(orderDetails as never, { id: 'user-id' } as never),
+    ).resolves.toBe(createdOrder);
+
+    expect(orderDetails).toHaveProperty('userId', 'user-id');
+    expect(orderService.createOrder).toHaveBeenCalledWith(orderDetails);
   });
 });

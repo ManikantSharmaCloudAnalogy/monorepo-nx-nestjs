@@ -178,7 +178,7 @@ describe('OrderService.createOrder delivery timing', () => {
           {} as ConstructorParameters<typeof OrderService>[3],
         );
 
-        const order = await service.createOrder({
+        const orderInput = {
           userId,
           customer: {
             name: 'Customer',
@@ -199,7 +199,16 @@ describe('OrderService.createOrder delivery timing', () => {
             currency: 'INR',
             ...(transactionId ? { transactionId } : {}),
           },
-        });
+        };
+        const order = await service.createOrder(
+          orderInput,
+          method === 'ONLINE'
+            ? {
+                razorpayPaymentId: 'payment-reference',
+                razorpayOrderId: 'razorpay-order-reference',
+              }
+            : undefined,
+        );
 
         expect(jest.getTimerCount()).toBe(0);
         await jest.runOnlyPendingTimersAsync();
@@ -293,6 +302,40 @@ describe('OrderService.createOrder stock reservation', () => {
     );
     expect(session.withTransaction).toHaveBeenCalledTimes(1);
     expect(session.endSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects an online order without verified payment before reserving stock', async () => {
+    const startSession = jest.fn();
+    class FakeOrderModel {
+      static db = { startSession };
+    }
+    const posterModel = {
+      findById: jest.fn().mockReturnValue(createPosterQuery(firstPosterId)),
+      updateOne: jest.fn().mockReturnValue(updateResult(1)),
+    };
+    const service = new OrderService(
+      FakeOrderModel as unknown as ConstructorParameters<typeof OrderService>[0],
+      posterModel as unknown as ConstructorParameters<typeof OrderService>[1],
+      { findById: jest.fn() } as unknown as ConstructorParameters<typeof OrderService>[2],
+      {} as ConstructorParameters<typeof OrderService>[3],
+    );
+    const orderInput = {
+      ...createOrderInput([{ posterId: firstPosterId, quantity: 1 }]),
+      paymentDetails: {
+        method: 'ONLINE',
+        amount: 168,
+        currency: 'INR',
+        transactionId: 'forged-payment-reference',
+      },
+    };
+
+    await expect(service.createOrder(orderInput)).rejects.toThrow(
+      'Online orders require verified payment details',
+    );
+
+    expect(startSession).not.toHaveBeenCalled();
+    expect(posterModel.findById).not.toHaveBeenCalled();
+    expect(posterModel.updateOne).not.toHaveBeenCalled();
   });
 
   it('aborts all reservations when a later item cannot be reserved', async () => {

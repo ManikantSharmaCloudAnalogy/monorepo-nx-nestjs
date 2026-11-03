@@ -174,8 +174,31 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
 
 public async createOrder(
   orderDetail: CreateOrderDto,
-  paymentInfo?: { razorpayPaymentId?: string; razorpayOrderId?: string },
+  paymentInfo?: { razorpayPaymentId: string; razorpayOrderId: string },
 ): Promise<OrderDocument> {
+    const paymentMethod = orderDetail.paymentDetails?.method;
+    if (paymentMethod !== 'COD' && paymentMethod !== 'ONLINE') {
+      throw new BadRequestException('Unsupported payment method');
+    }
+    if (
+      paymentMethod === 'ONLINE' &&
+      (!paymentInfo?.razorpayPaymentId?.trim() ||
+        !paymentInfo.razorpayOrderId?.trim())
+    ) {
+      throw new BadRequestException(
+        'Online orders require verified payment details',
+      );
+    }
+    if (
+      paymentMethod === 'ONLINE' &&
+      orderDetail.paymentDetails.transactionId &&
+      orderDetail.paymentDetails.transactionId !==
+        paymentInfo?.razorpayPaymentId
+    ) {
+      throw new BadRequestException(
+        'Payment transaction ID does not match the verified payment',
+      );
+    }
     if (
       (orderDetail.userId && !this.isValidObjectId(orderDetail.userId)) ||
       orderDetail.items?.some((item) => !this.isValidObjectId(item.posterId))
@@ -210,10 +233,12 @@ public async createOrder(
         throw new BadRequestException('payment amount mismatch');
       }
       const transactionId =
-        paymentInfo?.razorpayPaymentId || orderDetail.paymentDetails.transactionId;
+        paymentMethod === 'ONLINE'
+          ? paymentInfo?.razorpayPaymentId
+          : undefined;
       const paymentDetails = {
         ...orderDetail.paymentDetails,
-        ...(transactionId ? { transactionId } : {}),
+        transactionId,
       };
       const shippingAddress = {
         street: [
@@ -230,11 +255,11 @@ public async createOrder(
         items: validatedItems,
         shippingAddress,
         paymentDetails,
-        ...(orderDetail.paymentDetails.method !== 'COD' && transactionId
+        ...(paymentMethod === 'ONLINE' && transactionId
           ? { paymentIdempotencyKey: transactionId }
           : {}),
         status: OrderStatus.PENDING,
-        isPaid: orderDetail.paymentDetails.method !== 'COD',
+        isPaid: paymentMethod === 'ONLINE',
         shippingCost,
         taxAmount,
         totalPrice,

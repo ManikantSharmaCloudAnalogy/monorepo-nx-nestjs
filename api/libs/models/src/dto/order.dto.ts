@@ -46,6 +46,7 @@ export class ShippingAddressDto {
 
 export class PaymentDetailsDto {
   @IsString()
+  @IsIn(['COD', 'ONLINE'])
   @IsNotEmpty()
   method!: string;
 

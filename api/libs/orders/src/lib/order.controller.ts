@@ -223,6 +223,11 @@ export class OrderController {
         @Body() orderDetail: CreateOrderDto,
         @CurrentUser() user: AuthenticatedUser,
     ) {
+        if (orderDetail.paymentDetails.method !== 'COD') {
+            throw new BadRequestException(
+                'Online orders must be created through payment verification',
+            );
+        }
         orderDetail.userId = user.id;
         const order = await this.orderService.createOrder(orderDetail);
         return HttpResponse.success(order, 'Order created successfully');
