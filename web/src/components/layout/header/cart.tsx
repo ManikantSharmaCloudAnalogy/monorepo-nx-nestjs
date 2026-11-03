@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OPEN_CART_EVENT } from "@/features/cart/use-cart";
+import { isCartItemUnavailable } from "@/features/cart/cart-availability";
 import {
   Sheet,
   SheetClose,
@@ -52,6 +53,11 @@ function CartItemCard({ item, onIncrement, onDecrement, onRemove }: CartItemCard
         <p className="mt-1 text-xs text-muted-foreground">
           {[item.dimensions, item.material].filter(Boolean).join(" · ") || "Poster"}
         </p>
+        {item.availabilityIssue && (
+          <p role="alert" className="mt-2 text-xs font-medium text-destructive">
+            {item.availabilityIssue}
+          </p>
+        )}
 
         <div className="mt-auto flex items-center justify-between gap-2 pt-3">
           <div className="flex items-center rounded-full border border-border">
@@ -116,6 +122,7 @@ export default function Cart() {
     removeFromCart,
     clearCart,
   } = useCart();
+  const hasUnavailableItems = items.some(isCartItemUnavailable);
   const previousTotalItems = useRef(totalItems);
   const hasSeenHydration = useRef(false);
 
@@ -197,13 +204,19 @@ export default function Cart() {
                 <span>Total</span>
                 <span>{formatPrice(subtotal)}</span>
               </div>
-              <Link
-                href="/checkout"
-                onClick={() => setOpen(false)}
-                className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-              >
-                Proceed to Checkout
-              </Link>
+              {hasUnavailableItems ? (
+                <Button type="button" className="w-full" disabled>
+                  Remove unavailable posters to continue
+                </Button>
+              ) : (
+                <Link
+                  href="/checkout"
+                  onClick={() => setOpen(false)}
+                  className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                >
+                  Proceed to Checkout
+                </Link>
+              )}
               <Button
                 type="button"
                 variant="ghost"

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import {
   Suspense,
+  useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type FormEvent,
@@ -158,7 +160,15 @@ export default function CheckoutPage() {
 }
 
 function CheckoutContent() {
-  const { items, subtotal, incrementQuantity, decrementQuantity, removeFromCart, clearCart } = useCart();
+  const {
+    items,
+    subtotal,
+    incrementQuantity,
+    decrementQuantity,
+    removeFromCart,
+    clearCart,
+    validateCartAvailability,
+  } = useCart();
   const { data: user, isLoading: checkingUser } = useGetCurrentUserQuery();
   const hasMounted = useSyncExternalStore(
     subscribeToMount,
@@ -172,8 +182,15 @@ function CheckoutContent() {
   const [storedForm, setForm] = useState<CheckoutForm>(emptyCheckoutForm);
   const [completedOrderId, setCompletedOrderId] = useState("");
   const [completedPaymentMethod, setCompletedPaymentMethod] = useState<PaymentMethod>("ONLINE");
+  const [checkingAvailability, setCheckingAvailability] = useState(true);
+  const [needsPriceReview, setNeedsPriceReview] = useState(false);
+  const itemsRef = useRef(items);
   const isNewCartAfterCompletion = Boolean(completedOrderId && items.length > 0);
   const form = isNewCartAfterCompletion ? emptyCheckoutForm : storedForm;
+  const cartSignature = items
+    .map((item) => `${item.posterId ?? item.id}:${item.quantity}`)
+    .join("|");
+  const hasUnavailableItems = items.some((item) => Boolean(item.availabilityIssue));
   const {
     data: priceBreakdown,
     error: quoteError,
@@ -186,6 +203,28 @@ function CheckoutContent() {
   const isSubmitting = startingPayment || verifyingPayment || creatingOrder;
   const panelClass = "overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-sm";
   const fieldClass = "mt-1.5 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring";
+
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+
+  useEffect(() => {
+    if (!hasMounted || !cartSignature) return;
+
+    let active = true;
+    void Promise.resolve().then(async () => {
+      if (!active) return;
+      setCheckingAvailability(true);
+      const result = await validateCartAvailability(itemsRef.current);
+      if (!active) return;
+      if (result.priceChanged) setNeedsPriceReview(true);
+      setCheckingAvailability(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [cartSignature, hasMounted, validateCartAvailability]);
 
   const updateForm = <K extends keyof CheckoutForm>(key: K, value: CheckoutForm[K]) => {
     setForm((current) => ({
@@ -256,6 +295,23 @@ function CheckoutContent() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!validateForm()) return;
+
+    setCheckingAvailability(true);
+    const availability = await validateCartAvailability(items);
+    setCheckingAvailability(false);
+    if (!availability.valid) {
+      toast.error(
+        availability.couldNotVerify
+          ? "We couldn't verify every poster's availability. Please check again before ordering."
+          : "Remove the unavailable poster or adjust its quantity before continuing.",
+      );
+      return;
+    }
+    if (availability.priceChanged || needsPriceReview) {
+      setNeedsPriceReview(false);
+      toast.error("Cart prices were updated. Review the new total, then continue.");
+      return;
+    }
 
     const customer = getCustomer();
     const orderItems = getItems();
@@ -329,6 +385,22 @@ function CheckoutContent() {
       razorpay.open();
     } catch {
       toast.error("Payment could not be started. Please try again.");
+    }
+  };
+
+  const recheckAvailability = async () => {
+    setCheckingAvailability(true);
+    const result = await validateCartAvailability(itemsRef.current);
+    if (result.priceChanged) setNeedsPriceReview(true);
+    setCheckingAvailability(false);
+    if (result.valid) {
+      toast.success("Poster availability is up to date.");
+    } else {
+      toast.error(
+        result.couldNotVerify
+          ? "We couldn't verify every poster's availability. Please try again."
+          : "Some posters are unavailable or have limited stock.",
+      );
     }
   };
 
@@ -498,6 +570,7 @@ function CheckoutContent() {
                       <div className="flex min-w-0 flex-1 flex-col">
                         <h3 className="truncate text-sm font-semibold" title={item.title}>{item.title}</h3>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">{[item.dimensions, item.material].filter(Boolean).join(" · ") || "Poster"}</p>
+                        {item.availabilityIssue && <p role="alert" className="mt-1 text-xs font-medium text-destructive">{item.availabilityIssue}</p>}
                         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
                           <div className="flex items-center gap-1">
                             <button type="button" onClick={() => decrementQuantity(item.id)} disabled={item.quantity <= 1} aria-label={`Decrease ${item.title} quantity`} className="inline-flex size-7 items-center justify-center rounded-md border border-border disabled:opacity-40"><Minus className="size-3.5" /></button>
@@ -513,6 +586,16 @@ function CheckoutContent() {
                 </div>
 
                 <div className="border-t border-border px-5 py-4">
+                  {checkingAvailability && <p role="status" className="mb-3 text-sm text-muted-foreground">Checking poster availability…</p>}
+                  {!checkingAvailability && hasUnavailableItems && (
+                    <div role="alert" className="mb-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+                      Remove unavailable posters or update quantities before placing your order.
+                      <button type="button" onClick={recheckAvailability} className="ml-2 font-semibold underline underline-offset-2">
+                        Check again
+                      </button>
+                    </div>
+                  )}
+                  {needsPriceReview && <p role="status" className="mb-3 text-sm text-amber-700 dark:text-amber-400">One or more prices changed. Review the updated total before continuing.</p>}
                   <div className={`mb-4 flex items-center gap-2 rounded-md px-3 py-2.5 text-xs font-medium ${priceBreakdown?.amountUntilFreeShipping === 0 ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground"}`}>
                     <PackageCheck className="size-4 shrink-0" />
                     {loadingQuote ? "Checking shipping charges…" : quoteError ? "Shipping quote unavailable" : priceBreakdown?.amountUntilFreeShipping === 0 ? priceBreakdown.remoteAreaSurcharge > 0 ? `Free standard shipping · ${formatPrice(priceBreakdown.remoteAreaSurcharge)} remote-area surcharge` : "You qualify for free shipping!" : `Add ${formatPrice(priceBreakdown?.amountUntilFreeShipping ?? 0)} for free standard shipping`}
@@ -524,8 +607,8 @@ function CheckoutContent() {
                     <div className="flex justify-between gap-3 text-muted-foreground"><dt>GST (18%)</dt><dd className="text-foreground">{loadingQuote ? "…" : formatPrice(taxAmount)}</dd></div>
                   </dl>
                   <div className="mt-4 flex items-center justify-between border-t border-border pt-4 text-base font-bold"><span>Total</span><span>{loadingQuote ? "…" : formatPrice(total)}</span></div>
-                  <button type="submit" disabled={isSubmitting || loadingQuote || Boolean(quoteError) || items.length === 0} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
-                    {isSubmitting ? "Processing…" : method === "ONLINE" ? <><CreditCard className="size-4" /> Pay securely · {formatPrice(total)}</> : <>Place COD order · {formatPrice(total)}</>}
+                  <button type="submit" disabled={isSubmitting || checkingAvailability || hasUnavailableItems || loadingQuote || Boolean(quoteError) || items.length === 0} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
+                    {isSubmitting || checkingAvailability ? "Checking availability…" : method === "ONLINE" ? <><CreditCard className="size-4" /> Pay securely · {formatPrice(total)}</> : <>Place COD order · {formatPrice(total)}</>}
                   </button>
                   <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground"><ShieldCheck className="size-3.5" /> Secure checkout with backend-verified totals</p>
                 </div>

@@ -28,4 +28,5 @@ export interface CartItem {
   dimensions?: string;
   material?: string;
   posterId?: string;
+  availabilityIssue?: string;
 }

@@ -52,6 +52,7 @@ const cartSlice = createSlice({
         imageUrl?: string;
         dimensions?: string;
         material?: string;
+        availabilityIssue?: string;
       }>,
     ) => {
       const item = state.items.find(
@@ -63,6 +64,19 @@ const cartSlice = createSlice({
       const totals = calculateTotals(state.items);
       state.totalItems = totals.totalItems;
       state.subtotal = totals.subtotal;
+      saveCartToStorage(state);
+    },
+    setCartItemAvailabilityIssue: (
+      state,
+      action: PayloadAction<{ posterId: string; issue?: string }>,
+    ) => {
+      const item = state.items.find(
+        (cartItem) =>
+          (cartItem.posterId ?? cartItem.id) === action.payload.posterId,
+      );
+      if (!item || item.availabilityIssue === action.payload.issue) return;
+
+      item.availabilityIssue = action.payload.issue;
       saveCartToStorage(state);
     },
     addToCart: (state, action: PayloadAction<CartItem>) => {
@@ -134,7 +148,15 @@ const cartSlice = createSlice({
   },
 });
 
-export const { hydrateCart, syncCartItem, addToCart, removeFromCart, updateQuantity, clearCart } =
+export const {
+  hydrateCart,
+  syncCartItem,
+  setCartItemAvailabilityIssue,
+  addToCart,
+  removeFromCart,
+  updateQuantity,
+  clearCart,
+} =
   cartSlice.actions;
 
 export default cartSlice.reducer;
