@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, Heart, RefreshCw, ShoppingCart, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { OPEN_CART_EVENT, useCart } from "@/features/cart/use-cart";
 import { useGetCurrentUserQuery } from "@/store/api/auth.api";
-import type { AppDispatch } from "@/store/slices";
+import type { AppDispatch, RootState } from "@/store/slices";
 import { wishlistApi } from "@/store/api/wishlist.api";
 import {
   useGetWishlistQuery,
@@ -131,10 +131,10 @@ function WishlistItemCard({
 export default function WishlistPage() {
   const dispatch = useDispatch<AppDispatch>();
   const {
-    data: user,
     isLoading: isCheckingUser,
     isError: userLookupFailed,
   } = useGetCurrentUserQuery();
+  const user = useSelector((state: RootState) => state.auth.user);
   const {
     data,
     error,

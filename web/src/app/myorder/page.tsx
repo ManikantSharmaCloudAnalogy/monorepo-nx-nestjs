@@ -16,7 +16,9 @@ import {
   Truck,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useSelector } from "react-redux";
 import { useGetCurrentUserQuery } from "@/store/api/auth.api";
+import type { RootState } from "@/store/slices";
 import {
   useCreateReviewMutation,
   useGetMyReviewQuery,
@@ -1010,9 +1012,10 @@ export default function MyOrder() {
 
 function OrdersHistory() {
   const isHydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
-  const { data: user, isLoading: checkingUser } = useGetCurrentUserQuery(undefined, {
+  const { isLoading: checkingUser } = useGetCurrentUserQuery(undefined, {
     skip: !isHydrated,
   });
+  const user = useSelector((state: RootState) => state.auth.user);
   const [page, setPage] = useState(1);
   const {
     data,
