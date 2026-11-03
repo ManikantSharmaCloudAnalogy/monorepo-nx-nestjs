@@ -31,7 +31,10 @@ import {
   type OrderResponse,
   type OrderStatus,
 } from "@/store/api/order.api";
-import { useSearchInventoryQuery } from "@/store/api/inventory.api";
+import {
+  useSearchInventoryQuery,
+  type InventoryItem,
+} from "@/store/api/inventory.api";
 import OrderTrackingMap from "@/components/order-tracking/order-tracking-map";
 
 const PAGE_SIZE = 10;
@@ -473,6 +476,8 @@ function OrderCard({ order }: { order: OrderResponse }) {
   const [exchangeQuantityInput, setExchangeQuantityInput] = useState("1");
   const [replacementSearch, setReplacementSearch] = useState("");
   const [replacementPosterId, setReplacementPosterId] = useState("");
+  const [selectedReplacementPoster, setSelectedReplacementPoster] =
+    useState<InventoryItem | null>(null);
   const [completedRefundTimestamp, setCompletedRefundTimestamp] = useState<string | null>(null);
   const [showOnlineRefundProcessing, setShowOnlineRefundProcessing] = useState(false);
   const [cancelDelayElapsed, setCancelDelayElapsed] = useState(false);
@@ -504,6 +509,12 @@ function OrderCard({ order }: { order: OrderResponse }) {
     replacementSearch.trim(),
     { skip: returnType !== "EXCHANGE" || replacementSearch.trim().length < 2 },
   );
+  const exchangeProgressMessage =
+    order.status === "SHIPPED"
+      ? "Your exchange has been shipped."
+      : order.status === "DELIVERED"
+        ? "Your exchange has been delivered."
+        : "Your exchange is being processed.";
   const sourceItem = order.items.find((item) => item.posterId === sourcePosterId);
   const exchangeQuantity = Number(exchangeQuantityInput);
   const eligibleReplacementOptions = replacementOptions.filter(
@@ -674,10 +685,18 @@ function OrderCard({ order }: { order: OrderResponse }) {
             <p className="mt-1 text-amber-700">Your refund is processing.</p>
           )}
           {order.returnRequest.status === "EXCHANGE_PROCESSING" && (
-            <p className="mt-1 text-amber-700">Your exchange is being completed by the store.</p>
+            <p className="mt-1 text-amber-700">{exchangeProgressMessage}</p>
           )}
           {order.returnRequest.status === "EXCHANGED" && (
-            <p className="mt-1 text-emerald-700">Your exchange has been completed.</p>
+            <p
+              className={`mt-1 ${
+                order.status === "DELIVERED"
+                  ? "text-emerald-700"
+                  : "text-amber-700"
+              }`}
+            >
+              {exchangeProgressMessage}
+            </p>
           )}
         </div>
       )}
@@ -766,6 +785,7 @@ function OrderCard({ order }: { order: OrderResponse }) {
                           setSourcePosterId(event.target.value);
                           setExchangeQuantityInput("1");
                           setReplacementPosterId("");
+                          setSelectedReplacementPoster(null);
                         }}
                         className="mt-1 min-h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
                       >
@@ -788,6 +808,7 @@ function OrderCard({ order }: { order: OrderResponse }) {
                         onChange={(event) => {
                           setExchangeQuantityInput(event.target.value);
                           setReplacementPosterId("");
+                          setSelectedReplacementPoster(null);
                         }}
                         onBlur={() => {
                           const maxQuantity = sourceItem?.quantity ?? 1;
@@ -809,6 +830,7 @@ function OrderCard({ order }: { order: OrderResponse }) {
                         onChange={(event) => {
                           setReplacementSearch(event.target.value);
                           setReplacementPosterId("");
+                          setSelectedReplacementPoster(null);
                         }}
                         minLength={2}
                         placeholder="Search poster title"
@@ -817,11 +839,27 @@ function OrderCard({ order }: { order: OrderResponse }) {
                       <select
                         required
                         value={replacementPosterId}
-                        onChange={(event) => setReplacementPosterId(event.target.value)}
+                        onChange={(event) => {
+                          const selectedPoster =
+                            eligibleReplacementOptions.find(
+                              (poster) => poster._id === event.target.value,
+                            ) ?? null;
+                          setReplacementPosterId(event.target.value);
+                          setSelectedReplacementPoster(selectedPoster);
+                          if (selectedPoster) setReplacementSearch("");
+                        }}
                         className="mt-2 min-h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
                       >
                         <option value="">Select an available, same-price replacement</option>
-                        {eligibleReplacementOptions.map((poster) => (
+                        {[
+                          ...(selectedReplacementPoster &&
+                          !eligibleReplacementOptions.some(
+                            (poster) => poster._id === selectedReplacementPoster._id,
+                          )
+                            ? [selectedReplacementPoster]
+                            : []),
+                          ...eligibleReplacementOptions,
+                        ].map((poster) => (
                           <option key={poster._id} value={poster._id}>
                             {poster.title} · {formatPrice(poster.price)} · {poster.stock} in stock
                           </option>
