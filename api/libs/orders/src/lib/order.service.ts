@@ -819,14 +819,31 @@ public async resolveReturnRequest(
   }
 
   const approved = decision === ReturnRequestDecision.ACCEPT;
-  const allowedStatuses = approved
-    ? [ReturnRequestStatus.REQUESTED]
-    : [ReturnRequestStatus.REQUESTED, ReturnRequestStatus.APPROVED];
+  const requestFilter = approved
+    ? {
+        $or: [
+          { 'returnRequest.status': ReturnRequestStatus.REQUESTED },
+          {
+            'returnRequest.type': ReturnRequestType.EXCHANGE,
+            'returnRequest.status': {
+              $in: [
+                ReturnRequestStatus.APPROVED,
+                ReturnRequestStatus.EXCHANGE_PROCESSING,
+              ],
+            },
+          },
+        ],
+      }
+    : {
+        'returnRequest.status': {
+          $in: [ReturnRequestStatus.REQUESTED, ReturnRequestStatus.APPROVED],
+        },
+      };
   const resolved = await this.orderModel.findOneAndUpdate(
     {
       _id: orderId,
       status: OrderStatus.RETURN_REQUESTED,
-      'returnRequest.status': { $in: allowedStatuses },
+      ...requestFilter,
     },
     {
       $set: approved
@@ -850,6 +867,12 @@ public async resolveReturnRequest(
         ? 'No pending return or exchange request exists for this order'
         : 'Return or exchange request is already being processed or was resolved',
     );
+  }
+  if (
+    approved &&
+    resolved.returnRequest?.type === ReturnRequestType.EXCHANGE
+  ) {
+    return this.completeExchangeRequest(orderId);
   }
   return resolved;
 }

@@ -18,6 +18,7 @@ import {
     CreateReturnRequestDto,
     ResolveReturnRequestDto,
     ReturnRequestDecision,
+    ReturnRequestType,
     UpdateOrderTrackingDto,
     OrderMilestoneTrackingDto,
     MarkOrderDeliveredDto,
@@ -343,7 +344,13 @@ export class OrderController {
             dto.decision as ReturnRequestDecision,
             dto.reason,
         );
-        return HttpResponse.success(order, dto.decision === ReturnRequestDecision.ACCEPT ? 'Return or exchange approved' : 'Return or exchange request rejected');
+        const message =
+            dto.decision === ReturnRequestDecision.ACCEPT
+                ? order.returnRequest?.type === ReturnRequestType.EXCHANGE
+                    ? 'Exchange accepted; replacement processing started'
+                    : 'Return request approved'
+                : 'Return or exchange request rejected';
+        return HttpResponse.success(order, message);
     }
 
     @Patch('admin/:id/return-request/receive')

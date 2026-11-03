@@ -26,7 +26,6 @@ import {
   useResolveOrderReturnMutation,
   useCompleteOrderReturnMutation,
   useConfirmManualReturnRefundMutation,
-  useCompleteOrderExchangeMutation,
   useShipOrderMutation,
   type OrderResponse,
   type OrderMilestoneTrackingDto,
@@ -149,7 +148,6 @@ function OrderCard({
   onResolveReturn,
   onCompleteReturn,
   onConfirmManualReturn,
-  onCompleteExchange,
   onAddTracking,
 }: {
   order: OrderResponse;
@@ -167,7 +165,6 @@ function OrderCard({
   ) => void;
   onCompleteReturn: (id: string) => void;
   onConfirmManualReturn: (id: string) => void;
-  onCompleteExchange: (id: string) => void;
   onAddTracking: (id: string, tracking: UpdateOrderTrackingDto) => Promise<boolean>;
 }) {
   const [completedRefundTimestamp, setCompletedRefundTimestamp] = useState<string | null>(null);
@@ -425,7 +422,11 @@ function OrderCard({
         <div className="border-b border-zinc-200 bg-amber-50/60 px-4 py-3 text-sm sm:px-5">
           <p className="font-semibold">
             {order.returnRequest.type === "EXCHANGE" ? "Exchange" : "Return"} request ·{" "}
-            {order.returnRequest.status.replaceAll("_", " ").toLowerCase()}
+            {order.returnRequest.type === "EXCHANGE" &&
+            order.returnRequest.status !== "REQUESTED" &&
+            order.returnRequest.status !== "REJECTED"
+              ? order.status.toLowerCase()
+              : order.returnRequest.status.replaceAll("_", " ").toLowerCase()}
           </p>
           <p className="mt-1 text-zinc-700">{order.returnRequest.message}</p>
           {order.returnRequest.type === "EXCHANGE" && (
@@ -493,33 +494,41 @@ function OrderCard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 lg:max-w-56 lg:justify-end">
-          {(order.returnRequest?.status === "REQUESTED" ||
-            order.returnRequest?.status === "APPROVED") && (
+          {order.returnRequest?.status === "REQUESTED" && (
             <>
               <Button
                 variant="outline"
                 disabled={isUpdating}
                 onClick={() => {
-                  const reason = window.prompt("Why is this request being rejected?");
+                  const reason = window.prompt(
+                    order.returnRequest?.type === "EXCHANGE"
+                      ? "Why is this exchange being cancelled?"
+                      : "Why is this return request being rejected?",
+                  );
                   if (reason === null) return;
                   if (!reason.trim()) {
-                    toast.error("Enter a reason before rejecting this request.");
+                    toast.error(
+                      order.returnRequest?.type === "EXCHANGE"
+                        ? "Enter a reason before cancelling this exchange."
+                        : "Enter a reason before rejecting this return.",
+                    );
                     return;
                   }
                   onResolveReturn(id, "REJECT", reason.trim());
                 }}
               >
-                {order.returnRequest.status === "APPROVED" ? "Cancel approval" : "Reject"}{" "}
-                {order.returnRequest.type === "EXCHANGE" ? "exchange" : "return"}
+                {order.returnRequest.type === "EXCHANGE"
+                  ? "Cancel exchange"
+                  : "Reject return"}
               </Button>
-              {order.returnRequest.status === "REQUESTED" && (
-                <Button
-                  disabled={isUpdating}
-                  onClick={() => onResolveReturn(id, "ACCEPT")}
-                >
-                  Approve {order.returnRequest.type === "EXCHANGE" ? "exchange" : "return"}
-                </Button>
-              )}
+              <Button
+                disabled={isUpdating}
+                onClick={() => onResolveReturn(id, "ACCEPT")}
+              >
+                {order.returnRequest.type === "EXCHANGE"
+                  ? "Accept exchange"
+                  : "Approve return"}
+              </Button>
             </>
           )}
           {order.returnRequest?.status === "APPROVED" &&
@@ -528,16 +537,16 @@ function OrderCard({
                 Confirm received & inspected
               </Button>
             )}
-          {order.returnRequest?.status === "APPROVED" &&
-            order.returnRequest.type === "EXCHANGE" && (
-              <Button disabled={isUpdating} onClick={() => onCompleteExchange(id)}>
-                Complete exchange
+          {order.returnRequest?.type === "EXCHANGE" &&
+            (order.returnRequest.status === "APPROVED" ||
+              order.returnRequest.status === "EXCHANGE_PROCESSING") &&
+            order.status === "RETURN_REQUESTED" && (
+              <Button
+                disabled={isUpdating}
+                onClick={() => onResolveReturn(id, "ACCEPT")}
+              >
+                Retry exchange
               </Button>
-            )}
-          {order.returnRequest?.status === "EXCHANGE_PROCESSING" && (
-            <Button disabled={isUpdating} onClick={() => onCompleteExchange(id)}>
-              Retry exchange
-            </Button>
           )}
           {order.returnRequest?.status === "MANUAL_REFUND_PENDING" && (
             <Button
@@ -882,8 +891,6 @@ function AdminOrdersContent() {
     useCompleteOrderReturnMutation();
   const [confirmManualReturnRefund, { isLoading: confirmingManualRefund }] =
     useConfirmManualReturnRefundMutation();
-  const [completeOrderExchange, { isLoading: completingExchange }] =
-    useCompleteOrderExchangeMutation();
   const isUpdating =
     accepting ||
     shipping ||
@@ -893,8 +900,7 @@ function AdminOrdersContent() {
     refunding ||
     resolvingReturn ||
     completingReturn ||
-    confirmingManualRefund ||
-    completingExchange;
+    confirmingManualRefund;
 
   const submitTrackingUpdate = async (
     id: string,
@@ -1090,7 +1096,13 @@ function AdminOrdersContent() {
                     void runOrderAction(
                       id,
                       (orderId) => resolveOrderReturn({ id: orderId, decision, reason }),
-                      decision === "ACCEPT" ? "Request approved." : "Request rejected.",
+                      decision === "ACCEPT"
+                        ? order.returnRequest?.type === "EXCHANGE"
+                          ? "Exchange accepted; replacement processing started."
+                          : "Return request approved."
+                        : order.returnRequest?.type === "EXCHANGE"
+                          ? "Exchange cancelled."
+                          : "Return request rejected.",
                       "Return or exchange request could not be updated.",
                     )
                   }
@@ -1110,14 +1122,6 @@ function AdminOrdersContent() {
                       "COD refund processing could not be started.",
                     );
                   }}
-                  onCompleteExchange={(id) =>
-                    void runOrderAction(
-                      id,
-                      completeOrderExchange,
-                      "Exchange completed and inventory updated.",
-                      "Exchange could not be completed.",
-                    )
-                  }
                   onAddTracking={submitTrackingUpdate}
                 />
               ))}

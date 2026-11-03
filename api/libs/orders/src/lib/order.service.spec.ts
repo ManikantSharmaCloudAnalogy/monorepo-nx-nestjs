@@ -49,7 +49,10 @@ jest.mock('./payment.service', () => ({
 }));
 
 import { OrderService } from './order.service';
-import { ReturnRequestType } from '@poster-parlor-api/models';
+import {
+  ReturnRequestDecision,
+  ReturnRequestType,
+} from '@poster-parlor-api/models';
 
 const updateResult = (matchedCount: number) => ({
   exec: jest.fn().mockResolvedValue({ matchedCount }),
@@ -1207,6 +1210,61 @@ describe('OrderService return and exchange requests', () => {
   const orderId = '507f1f77bcf86cd799439011';
   const userId = '507f1f77bcf86cd799439012';
   const posterId = '507f1f77bcf86cd799439013';
+
+  it('starts replacement processing immediately when an exchange is accepted', async () => {
+    const approvedExchange = {
+      status: 'RETURN_REQUESTED',
+      returnRequest: {
+        type: ReturnRequestType.EXCHANGE,
+        status: 'APPROVED',
+      },
+    };
+    const processingExchange = {
+      ...approvedExchange,
+      status: 'PROCESSING',
+      returnRequest: {
+        ...approvedExchange.returnRequest,
+        status: 'EXCHANGED',
+      },
+    };
+    const { service, orderModel } = createService();
+    orderModel.findOneAndUpdate.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(approvedExchange),
+    });
+    const completeExchange = jest
+      .spyOn(service, 'completeExchangeRequest')
+      .mockResolvedValue(processingExchange as never);
+
+    await expect(
+      service.resolveReturnRequest(
+        orderId,
+        ReturnRequestDecision.ACCEPT,
+      ),
+    ).resolves.toBe(processingExchange);
+
+    expect(completeExchange).toHaveBeenCalledWith(orderId);
+    expect(orderModel.findOneAndUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        _id: orderId,
+        status: 'RETURN_REQUESTED',
+        $or: expect.arrayContaining([
+          { 'returnRequest.status': 'REQUESTED' },
+          expect.objectContaining({
+            'returnRequest.type': 'EXCHANGE',
+            'returnRequest.status': {
+              $in: ['APPROVED', 'EXCHANGE_PROCESSING'],
+            },
+          }),
+        ]),
+      }),
+      expect.objectContaining({
+        $set: expect.objectContaining({
+          'returnRequest.status': 'APPROVED',
+        }),
+      }),
+      { new: true },
+    );
+  });
 
   const createService = (
     orderOverrides: Record<string, unknown> = {},

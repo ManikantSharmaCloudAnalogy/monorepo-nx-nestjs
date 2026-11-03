@@ -668,15 +668,25 @@ function OrderCard({ order }: { order: OrderResponse }) {
         <div className="border-b border-border px-5 py-3 text-xs sm:px-6">
           <p className="font-semibold">
             {order.returnRequest.type === "EXCHANGE" ? "Exchange" : "Return"} ·{" "}
-            {order.returnRequest.status.replaceAll("_", " ").toLowerCase()}
+            {order.returnRequest.type === "EXCHANGE" &&
+            order.returnRequest.status !== "REQUESTED" &&
+            order.returnRequest.status !== "REJECTED"
+              ? order.status.toLowerCase()
+              : order.returnRequest.status.replaceAll("_", " ").toLowerCase()}
           </p>
           {order.returnRequest.status === "REJECTED" && (
             <p className="mt-1 text-rose-700">
-              {order.returnRequest.resolutionMessage ?? "Your request was declined."} You may submit another request if your order is still eligible under our return policy.
+              {order.returnRequest.type === "EXCHANGE"
+                ? "Your exchange request was declined."
+                : `${order.returnRequest.resolutionMessage ?? "Your request was declined."} You may submit another request if your order is still eligible under our return policy.`}
             </p>
           )}
           {order.returnRequest.status === "APPROVED" && (
-            <p className="mt-1 text-muted-foreground">Approved. The store will confirm receipt and inspection before completing it.</p>
+            <p className="mt-1 text-muted-foreground">
+              {order.returnRequest.type === "EXCHANGE"
+                ? "Your exchange has been accepted. The replacement is being prepared."
+                : "Approved. The store will confirm receipt and inspection before completing it."}
+            </p>
           )}
           {order.returnRequest.status === "MANUAL_REFUND_PENDING" && (
             <p className="mt-1 text-amber-700">Return received. Your refund is awaiting confirmation.</p>
