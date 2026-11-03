@@ -479,9 +479,15 @@ function OrderCard({ order }: { order: OrderResponse }) {
   const id = orderId(order);
   const requestBadgeLabel = order.returnRequest
     ? order.returnRequest.type === "EXCHANGE"
-      ? order.returnRequest.status === "EXCHANGED"
-        ? "Exchange completed"
-        : "Exchange requested"
+      ? order.returnRequest.status === "REQUESTED"
+        ? "Exchange requested"
+        : order.returnRequest.status === "REJECTED"
+          ? "Exchange rejected"
+          : order.status === "SHIPPED"
+            ? "Exchange shipped"
+            : order.status === "DELIVERED"
+              ? "Exchange delivered"
+              : "Exchange processing"
       : order.returnRequest.status === "REFUNDED"
         ? "Return refunded"
         : order.returnRequest.status === "REFUNDING"

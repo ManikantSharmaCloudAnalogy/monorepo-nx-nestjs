@@ -188,6 +188,18 @@ function OrderCard({
   const id = getOrderId(order);
   const itemCount = order.items.reduce((total, item) => total + item.quantity, 0);
   const address = order.shippingAddress;
+  const statusLabel =
+    order.returnRequest?.type === "EXCHANGE"
+      ? order.returnRequest.status === "REQUESTED"
+        ? "Exchange requested"
+        : order.returnRequest.status === "REJECTED"
+          ? "Exchange rejected"
+          : order.status === "SHIPPED"
+            ? "Exchange shipped"
+            : order.status === "DELIVERED"
+              ? "Exchange delivered"
+              : "Exchange processing"
+      : statusLabels[order.status];
   const refundCompletedAt = order.refundCompletedAt;
   const showRefundProcessing =
     order.refundStatus === "PROCESSING" ||
@@ -405,7 +417,7 @@ function OrderCard({
         <span
           className={`inline-flex min-h-7 items-center rounded-full px-3 text-xs font-semibold ${statusStyles[order.status]}`}
         >
-          {statusLabels[order.status]}
+          {statusLabel}
         </span>
       </div>
 
