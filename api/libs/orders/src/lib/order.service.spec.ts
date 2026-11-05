@@ -771,7 +771,7 @@ describe('OrderService order status transitions', () => {
             }),
           },
         },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       );
       expect(order.trackingEvents).toHaveLength(1);
     });
@@ -1328,7 +1328,7 @@ describe('OrderService return and exchange requests', () => {
           'returnRequest.status': 'APPROVED',
         }),
       }),
-      { new: true },
+      { returnDocument: 'after' },
     );
   });
 
@@ -1436,7 +1436,10 @@ describe('OrderService return and exchange requests', () => {
           }),
         }),
       }),
-      expect.objectContaining({ new: true, runValidators: true }),
+      expect.objectContaining({
+        returnDocument: 'after',
+        runValidators: true,
+      }),
     );
   });
 

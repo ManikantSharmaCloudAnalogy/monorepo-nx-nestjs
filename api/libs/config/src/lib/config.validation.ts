@@ -96,8 +96,6 @@ class EnvironomentVariable {
   SMTP_USER?: string;
 
   SMTP_PASS?: string;
-
-  SMTP_ADMIN_EMAIL?: string;
 }
 const logger = new Logger('ConfigValidation');
 const formatValidationError = (errors: ValidationError[]): string => {

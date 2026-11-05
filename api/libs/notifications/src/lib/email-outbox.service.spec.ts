@@ -54,7 +54,7 @@ describe('EmailOutboxService', () => {
       },
       expect.objectContaining({
         upsert: true,
-        new: true,
+        returnDocument: 'after',
         session,
       }),
     );

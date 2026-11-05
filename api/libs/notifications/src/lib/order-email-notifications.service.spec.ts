@@ -1,14 +1,9 @@
-jest.mock('@poster-parlor-api/config', () => ({
-  AppConfigService: class AppConfigService {},
-}));
-
 jest.mock('./email-outbox.service', () => ({
   EmailOutboxService: class EmailOutboxService {},
 }));
 
 import { OrderEmailNotificationsService } from './order-email-notifications.service';
 import { EmailOutboxService } from './email-outbox.service';
-import { AppConfigService } from '@poster-parlor-api/config';
 import { Logger } from '@nestjs/common';
 
 describe('OrderEmailNotificationsService', () => {
@@ -30,20 +25,16 @@ describe('OrderEmailNotificationsService', () => {
     isPaid: false,
   };
 
-  it('queues idempotent customer and configured admin order emails', async () => {
+  it('queues only the customer order email', async () => {
     const emailOutbox = { enqueue: jest.fn().mockResolvedValue(undefined) };
     const service = new OrderEmailNotificationsService(
       emailOutbox as unknown as EmailOutboxService,
-      {
-        smtpConfig: { adminEmail: 'admin@example.com' },
-      } as AppConfigService,
     );
 
     await service.orderPlaced(order as never);
 
-    expect(emailOutbox.enqueue).toHaveBeenCalledTimes(2);
-    expect(emailOutbox.enqueue).toHaveBeenNthCalledWith(
-      1,
+    expect(emailOutbox.enqueue).toHaveBeenCalledTimes(1);
+    expect(emailOutbox.enqueue).toHaveBeenCalledWith(
       expect.objectContaining({
         eventKey: 'order:order-123:placed:customer',
         to: 'customer@example.com',
@@ -52,20 +43,12 @@ describe('OrderEmailNotificationsService', () => {
         html: expect.stringContaining('INR 299.00'),
       }),
     );
-    expect(emailOutbox.enqueue).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        eventKey: 'order:order-123:placed:admin',
-        to: 'admin@example.com',
-      }),
-    );
   });
 
   it('queues an accepted-order email with HTML-escaped customer content', async () => {
     const emailOutbox = { enqueue: jest.fn().mockResolvedValue(undefined) };
     const service = new OrderEmailNotificationsService(
       emailOutbox as unknown as EmailOutboxService,
-      { smtpConfig: {} } as AppConfigService,
     );
 
     await service.orderAccepted({
@@ -89,7 +72,6 @@ describe('OrderEmailNotificationsService', () => {
     const emailOutbox = { enqueue: jest.fn().mockResolvedValue(undefined) };
     const service = new OrderEmailNotificationsService(
       emailOutbox as unknown as EmailOutboxService,
-      { smtpConfig: {} } as AppConfigService,
     );
 
     await service.processOrderChange({
@@ -115,7 +97,6 @@ describe('OrderEmailNotificationsService', () => {
     const emailOutbox = { enqueue: jest.fn().mockResolvedValue(undefined) };
     const service = new OrderEmailNotificationsService(
       emailOutbox as unknown as EmailOutboxService,
-      { smtpConfig: {} } as AppConfigService,
     );
     const event = {
       type: 'UPDATE',
@@ -155,7 +136,6 @@ describe('OrderEmailNotificationsService', () => {
     const emailOutbox = { enqueue: jest.fn().mockResolvedValue(undefined) };
     const service = new OrderEmailNotificationsService(
       emailOutbox as unknown as EmailOutboxService,
-      { smtpConfig: {} } as AppConfigService,
     );
     const event = {
       type: 'UPDATE',
@@ -182,7 +162,6 @@ describe('OrderEmailNotificationsService', () => {
     const emailOutbox = { enqueue: jest.fn().mockResolvedValue(undefined) };
     const service = new OrderEmailNotificationsService(
       emailOutbox as unknown as EmailOutboxService,
-      { smtpConfig: {} } as AppConfigService,
     );
 
     await service.processOrderChange({
@@ -215,7 +194,6 @@ describe('OrderEmailNotificationsService', () => {
     const emailOutbox = { enqueue: jest.fn().mockResolvedValue(undefined) };
     const service = new OrderEmailNotificationsService(
       emailOutbox as unknown as EmailOutboxService,
-      { smtpConfig: {} } as AppConfigService,
     );
     const returnOrder = {
       ...order,
@@ -260,7 +238,6 @@ describe('OrderEmailNotificationsService', () => {
     const emailOutbox = { enqueue: jest.fn() };
     const service = new OrderEmailNotificationsService(
       emailOutbox as unknown as EmailOutboxService,
-      { smtpConfig: {} } as AppConfigService,
     );
 
     await expect(
@@ -272,13 +249,10 @@ describe('OrderEmailNotificationsService', () => {
     expect(emailOutbox.enqueue).not.toHaveBeenCalled();
   });
 
-  it('does not send an admin alert to an invalid configured address', async () => {
+  it('sends only to the customer even when an admin address is configured elsewhere', async () => {
     const emailOutbox = { enqueue: jest.fn().mockResolvedValue(undefined) };
     const service = new OrderEmailNotificationsService(
       emailOutbox as unknown as EmailOutboxService,
-      {
-        smtpConfig: { adminEmail: 'not-an-email' },
-      } as AppConfigService,
     );
 
     await service.orderPlaced(order as never);
@@ -295,7 +269,6 @@ describe('OrderEmailNotificationsService', () => {
     };
     const service = new OrderEmailNotificationsService(
       emailOutbox as unknown as EmailOutboxService,
-      { smtpConfig: {} } as AppConfigService,
     );
 
     await expect(service.orderDelivered(order as never)).rejects.toThrow(

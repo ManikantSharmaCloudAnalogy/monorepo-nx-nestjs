@@ -236,7 +236,7 @@ export class InventoryService {
       updatedData.images= finalImages;
       updatedData.imageUrl=finalImages[0].url;
     }
-    const updatePoster = await this.posterModel.findByIdAndUpdate(id,updatedData, {new:true,runValidators:true});
+    const updatePoster = await this.posterModel.findByIdAndUpdate(id,updatedData, { returnDocument: 'after', runValidators: true });
     if(!updatePoster){
       throw new NotFoundException('inventory item not found', { itemId: id });
     }

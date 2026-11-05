@@ -18,7 +18,6 @@ or `libs/config/src/env/production.env`) or in the deployment secret manager:
 | `SMTP_FROM` | When enabled | Verified sender address/name. |
 | `SMTP_USER` | Optional | SMTP username; must be supplied with the password. |
 | `SMTP_PASS` | Optional | SMTP password; must be supplied with the username. |
-| `SMTP_ADMIN_EMAIL` | Optional | Recipient for new-order and return-request admin alerts. |
 
 Never commit SMTP credentials or paste them into source control. Port 465 uses
 implicit TLS; other ports use the SMTP transport's normal STARTTLS behavior.
@@ -50,11 +49,11 @@ The order service queues customer emails only after successful state changes:
 | Exchange completes | Exchange processed |
 | COD payment recorded | Payment received |
 
-Admin alerts are queued for new orders and return/exchange requests only when
-`SMTP_ADMIN_EMAIL` is configured. Other tracking-only updates do not send email
-to avoid noisy notifications. Out-for-delivery notices are deduplicated by the
-tracking event identity. Email bodies include a plain-text alternative and an
-HTML version with user-provided text escaped before rendering.
+Emails are sent only to the customer; no admin-recipient notifications are
+queued. Other tracking-only updates do not send email to avoid noisy
+notifications. Out-for-delivery notices are deduplicated by the tracking event
+identity. Email bodies include a plain-text alternative and an HTML version
+with user-provided text escaped before rendering.
 Return-received notices are triggered by a persisted marker written only after
 the existing stock-restoration step succeeds, so a failed restock does not
 produce a premature customer email.

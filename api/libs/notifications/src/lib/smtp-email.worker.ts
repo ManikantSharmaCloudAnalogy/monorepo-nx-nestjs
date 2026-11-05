@@ -187,7 +187,10 @@ export class SmtpEmailWorker implements OnModuleInit, OnModuleDestroy {
           },
           $inc: { attempts: 1 },
         },
-        { new: true, sort: { nextAttemptAt: 1, createdAt: 1 } },
+        {
+          returnDocument: 'after',
+          sort: { nextAttemptAt: 1, createdAt: 1 },
+        },
       )
       .exec();
   }

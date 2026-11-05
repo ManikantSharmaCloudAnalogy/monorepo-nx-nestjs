@@ -109,12 +109,7 @@ describe('email notification flow integration', () => {
 
     const { model, documents } = createInMemoryOutboxModel();
     const outbox = new EmailOutboxService(model);
-    const notifications = new OrderEmailNotificationsService(
-      outbox,
-      { smtpConfig: {} } as ConstructorParameters<
-        typeof OrderEmailNotificationsService
-      >[1],
-    );
+    const notifications = new OrderEmailNotificationsService(outbox);
     const order = {
       _id: 'order-123',
       status: 'PROCESSING',

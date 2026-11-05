@@ -454,7 +454,7 @@ public async addTrackingEvent(
     .findOneAndUpdate(
       { _id: orderId, status: order.status },
       { $push: { trackingEvents: event } },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     )
     .exec();
   if (!updatedOrder) {
@@ -501,7 +501,7 @@ public async markOrderDelivered(
       : {}),
   };
   const deliveredOrder = await this.orderModel
-    .findOneAndUpdate(filter, update, { new: true })
+    .findOneAndUpdate(filter, update, { returnDocument: 'after' })
     .exec();
   if (!deliveredOrder) {
     throw new BadRequestException('Order status changed; refresh and try again');
@@ -527,7 +527,7 @@ public async markCodPaymentReceived(orderId: string): Promise<OrderDocument> {
         isPaid: false,
       },
       { $set: { isPaid: true } },
-      { new: true },
+      { returnDocument: 'after' },
     )
     .exec();
   if (!updatedOrder) {
@@ -582,7 +582,7 @@ private async cancelOrderAndRestock(
         ...(userId ? { cancelledByCustomer: true } : {}),
       },
     },
-    { new: true },
+    { returnDocument: 'after' },
   ).exec();
 
   if (!cancelled) {
@@ -596,7 +596,7 @@ private async cancelOrderAndRestock(
           : {}),
       },
       { $set: { stockRestored: false } },
-      { new: true },
+      { returnDocument: 'after' },
     ).exec();
   }
 
@@ -646,7 +646,7 @@ private async cancelOrderAndRestock(
   const restockedOrder = await this.orderModel.findOneAndUpdate(
     { _id: orderId, status: OrderStatus.CANCELLED, stockRestored: { $ne: true } },
     { $set: { stockRestored: true } },
-    { new: true },
+    { returnDocument: 'after' },
   ).exec();
   if (!restockedOrder) {
     const stockAlreadyRestored = await this.orderModel.exists({
@@ -682,7 +682,7 @@ public async refundCancelledOrder(orderId: string): Promise<OrderDocument> {
       refundStatus: { $ne: OrderRefundStatus.PROCESSING },
     },
     { $set: { refundStatus: OrderRefundStatus.PROCESSING } },
-    { new: true },
+    { returnDocument: 'after' },
   ).exec();
   if (!order) throw new BadRequestException('Only cancelled, paid online orders can be refunded');
 
@@ -739,7 +739,7 @@ public async refundCancelledOrder(orderId: string): Promise<OrderDocument> {
         refundCompletedAt: new Date(),
       },
     },
-    { new: true },
+    { returnDocument: 'after' },
   ).exec();
   if (!refunded) throw new BadRequestException('Refund was issued but the order could not be updated');
   await this.notifyEmailSafely(
@@ -875,7 +875,7 @@ public async requestReturn(
           returnRequest: request,
         },
       },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     )
     .exec();
   if (!created) {
@@ -944,7 +944,7 @@ public async resolveReturnRequest(
             'returnRequest.resolvedAt': new Date(),
           },
     },
-    { new: true },
+    { returnDocument: 'after' },
   ).exec();
   if (!resolved) {
     throw new BadRequestException(
@@ -1022,7 +1022,7 @@ public async completeReturnRequest(orderId: string): Promise<OrderDocument> {
           : {}),
       },
     },
-    { new: true },
+    { returnDocument: 'after' },
   ).exec();
   if (!locked) {
     throw new BadRequestException('Return request changed; refresh and try again');
@@ -1054,7 +1054,7 @@ public async completeReturnRequest(orderId: string): Promise<OrderDocument> {
         'returnRequest.status': nextRequestStatus,
       },
       { $set: { 'returnRequest.itemsReceivedAt': new Date() } },
-      { new: true },
+      { returnDocument: 'after' },
     ).exec();
     if (markedReceived) {
       locked = markedReceived;
@@ -1120,7 +1120,7 @@ public async completeReturnRequest(orderId: string): Promise<OrderDocument> {
         'returnRequest.resolvedAt': new Date(),
       },
     },
-    { new: true },
+    { returnDocument: 'after' },
   ).exec();
   if (!refunded) {
     throw new BadRequestException(
@@ -1156,7 +1156,7 @@ public async confirmManualReturnRefund(orderId: string): Promise<OrderDocument> 
         'returnRequest.status': ReturnRequestStatus.REFUNDING,
       },
     },
-    { new: true },
+    { returnDocument: 'after' },
   ).exec();
   if (!processing) {
     throw new BadRequestException(
@@ -1194,7 +1194,7 @@ public async completeExchangeRequest(orderId: string): Promise<OrderDocument> {
         'returnRequest.status': ReturnRequestStatus.APPROVED,
       },
       { $set: { 'returnRequest.status': ReturnRequestStatus.EXCHANGE_PROCESSING } },
-      { new: true },
+      { returnDocument: 'after' },
     ).exec();
     if (!order) {
       throw new BadRequestException('Exchange request changed; refresh and try again');
@@ -1363,7 +1363,7 @@ public async completeExchangeRequest(orderId: string): Promise<OrderDocument> {
           'returnRequest.exchangeApplied': true,
         },
       },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     ).exec();
     if (!order) {
       throw new BadRequestException(
@@ -1389,7 +1389,7 @@ public async completeExchangeRequest(orderId: string): Promise<OrderDocument> {
       },
       $unset: { trackingNumber: 1 },
     },
-    { new: true },
+    { returnDocument: 'after' },
   ).exec();
   if (!completed) {
     throw new BadRequestException('Exchange was applied but could not be finalized; retry it');
@@ -1478,7 +1478,7 @@ private async transitionOrder(
   const transitionedOrder = await this.orderModel.findOneAndUpdate(
     { _id: orderId, status: currentStatus },
     update,
-    { new: true },
+    { returnDocument: 'after' },
   ).exec();
   if (!transitionedOrder) {
     throw new BadRequestException('Order status changed; refresh and try again');

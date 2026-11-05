@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { isEmail } from 'class-validator';
 import { createHash } from 'node:crypto';
-import { AppConfigService } from '@poster-parlor-api/config';
 import type {
   OrderDocument,
   OrderTrackingEvent,
@@ -18,10 +17,7 @@ export interface OrderChangeNotification {
 export class OrderEmailNotificationsService {
   private readonly logger = new Logger(OrderEmailNotificationsService.name);
 
-  constructor(
-    private readonly emailOutbox: EmailOutboxService,
-    private readonly config: AppConfigService,
-  ) {}
+  constructor(private readonly emailOutbox: EmailOutboxService) {}
 
   async orderPlaced(order: OrderDocument): Promise<void> {
     const orderId = this.orderId(order);
@@ -37,17 +33,7 @@ export class OrderEmailNotificationsService {
         `Payment method: ${order.paymentDetails.method}`,
         `Total: ${this.formatAmount(order.totalPrice, order.paymentDetails.currency)}`,
         '',
-        'We will email you when your order status changes.',
       ].join('\n'),
-    );
-    await this.enqueueAdmin(
-      order,
-      'placed',
-      `New order received (${orderId})`,
-      `A new order was placed.\nOrder: ${orderId}\nTotal: ${this.formatAmount(
-        order.totalPrice,
-        order.paymentDetails.currency,
-      )}\nPayment method: ${order.paymentDetails.method}`,
     );
   }
 
@@ -59,8 +45,7 @@ export class OrderEmailNotificationsService {
       [
         `Hi ${this.customerName(order)},`,
         '',
-        `Order ${this.orderId(order)} has been accepted and is being prepared.`,
-        'We will email you again when it ships.',
+        `Order ${this.orderId(order)} has been accepted and is being prepared.`
       ].join('\n'),
     );
   }
@@ -244,7 +229,7 @@ export class OrderEmailNotificationsService {
         `Tracking update: ${event.message}`,
         ...(event.location ? [`Current location: ${event.location}`] : []),
         '',
-        'Visit My Orders in the app and select Track Order to view the tracking details and map (when location coordinates are available).',
+        'Visit My Orders in the app and select Track Order to view the tracking details and map.',
       ].join('\n'),
     );
   }
@@ -315,14 +300,8 @@ export class OrderEmailNotificationsService {
         `Hi ${this.customerName(order)},`,
         '',
         `We received your ${type.toLowerCase()} request for order ${this.orderId(order)}.`,
-        'Our team will review it and email you with an update.',
+        'Our team will review it and update you .',
       ].join('\n'),
-    );
-    await this.enqueueAdmin(
-      order,
-      event,
-      `New ${type.toLowerCase()} request (${this.orderId(order)})`,
-      `A customer submitted a ${type.toLowerCase()} request.\nOrder: ${this.orderId(order)}\nRequest status: ${order.returnRequest?.status ?? 'unknown'}`,
     );
   }
 
@@ -446,31 +425,6 @@ export class OrderEmailNotificationsService {
 
     await this.enqueue({
       eventKey: `order:${this.orderId(order)}:${event}:customer`,
-      to: recipient,
-      subject,
-      text,
-    });
-  }
-
-  private async enqueueAdmin(
-    order: OrderDocument,
-    event: string,
-    subject: string,
-    text: string,
-  ): Promise<void> {
-    const recipient = this.config.smtpConfig.adminEmail?.trim();
-    if (!recipient) {
-      return;
-    }
-    if (!isEmail(recipient)) {
-      this.logger.warn(
-        `Skipping ${event} admin email for order ${this.orderId(order)} because SMTP_ADMIN_EMAIL is invalid`,
-      );
-      return;
-    }
-
-    await this.enqueue({
-      eventKey: `order:${this.orderId(order)}:${event}:admin`,
       to: recipient,
       subject,
       text,

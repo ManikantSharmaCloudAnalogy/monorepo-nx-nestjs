@@ -69,7 +69,6 @@ export class AppConfigService {
       user: this.configService.get<string>('SMTP_USER'),
       password: this.configService.get<string>('SMTP_PASS'),
       from: this.configService.get<string>('SMTP_FROM'),
-      adminEmail: this.configService.get<string>('SMTP_ADMIN_EMAIL'),
     };
   }
 
