@@ -28,6 +28,7 @@
     "mongodb": "^7.7.0",
     "mongoose": "^9.10.2",
     "nest-winston": "^2.0.0",
+    "nodemailer": "^10.3.1",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "passport-strategy": "^1.0.0",

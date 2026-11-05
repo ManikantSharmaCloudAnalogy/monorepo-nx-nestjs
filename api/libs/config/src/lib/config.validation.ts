@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common/services/logger.service';
-import { plainToInstance } from 'class-transformer';
+import { plainToInstance, Transform, Type } from 'class-transformer';
 import {
   IsEnum,
   IsNotEmpty,
@@ -79,6 +79,25 @@ class EnvironomentVariable {
   @IsString({ message: 'CLOUDINARY_API_SECRET must be a valid string' })
   @IsNotEmpty({ message: 'CLOUDINARY_API_SECRET is required' })
   CLOUDINARY_API_SECRET!: string;
+
+  @Transform(({ value }) =>
+    value === true ||
+    (typeof value === 'string' && value.trim().toLowerCase() === 'true'),
+  )
+  SMTP_ENABLED = false;
+
+  SMTP_HOST?: string;
+
+  @Type(() => Number)
+  SMTP_PORT?: number;
+
+  SMTP_FROM?: string;
+
+  SMTP_USER?: string;
+
+  SMTP_PASS?: string;
+
+  SMTP_ADMIN_EMAIL?: string;
 }
 const logger = new Logger('ConfigValidation');
 const formatValidationError = (errors: ValidationError[]): string => {
@@ -101,6 +120,7 @@ export function validateEnv(config: Record<string, unknown>) {
     },
     {} as Record<string, unknown>,
   );
+  const smtpEnabledValue = cleanConfig['SMTP_ENABLED'];
 
   const validatedConfig = plainToInstance(EnvironomentVariable, cleanConfig, {
     enableImplicitConversion: true,
@@ -118,6 +138,52 @@ export function validateEnv(config: Record<string, unknown>) {
       '\n ✗ please fix the above env variables in your .env file\n ',
     );
     process.exit(1);
+  }
+
+  const smtpIssues: string[] = [];
+  if (
+    smtpEnabledValue !== undefined &&
+    !['true', 'false'].includes(String(smtpEnabledValue).trim().toLowerCase())
+  ) {
+    smtpIssues.push('SMTP_ENABLED must be true or false');
+  }
+  if (validatedConfig.SMTP_ENABLED) {
+    if (
+      !validatedConfig.SMTP_HOST?.trim() ||
+      /[\r\n]/.test(validatedConfig.SMTP_HOST)
+    ) {
+      smtpIssues.push('SMTP_HOST is required');
+    }
+    if (
+      typeof validatedConfig.SMTP_PORT !== 'number' ||
+      !Number.isInteger(validatedConfig.SMTP_PORT) ||
+      validatedConfig.SMTP_PORT < 1 ||
+      validatedConfig.SMTP_PORT > 65535
+    ) {
+      smtpIssues.push('SMTP_PORT must be a number between 1 and 65535');
+    }
+    if (
+      !validatedConfig.SMTP_FROM?.trim() ||
+      /[\r\n]/.test(validatedConfig.SMTP_FROM)
+    ) {
+      smtpIssues.push('SMTP_FROM is required and must not contain line breaks');
+    }
+    if (
+      Boolean(validatedConfig.SMTP_USER?.trim()) !==
+      Boolean(validatedConfig.SMTP_PASS?.trim())
+    ) {
+      smtpIssues.push('SMTP_USER and SMTP_PASS must be configured together');
+    }
+  }
+  if (smtpIssues.length > 0) {
+    validatedConfig.SMTP_ENABLED = false;
+    logger.warn(
+      `SMTP configuration is invalid; email delivery is disabled: ${smtpIssues.join('; ')}`,
+    );
+  } else if (validatedConfig.SMTP_ENABLED) {
+    validatedConfig.SMTP_HOST = validatedConfig.SMTP_HOST?.trim();
+    validatedConfig.SMTP_FROM = validatedConfig.SMTP_FROM?.trim();
+    validatedConfig.SMTP_USER = validatedConfig.SMTP_USER?.trim();
   }
 
   logger.log('✓ Environment variable validated successfully');

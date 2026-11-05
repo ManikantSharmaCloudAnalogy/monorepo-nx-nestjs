@@ -22,6 +22,7 @@ export interface OrderReturnRequest {
   status: ReturnRequestStatus;
   requestedAt: Date;
   approvedAt?: Date;
+  itemsReceivedAt?: Date;
   resolvedAt?: Date;
   refundId?: string;
   resolutionMessage?: string;
@@ -46,6 +47,7 @@ export const OrderReturnRequestSchema = new MongooseSchema(
     },
     requestedAt: { type: Date, required: true },
     approvedAt: { type: Date },
+    itemsReceivedAt: { type: Date },
     resolvedAt: { type: Date },
     refundId: { type: String },
     resolutionMessage: { type: String, trim: true, maxlength: 500 },

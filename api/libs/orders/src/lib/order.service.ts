@@ -3,6 +3,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
@@ -26,6 +27,7 @@ import {
   UserDocument,
 } from '@poster-parlor-api/models';
 import { PaginatedOrdersResponse } from '@poster-parlor-api/shared';
+import { OrderEmailNotificationsService } from '@poster-parlor-api/notifications';
 import { Model } from 'mongoose';
 import { PaymentService } from './payment.service';
 
@@ -41,7 +43,19 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     @InjectModel(Poster.name) private posterModel: Model<PosterDocument>,
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     private readonly paymentService: PaymentService,
+    @Optional()
+    private readonly orderEmailNotifications?: OrderEmailNotificationsService,
   ) {}
+
+  public async ensureOrderPlacedNotification(
+    order: OrderDocument,
+  ): Promise<void> {
+    await this.notifyEmailSafely(
+      'order-placed',
+      order,
+      () => this.orderEmailNotifications?.ensureOrderPlaced(order),
+    );
+  }
 
   async onModuleInit(): Promise<void> {
     await this.orderModel.collection.updateMany(
@@ -83,7 +97,8 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     }
     this.isCompletingDueRefunds = true;
     try {
-      await this.orderModel.updateMany(
+      const completedAt = new Date();
+      const completionResult = await this.orderModel.updateMany(
         {
           'returnRequest.type': ReturnRequestType.RETURN,
           'returnRequest.status': ReturnRequestStatus.REFUNDING,
@@ -95,13 +110,38 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
             status: OrderStatus.RETURNED,
             isPaid: false,
             refundStatus: OrderRefundStatus.REFUNDED,
-            refundCompletedAt: new Date(),
+            refundCompletedAt: completedAt,
             'returnRequest.status': ReturnRequestStatus.REFUNDED,
             'returnRequest.resolvedAt': new Date(),
           },
           $unset: { refundScheduledAt: 1 },
         },
       ).exec();
+      if (
+        (completionResult?.modifiedCount ?? 0) > 0 &&
+        this.orderEmailNotifications
+      ) {
+        try {
+          const completedReturns = await this.orderModel
+            .find({
+              refundCompletedAt: completedAt,
+              status: OrderStatus.RETURNED,
+              refundStatus: OrderRefundStatus.REFUNDED,
+            })
+            .exec();
+          for (const order of completedReturns) {
+            await this.notifyEmailSafely(
+              'return-refund-completed',
+              order,
+              () => this.orderEmailNotifications?.returnRefundCompleted(order),
+            );
+          }
+        } catch (notificationError) {
+          this.logger.error(
+            `Could not queue scheduled return refund emails (${this.emailErrorName(notificationError)})`,
+          );
+        }
+      }
     } catch (error) {
       this.refundSweepBackoffUntil = Date.now() + 5_000;
       this.logger.error(
@@ -307,7 +347,13 @@ public async createOrder(
         if (!savedOrder) {
           throw new BadRequestException('failed to create Order');
         }
-        return savedOrder;
+        const createdOrder = savedOrder;
+        await this.notifyEmailSafely(
+          'order-placed',
+          createdOrder,
+          () => this.orderEmailNotifications?.orderPlaced(createdOrder),
+        );
+        return createdOrder;
       } finally {
         await session.endSession();
       }
@@ -460,6 +506,11 @@ public async markOrderDelivered(
   if (!deliveredOrder) {
     throw new BadRequestException('Order status changed; refresh and try again');
   }
+  await this.notifyEmailSafely(
+    'order-delivered',
+    deliveredOrder,
+    () => this.orderEmailNotifications?.orderDelivered(deliveredOrder),
+  );
   return deliveredOrder;
 }
 
@@ -484,6 +535,11 @@ public async markCodPaymentReceived(orderId: string): Promise<OrderDocument> {
       'Only delivered, unpaid COD orders can be marked as paid',
     );
   }
+  await this.notifyEmailSafely(
+    'cod-payment-received',
+    updatedOrder,
+    () => this.orderEmailNotifications?.codPaymentReceived(updatedOrder),
+  );
   return updatedOrder;
 }
 
@@ -606,6 +662,11 @@ private async cancelOrderAndRestock(
   } else {
     cancelled = restockedOrder;
   }
+  await this.notifyEmailSafely(
+    'order-cancelled',
+    cancelled,
+    () => this.orderEmailNotifications?.orderCancelled(cancelled),
+  );
   return cancelled;
 }
 
@@ -628,10 +689,18 @@ public async refundCancelledOrder(orderId: string): Promise<OrderDocument> {
   const transactionId = order.paymentDetails.transactionId;
   const keepCancelledStatus = order.cancelledByCustomer === true;
   if (!transactionId) {
-    await this.orderModel.updateOne(
+    const failedRefund = await this.orderModel.updateOne(
       { _id: orderId, refundStatus: OrderRefundStatus.PROCESSING },
       { $set: { refundStatus: OrderRefundStatus.FAILED } },
     ).exec();
+    if (failedRefund.matchedCount === 1) {
+      await this.notifyEmailSafely(
+        'cancellation-refund-failed',
+        order,
+        () =>
+          this.orderEmailNotifications?.cancellationRefundFailed(order),
+      );
+    }
     throw new BadRequestException('Cancelled order has no payment transaction ID');
   }
 
@@ -649,6 +718,11 @@ public async refundCancelledOrder(orderId: string): Promise<OrderDocument> {
         'Refund failed and its status could not be saved; please check the order before retrying',
       );
     }
+    await this.notifyEmailSafely(
+      'cancellation-refund-failed',
+      order,
+      () => this.orderEmailNotifications?.cancellationRefundFailed(order),
+    );
     throw new BadRequestException(
       'Order was cancelled, but the refund failed. An administrator can retry the refund.',
     );
@@ -668,6 +742,12 @@ public async refundCancelledOrder(orderId: string): Promise<OrderDocument> {
     { new: true },
   ).exec();
   if (!refunded) throw new BadRequestException('Refund was issued but the order could not be updated');
+  await this.notifyEmailSafely(
+    'cancellation-refund-completed',
+    refunded,
+    () =>
+      this.orderEmailNotifications?.cancellationRefundCompleted(refunded),
+  );
   return refunded;
 }
 
@@ -803,6 +883,11 @@ public async requestReturn(
       'Order status changed or another return/exchange request was submitted; refresh and try again',
     );
   }
+  await this.notifyEmailSafely(
+    'return-requested',
+    created,
+    () => this.orderEmailNotifications?.returnRequested(created),
+  );
   return created;
 }
 
@@ -868,6 +953,20 @@ public async resolveReturnRequest(
         : 'Return or exchange request is already being processed or was resolved',
     );
   }
+  if (!approved) {
+    await this.notifyEmailSafely(
+      'return-rejected',
+      resolved,
+      () => this.orderEmailNotifications?.returnRejected(resolved),
+    );
+  }
+  if (approved) {
+    await this.notifyEmailSafely(
+      'return-approved',
+      resolved,
+      () => this.orderEmailNotifications?.returnApproved(resolved),
+    );
+  }
   if (
     approved &&
     resolved.returnRequest?.type === ReturnRequestType.EXCHANGE
@@ -902,7 +1001,7 @@ public async completeReturnRequest(orderId: string): Promise<OrderDocument> {
     ? `TEST-REFUND-${orderId}-${Date.now()}`
     : undefined;
 
-  const locked = await this.orderModel.findOneAndUpdate(
+  let locked = await this.orderModel.findOneAndUpdate(
     {
       _id: orderId,
       status: OrderStatus.RETURN_REQUESTED,
@@ -948,6 +1047,33 @@ public async completeReturnRequest(orderId: string): Promise<OrderDocument> {
     throw error;
   }
 
+  try {
+    const markedReceived = await this.orderModel.findOneAndUpdate(
+      {
+        _id: orderId,
+        'returnRequest.status': nextRequestStatus,
+      },
+      { $set: { 'returnRequest.itemsReceivedAt': new Date() } },
+      { new: true },
+    ).exec();
+    if (markedReceived) {
+      locked = markedReceived;
+    } else {
+      this.logger.error(
+        `Could not persist the received-items notification marker for order ${orderId}`,
+      );
+    }
+  } catch (error) {
+    this.logger.error(
+      `Could not persist the received-items notification marker for order ${orderId} (${this.emailErrorName(error)})`,
+    );
+  }
+
+  await this.notifyEmailSafely(
+    'return-received',
+    locked,
+    () => this.orderEmailNotifications?.returnReceived(locked),
+  );
   if (isCod || isTestRefund) return locked;
 
   let refund: Awaited<ReturnType<PaymentService['refundPayment']>>;
@@ -957,7 +1083,7 @@ public async completeReturnRequest(orderId: string): Promise<OrderDocument> {
       order.totalPrice,
     );
   } catch (error) {
-    await this.orderModel.updateOne(
+    const failedRefund = await this.orderModel.updateOne(
       { _id: orderId, 'returnRequest.status': ReturnRequestStatus.REFUNDING },
       {
         $set: {
@@ -967,6 +1093,13 @@ public async completeReturnRequest(orderId: string): Promise<OrderDocument> {
         $unset: { refundScheduledAt: 1 },
       },
     ).exec();
+    if (failedRefund.matchedCount === 1) {
+      await this.notifyEmailSafely(
+        'return-refund-failed',
+        locked,
+        () => this.orderEmailNotifications?.returnRefundFailed(locked),
+      );
+    }
     throw error;
   }
 
@@ -994,6 +1127,11 @@ public async completeReturnRequest(orderId: string): Promise<OrderDocument> {
       `Refund ${refund.id} was issued, but the order status could not be updated; verify the provider refund before retrying`,
     );
   }
+  await this.notifyEmailSafely(
+    'return-refund-completed',
+    refunded,
+    () => this.orderEmailNotifications?.returnRefundCompleted(refunded),
+  );
   return refunded;
 }
 
@@ -1256,6 +1394,11 @@ public async completeExchangeRequest(orderId: string): Promise<OrderDocument> {
   if (!completed) {
     throw new BadRequestException('Exchange was applied but could not be finalized; retry it');
   }
+  await this.notifyEmailSafely(
+    'exchange-completed',
+    completed,
+    () => this.orderEmailNotifications?.exchangeCompleted(completed),
+  );
   return completed;
 }
 
@@ -1340,7 +1483,41 @@ private async transitionOrder(
   if (!transitionedOrder) {
     throw new BadRequestException('Order status changed; refresh and try again');
   }
+  if (nextStatus === OrderStatus.SHIPPED) {
+    await this.notifyEmailSafely(
+      'order-shipped',
+      transitionedOrder,
+      () => this.orderEmailNotifications?.orderShipped(transitionedOrder),
+    );
+  } else if (nextStatus === OrderStatus.PROCESSING) {
+    await this.notifyEmailSafely(
+      'order-accepted',
+      transitionedOrder,
+      () => this.orderEmailNotifications?.orderAccepted(transitionedOrder),
+    );
+  }
   return transitionedOrder;
+}
+
+private async notifyEmailSafely(
+  event: string,
+  order: OrderDocument,
+  notify?: () => Promise<void> | undefined,
+): Promise<void> {
+  if (!notify) {
+    return;
+  }
+  try {
+    await notify();
+  } catch (error) {
+    this.logger.error(
+      `Could not queue ${event} email for order ${String(order._id)}; the existing order operation was not affected (${this.emailErrorName(error)})`,
+    );
+  }
+}
+
+private emailErrorName(error: unknown): string {
+  return error instanceof Error ? error.name : 'UnknownError';
 }
 
 private createStatusTrackingEvent(

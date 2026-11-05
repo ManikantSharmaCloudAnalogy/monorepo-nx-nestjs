@@ -29,7 +29,8 @@
       "@poster-parlor-api/admin": ["./libs/admin/src/index.ts"],
       "@poster-parlor-api/shared": ["./libs/shared/src/index.ts"],
       "@poster-parlor-api/review": ["./libs/review/src/index.ts"],
-      "@poster-parlor-api/wishlist": ["./libs/wishlist/src/index.ts"]
+      "@poster-parlor-api/wishlist": ["./libs/wishlist/src/index.ts"],
+      "@poster-parlor-api/notifications": ["./libs/notifications/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

@@ -6,11 +6,6 @@
     "auditLog": "logs\\.2194f000f4a9cf57dd5b2c96296c3ed0ae0442e0-audit.json",
     "files": [
         {
-            "date": 1792641775352,
-            "name": "logs\\PosterParlor-info-2026-10-22.log",
-            "hash": "c197bf2ddac7ea9ae3368584b9f7cd0ab938659a4c7942c5883b01f1d774ec97"
-        },
-        {
             "date": 1792727512600,
             "name": "logs\\PosterParlor-info-2026-10-23.log",
             "hash": "f641eedd93e7b01abbf5921aacd912e2e75fb035f09c76226b1cc0496972d443"
@@ -34,6 +29,11 @@
             "date": 1793695349067,
             "name": "logs\\PosterParlor-info-2026-11-03.log",
             "hash": "c144fbf57b045d9bee862651ef873fbb2eafa842c0430b993a77b344d926a195"
+        },
+        {
+            "date": 1793860707878,
+            "name": "logs\\PosterParlor-info-2026-11-05.log",
+            "hash": "0544f43881519b423142f04c3306445f4df05a68d9e584302bc7eded39fae06f"
         }
     ],
     "hashType": "sha256"

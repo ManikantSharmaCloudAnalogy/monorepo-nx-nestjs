@@ -4,6 +4,7 @@ export * from './schema/poster.schema';
 export * from './schema/order.schema';
 export * from './schema/review.schema';
 export * from './schema/wishlist.schema';
+export * from './schema/notification-outbox.schema';
 export * from './dto/user.dto';
 export * from './dto/poster.dto';
 export * from './dto/order.dto';
