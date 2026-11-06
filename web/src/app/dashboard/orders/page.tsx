@@ -553,7 +553,7 @@ function OrderCard({
               disabled={isUpdating}
               onClick={() => onConfirmManualReturn(id)}
             >
-              Confirm COD refund paid
+              Confirm  refund paid
             </Button>
           )}
           {order.status === "PENDING" && (
