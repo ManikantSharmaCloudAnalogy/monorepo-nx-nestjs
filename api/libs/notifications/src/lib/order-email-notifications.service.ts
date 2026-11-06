@@ -38,18 +38,19 @@ export class OrderEmailNotificationsService {
   }
 
   async orderAccepted(order: OrderDocument): Promise<void> {
-    /*await this.enqueueCustomer(
+    await this.enqueueCustomer(
       order,
       'accepted',
       'Your order is being prepared',
       [
         `Hi ${this.customerName(order)},`,
         '',
-        `Order ${this.orderId(order)} has been accepted and is being prepared.`
+        `Order ${this.orderId(order)} has been accepted and is being prepared.`,
+        'We will email you again when it ships.',
       ].join('\n'),
     );
-    */
   }
+
   async ensureOrderPlaced(order: OrderDocument): Promise<void> {
     await this.orderPlaced(order);
   }
