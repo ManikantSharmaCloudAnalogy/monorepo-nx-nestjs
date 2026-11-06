@@ -179,8 +179,7 @@ export class AuthService {
 
   async registerWithEmail(
     dto: EmailRegisterDto,
-    res: Response,
-  ): Promise<AuthResponse> {
+  ): Promise<{ message: string }> {
     const email = dto.email.trim().toLowerCase();
     const name = dto.name.trim();
 
@@ -193,14 +192,12 @@ export class AuthService {
       throw new ConflictException('An account with this email already exists');
     }
 
-    let user: UserDocument;
     try {
-      user = await this.userModel.create({
+      await this.userModel.create({
         name,
         email,
         passwordHash: await this.hashPassword(dto.password),
         role: UserRole.USER,
-        lastLogin: new Date(),
         isActive: true,
       });
     } catch (error) {
@@ -217,7 +214,7 @@ export class AuthService {
       throw error;
     }
 
-    return this.createAuthResponse(user, res);
+    return { message: 'Account created successfully. Please sign in.' };
   }
 
   async loginWithEmail(

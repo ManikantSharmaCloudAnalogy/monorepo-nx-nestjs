@@ -47,15 +47,6 @@ const authSlice = createSlice({
     );
 
     builder.addMatcher(
-      authApi.endpoints.registerWithEmail.matchFulfilled,
-      (state, action) => {
-        state.user = action.payload.user;
-        state.accessToken = action.payload.accessToken;
-        state.isAuthenticated = true;
-      },
-    );
-
-    builder.addMatcher(
       authApi.endpoints.loginWithEmail.matchFulfilled,
       (state, action) => {
         state.user = action.payload.user;

@@ -4,7 +4,7 @@ import { baseQueryWithReauth } from "./base.query";
 export interface Review {
   _id?: string;
   posterId: string;
-  userId?: string | { _id?: string; name?: string; email?: string };
+  userId?: string | { _id?: string; name?: string; email?: string } | null;
   rating: number;
   comment?: string;
   images?: { url: string; public_id: string; format?: string }[];

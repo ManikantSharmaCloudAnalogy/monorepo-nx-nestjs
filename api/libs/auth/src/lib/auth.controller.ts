@@ -81,11 +81,8 @@ export class EmailAuthController {
 
   @Post('register')
   @Public()
-  async register(
-    @Body() dto: EmailRegisterDto,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    return this.authService.registerWithEmail(dto, res);
+  async register(@Body() dto: EmailRegisterDto) {
+    return this.authService.registerWithEmail(dto);
   }
 
   @Post('login')

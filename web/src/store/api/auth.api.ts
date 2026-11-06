@@ -39,7 +39,7 @@ export const authApi = createApi({
       },
     }),
     registerWithEmail: builder.mutation<
-      GoogleLoginResponse,
+      { message: string },
       { name: string; email: string; password: string }
     >({
       query: (body) => ({
@@ -47,15 +47,6 @@ export const authApi = createApi({
         method: "POST",
         body,
       }),
-      invalidatesTags: ["User"],
-      async onQueryStarted(_, { queryFulfilled }) {
-        try {
-          await queryFulfilled;
-          resetRefreshState();
-        } catch {
-          // Registration failed; keep the current refresh state.
-        }
-      },
     }),
     loginWithEmail: builder.mutation<
       GoogleLoginResponse,

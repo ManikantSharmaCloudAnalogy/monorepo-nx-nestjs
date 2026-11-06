@@ -6,26 +6,6 @@
     "auditLog": "logs\\.7d138f90cdad6f79d0d276a9cde1c4f58787a306-audit.json",
     "files": [
         {
-            "date": 1792035462073,
-            "name": "logs\\PosterParlor-error-2026-10-15.log",
-            "hash": "6c7e143a543377a15f4880e16dde2d44392e3c669f96e7139ad53d67985f9d14"
-        },
-        {
-            "date": 1792124228702,
-            "name": "logs\\PosterParlor-error-2026-10-16.log",
-            "hash": "04ca421c814792068dcc5f0157edcfab8b8656fb1e8cdbff110d3245346226c3"
-        },
-        {
-            "date": 1792641775356,
-            "name": "logs\\PosterParlor-error-2026-10-22.log",
-            "hash": "e3231c4ae0cfa2af51ec7e002a90188d97b42e58b046e1ea7a254e776835f57c"
-        },
-        {
-            "date": 1792727512603,
-            "name": "logs\\PosterParlor-error-2026-10-23.log",
-            "hash": "a04ae1a72b43129922aeb150de5b10e0cf058deaf34244511ffed5af97f0fe51"
-        },
-        {
             "date": 1793077770864,
             "name": "logs\\PosterParlor-error-2026-10-27.log",
             "hash": "b1be6f811e12fd303681846612313442b74fdb2d9b084e8f104d64d85d72eeb3"
@@ -36,9 +16,29 @@
             "hash": "42bcec3de5a3d96b6713312d2b8da4936ebbbc758ccd34c990d29dd77ef97f86"
         },
         {
-            "date": 1793186330141,
-            "name": "logs/PosterParlor-error-2026-10-28.log",
-            "hash": "0b71025124c713867bbec886e0e762051ecdef3a24e69102eea95a09354a723a"
+            "date": 1793591532749,
+            "name": "logs\\PosterParlor-error-2026-11-02.log",
+            "hash": "76ae578c7218d2bf50c81a2b58a8e5c138f39415f6be2851a532cea35c24e688"
+        },
+        {
+            "date": 1793695349073,
+            "name": "logs\\PosterParlor-error-2026-11-03.log",
+            "hash": "ecb31c05f706cc814aebf6e3598f119a86b3cde31958afe8b1403fd5060e6cbd"
+        },
+        {
+            "date": 1793860707880,
+            "name": "logs\\PosterParlor-error-2026-11-05.log",
+            "hash": "c0758c29a3effeabae0a8fa455e37cced3250f128a0be41957b21c2f57fda77b"
+        },
+        {
+            "date": 1793931878467,
+            "name": "logs\\PosterParlor-error-2026-11-06.log",
+            "hash": "209f1a267560eff192dbefa75541f1f7c5d5b4b9138b2863e6269f39f3aa01f5"
+        },
+        {
+            "date": 1793940928312,
+            "name": "logs/PosterParlor-error-2026-11-06.log",
+            "hash": "4b4d1bc692541d1603b8fdf7de09e6c4b9748c379bbf199b20deb28e177ecdee"
         }
     ],
     "hashType": "sha256"

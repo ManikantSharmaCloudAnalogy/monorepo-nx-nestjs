@@ -441,9 +441,15 @@ function OrderCard({
 
       <div className="grid gap-5 px-4 py-5 sm:px-5 lg:grid-cols-[minmax(0,1fr)_minmax(14rem,0.7fr)_auto]">
         <div className="min-w-0">
-          <h2 className="font-semibold">{order.customer.name}</h2>
-          <p className="mt-1 break-all text-sm text-zinc-600">{order.customer.email}</p>
-          {order.customer.phone && (
+          <h2 className="font-semibold">
+            {order.customer?.name || "Customer details unavailable"}
+          </h2>
+          {order.customer?.email && (
+            <p className="mt-1 break-all text-sm text-zinc-600">
+              {order.customer.email}
+            </p>
+          )}
+          {order.customer?.phone && (
             <p className="mt-1 text-sm text-zinc-600">{order.customer.phone}</p>
           )}
           <p className="mt-3 flex items-start gap-2 text-sm leading-5 text-zinc-600">
@@ -732,7 +738,9 @@ function OrderCard({
           </div>
           {order.trackingEvents?.length ? (
             <p className="mt-1 text-xs text-zinc-500">
-              Latest update: {order.trackingEvents[order.trackingEvents.length - 1].message}
+              Latest update:{" "}
+              {order.trackingEvents[order.trackingEvents.length - 1]?.message ??
+                "Tracking update unavailable."}
             </p>
           ) : (
             <p className="mt-1 text-xs text-zinc-500">

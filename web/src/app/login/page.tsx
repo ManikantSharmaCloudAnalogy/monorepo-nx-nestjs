@@ -53,6 +53,12 @@ export default function LoginPage() {
     );
   };
 
+  const resetForm = () => {
+    setName("");
+    setEmail("");
+    setPassword("");
+  };
+
   const getErrorMessage = (error: unknown, fallback: string) => {
     const apiError = error as {
       data?: { message?: string | string[] };
@@ -76,12 +82,15 @@ export default function LoginPage() {
           email: email.trim(),
           password,
         }).unwrap();
-        toast.success("Your account has been created.");
+        resetForm();
+        setMode("signin");
+        toast.success("Account created. Please sign in.");
       } else {
         await loginWithEmail({ email: email.trim(), password }).unwrap();
+        resetForm();
         toast.success("You are signed in.");
+        finishSignIn();
       }
-      finishSignIn();
     } catch (error) {
       toast.error(
         getErrorMessage(
@@ -104,6 +113,7 @@ export default function LoginPage() {
 
     try {
       await loginWithGoogle(credential).unwrap();
+      resetForm();
       toast.success("You are signed in.");
       finishSignIn();
     } catch (error) {

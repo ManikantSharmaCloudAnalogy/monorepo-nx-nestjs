@@ -317,7 +317,10 @@ function PosterDetails({ posterId }: { posterId: string }) {
                 <p className="mt-1 text-sm text-muted-foreground">{selectedRating ? "Try another rating or view all reviews." : "Be the first to review this poster."}</p>
               </div>
             ) : reviewData?.reviews.map((review: Review) => {
-              const reviewer = typeof review.userId === "object" ? review.userId.name : undefined;
+              const reviewer =
+                review.userId && typeof review.userId === "object"
+                  ? review.userId.name
+                  : undefined;
               const initials = reviewer?.trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase() || "P";
               return (
                 <article key={review._id} className="py-5 sm:py-6">
