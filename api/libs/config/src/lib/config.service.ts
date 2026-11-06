@@ -61,6 +61,17 @@ export class AppConfigService {
     };
   }
 
+  get smtpConfig() {
+    return {
+      enabled: this.configService.get<boolean>('SMTP_ENABLED', false),
+      host: this.configService.get<string>('SMTP_HOST'),
+      port: this.configService.get<number>('SMTP_PORT'),
+      user: this.configService.get<string>('SMTP_USER'),
+      password: this.configService.get<string>('SMTP_PASS'),
+      from: this.configService.get<string>('SMTP_FROM'),
+    };
+  }
+
   get isDevelopment(): boolean {
     return this.appConfig.nodeEnv === 'development';
   }

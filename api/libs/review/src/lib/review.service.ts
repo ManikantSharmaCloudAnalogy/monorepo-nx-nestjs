@@ -230,7 +230,7 @@ export class ReviewService {
       const updateData = await this.reviewModel.findByIdAndUpdate(
         reviewId,
         updateReview,
-        { new: true },
+        { returnDocument: 'after' },
       );
       return updateData;
     } catch (error) {

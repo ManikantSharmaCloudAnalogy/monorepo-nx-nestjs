@@ -33,6 +33,7 @@ describe('OrderController.verifyPaymentAndCreateOrder', () => {
     const orderService = {
       findOrderByPaymentId: jest.fn().mockResolvedValue(null),
       createOrder: jest.fn().mockRejectedValue(orderError),
+      ensureOrderPlacedNotification: jest.fn().mockResolvedValue(undefined),
     };
     const paymentService = {
       verifyPaymentSignature: jest.fn().mockReturnValue({ isValid: true }),
@@ -105,6 +106,9 @@ describe('OrderController.verifyPaymentAndCreateOrder', () => {
 
     expect(orderService.createOrder).not.toHaveBeenCalled();
     expect(paymentService.refundPayment).not.toHaveBeenCalled();
+    expect(orderService.ensureOrderPlacedNotification).toHaveBeenCalledWith(
+      existingOrder,
+    );
   });
 
   it('returns the committed order instead of refunding after a duplicate retry', async () => {
@@ -121,6 +125,9 @@ describe('OrderController.verifyPaymentAndCreateOrder', () => {
     ).resolves.toBe(existingOrder);
 
     expect(paymentService.refundPayment).not.toHaveBeenCalled();
+    expect(orderService.ensureOrderPlacedNotification).toHaveBeenCalledWith(
+      existingOrder,
+    );
   });
 
   it('does not refund when MongoDB reports an unknown transaction commit result', async () => {

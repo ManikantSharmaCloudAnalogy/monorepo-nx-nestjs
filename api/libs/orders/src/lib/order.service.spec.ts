@@ -44,11 +44,15 @@ jest.mock('@poster-parlor-api/models', () => ({
   Poster: { name: 'Poster' },
   User: { name: 'User' },
 }));
+jest.mock('@poster-parlor-api/notifications', () => ({
+  OrderEmailNotificationsService: class OrderEmailNotificationsService {},
+}));
 jest.mock('./payment.service', () => ({
   PaymentService: class PaymentService {},
 }));
 
 import { OrderService } from './order.service';
+import { Logger } from '@nestjs/common';
 import {
   ReturnRequestDecision,
   ReturnRequestType,
@@ -61,6 +65,32 @@ const updateResult = (matchedCount: number) => ({
 const createTransactionSession = () => ({
   withTransaction: jest.fn(async (callback: () => Promise<void>) => callback()),
   endSession: jest.fn().mockResolvedValue(undefined),
+});
+
+describe('OrderService email notification isolation', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('does not fail an existing flow when enqueueing an order email fails', async () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const notifications = {
+      ensureOrderPlaced: jest
+        .fn()
+        .mockRejectedValue(new Error('outbox unavailable')),
+    };
+    const service = new OrderService(
+      {} as ConstructorParameters<typeof OrderService>[0],
+      {} as ConstructorParameters<typeof OrderService>[1],
+      {} as ConstructorParameters<typeof OrderService>[2],
+      {} as ConstructorParameters<typeof OrderService>[3],
+      notifications as never,
+    );
+    const order = { _id: 'order-123' } as never;
+
+    await expect(service.ensureOrderPlacedNotification(order)).resolves.toBeUndefined();
+    expect(notifications.ensureOrderPlaced).toHaveBeenCalledWith(order);
+  });
 });
 
 describe('OrderService.validateOrderItems', () => {
@@ -465,6 +495,7 @@ describe('OrderService order status transitions', () => {
     initialStatus: string,
     method: string,
     isPaid: boolean,
+    notifications?: { orderAccepted?: jest.Mock; orderShipped?: jest.Mock },
   ) => {
     const order = {
       _id: orderId,
@@ -518,10 +549,45 @@ describe('OrderService order status transitions', () => {
       {} as ConstructorParameters<typeof OrderService>[1],
       {} as ConstructorParameters<typeof OrderService>[2],
       {} as ConstructorParameters<typeof OrderService>[3],
+      notifications as never,
     );
 
-    return { service, order, findOneAndUpdate };
+    return { service, order, findOneAndUpdate, notifications };
   };
+
+  it('queues an acceptance email only after the status transition succeeds', async () => {
+    const notifications = { orderAccepted: jest.fn().mockResolvedValue(undefined) };
+    const { service, order } = createService(
+      'PENDING',
+      'ONLINE',
+      true,
+      notifications,
+    );
+
+    await service.acceptOrder(orderId);
+
+    expect(order.status).toBe('PROCESSING');
+    expect(notifications.orderAccepted).toHaveBeenCalledWith(order);
+  });
+
+  it('queues a shipment email only after the status transition succeeds', async () => {
+    const notifications = { orderShipped: jest.fn().mockResolvedValue(undefined) };
+    const { service, order } = createService(
+      'PROCESSING',
+      'ONLINE',
+      true,
+      notifications,
+    );
+
+    await service.shipOrder(orderId, {
+      location: 'Jaipur distribution center',
+      latitude: 26.9124,
+      longitude: 75.7873,
+    });
+
+    expect(order.status).toBe('SHIPPED');
+    expect(notifications.orderShipped).toHaveBeenCalledWith(order);
+  });
 
   it.each([
     ['COD', false, true],
@@ -705,7 +771,7 @@ describe('OrderService order status transitions', () => {
             }),
           },
         },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       );
       expect(order.trackingEvents).toHaveLength(1);
     });
@@ -1262,7 +1328,7 @@ describe('OrderService return and exchange requests', () => {
           'returnRequest.status': 'APPROVED',
         }),
       }),
-      { new: true },
+      { returnDocument: 'after' },
     );
   });
 
@@ -1370,7 +1436,10 @@ describe('OrderService return and exchange requests', () => {
           }),
         }),
       }),
-      expect.objectContaining({ new: true, runValidators: true }),
+      expect.objectContaining({
+        returnDocument: 'after',
+        runValidators: true,
+      }),
     );
   });
 

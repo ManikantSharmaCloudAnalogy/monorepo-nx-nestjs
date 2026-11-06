@@ -88,7 +88,11 @@ describe('WishlistService', () => {
     expect(wishlistModel.findOneAndUpdate).toHaveBeenCalledWith(
       { userId, posterId },
       { $setOnInsert: { userId, posterId } },
-      { upsert: true, new: true, setDefaultsOnInsert: true },
+      {
+        upsert: true,
+        returnDocument: 'after',
+        setDefaultsOnInsert: true,
+      },
     );
   });
 

@@ -126,6 +126,7 @@ export class OrderController {
             user.id,
         );
         if (existingOrder) {
+            await this.orderService.ensureOrderPlacedNotification(existingOrder);
             return HttpResponse.success(
                 existingOrder,
                 'Payment was already processed for this order',
@@ -174,6 +175,7 @@ export class OrderController {
                 );
             }
             if (existingOrder) {
+                await this.orderService.ensureOrderPlacedNotification(existingOrder);
                 return HttpResponse.success(
                     existingOrder,
                     'Payment was already processed for this order',
