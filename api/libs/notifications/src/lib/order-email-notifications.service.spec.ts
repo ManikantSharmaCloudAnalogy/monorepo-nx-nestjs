@@ -45,6 +45,24 @@ describe('OrderEmailNotificationsService', () => {
     );
   });
 
+  it('uses a readable order status in the placed email', async () => {
+    const emailOutbox = { enqueue: jest.fn().mockResolvedValue(undefined) };
+    const service = new OrderEmailNotificationsService(
+      emailOutbox as unknown as EmailOutboxService,
+    );
+
+    await service.orderPlaced(order as never);
+
+    expect(emailOutbox.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: expect.stringContaining('Status: Pending'),
+      }),
+    );
+    expect(emailOutbox.enqueue.mock.calls[0][0].text).not.toContain(
+      'Status: PENDING',
+    );
+  });
+
   it('queues an accepted-order email with HTML-escaped customer content', async () => {
     const emailOutbox = { enqueue: jest.fn().mockResolvedValue(undefined) };
     const service = new OrderEmailNotificationsService(
@@ -190,6 +208,35 @@ describe('OrderEmailNotificationsService', () => {
     );
   });
 
+  it('sends an exchange-completed email when only the return request status changes', async () => {
+    const emailOutbox = { enqueue: jest.fn().mockResolvedValue(undefined) };
+    const service = new OrderEmailNotificationsService(
+      emailOutbox as unknown as EmailOutboxService,
+    );
+
+    await service.processOrderChange({
+      operationType: 'update',
+      order: {
+        ...order,
+        status: 'PROCESSING',
+        returnRequest: {
+          type: 'EXCHANGE',
+          status: 'EXCHANGED',
+          requestedAt: new Date('2026-01-01T00:00:00.000Z'),
+        },
+      } as never,
+      updatedFields: { 'returnRequest.status': 'EXCHANGED' },
+    });
+
+    expect(emailOutbox.enqueue).toHaveBeenCalledTimes(1);
+    expect(emailOutbox.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventKey: 'order:order-123:exchange-completed-1767225600000:customer',
+        subject: 'Your exchange has been processed',
+      }),
+    );
+  });
+
   it('queues return receipt only after the successful restock marker is saved', async () => {
     const emailOutbox = { enqueue: jest.fn().mockResolvedValue(undefined) };
     const service = new OrderEmailNotificationsService(
@@ -231,6 +278,72 @@ describe('OrderEmailNotificationsService', () => {
         eventKey: 'order:order-123:return-received-1767225600000:customer',
         subject: 'Your returned items were received',
       }),
+    );
+  });
+
+  it('queues return-received and refund-completed emails when both fields change together', async () => {
+    const emailOutbox = { enqueue: jest.fn().mockResolvedValue(undefined) };
+    const service = new OrderEmailNotificationsService(
+      emailOutbox as unknown as EmailOutboxService,
+    );
+    const requestedAt = new Date('2026-01-01T00:00:00.000Z');
+    const itemsReceivedAt = new Date('2026-01-02T00:00:00.000Z');
+
+    await service.processOrderChange({
+      operationType: 'update',
+      order: {
+        ...order,
+        status: 'RETURN_REQUESTED',
+        returnRequest: {
+          type: 'RETURN',
+          status: 'REFUNDED',
+          requestedAt,
+          itemsReceivedAt,
+        },
+      } as never,
+      updatedFields: {
+        'returnRequest.status': 'REFUNDED',
+        'returnRequest.itemsReceivedAt': itemsReceivedAt,
+      },
+    });
+
+    expect(emailOutbox.enqueue).toHaveBeenCalledTimes(2);
+    expect(emailOutbox.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventKey: 'order:order-123:return-received-1767225600000:customer',
+        subject: 'Your returned items were received',
+      }),
+    );
+    expect(emailOutbox.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventKey: 'order:order-123:return-refund-completed-1767225600000:customer',
+        subject: 'Your return refund is complete',
+      }),
+    );
+  });
+
+  it('does not leave an extra space before the return-request message punctuation', async () => {
+    const emailOutbox = { enqueue: jest.fn().mockResolvedValue(undefined) };
+    const service = new OrderEmailNotificationsService(
+      emailOutbox as unknown as EmailOutboxService,
+    );
+
+    await service.returnRequested({
+      ...order,
+      returnRequest: {
+        type: 'RETURN',
+        status: 'REQUESTED',
+        requestedAt: new Date('2026-01-01T00:00:00.000Z'),
+      },
+    } as never);
+
+    expect(emailOutbox.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: expect.stringContaining('Our team will review it and update you.'),
+      }),
+    );
+    expect(emailOutbox.enqueue.mock.calls[0][0].text).not.toContain(
+      'update you .',
     );
   });
 

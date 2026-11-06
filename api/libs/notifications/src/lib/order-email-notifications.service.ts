@@ -29,7 +29,7 @@ export class OrderEmailNotificationsService {
         `Hi ${this.customerName(order)},`,
         '',
         `We received order ${orderId}.`,
-        `Status: ${order.status}`,
+        `Status: ${this.orderStatusLabel(order.status)}`,
         `Payment method: ${order.paymentDetails.method}`,
         `Total: ${this.formatAmount(order.totalPrice, order.paymentDetails.currency)}`,
         '',
@@ -38,7 +38,7 @@ export class OrderEmailNotificationsService {
   }
 
   async orderAccepted(order: OrderDocument): Promise<void> {
-    await this.enqueueCustomer(
+    /*await this.enqueueCustomer(
       order,
       'accepted',
       'Your order is being prepared',
@@ -48,8 +48,8 @@ export class OrderEmailNotificationsService {
         `Order ${this.orderId(order)} has been accepted and is being prepared.`
       ].join('\n'),
     );
+    */
   }
-
   async ensureOrderPlaced(order: OrderDocument): Promise<void> {
     await this.orderPlaced(order);
   }
@@ -77,14 +77,17 @@ export class OrderEmailNotificationsService {
       updatedFields,
       'status',
     );
+    const exchangeCompleted =
+      returnRequest?.type === 'EXCHANGE' &&
+      returnRequest.status === 'EXCHANGED' &&
+      (statusChanged
+        ? order.status === 'PROCESSING'
+        : returnRequestChanged);
 
     if (statusChanged) {
       switch (order.status) {
         case 'PROCESSING':
-          if (
-            returnRequest?.type === 'EXCHANGE' &&
-            returnRequest.status === 'EXCHANGED'
-          ) {
+          if (exchangeCompleted) {
             await this.exchangeCompleted(order);
           } else {
             await this.orderAccepted(order);
@@ -102,12 +105,14 @@ export class OrderEmailNotificationsService {
       }
     }
 
-    if (
-      returnRequestChanged &&
-      returnRequest?.status === 'REQUESTED'
-    ) {
+    if (!statusChanged && exchangeCompleted) {
+      await this.exchangeCompleted(order);
+    }
+
+    if (returnRequestChanged && returnRequest?.status === 'REQUESTED') {
       await this.returnRequested(order);
-    } else if (
+    }
+    if (
       returnRequestChanged &&
       returnRequest?.status === 'APPROVED' &&
       (Object.prototype.hasOwnProperty.call(
@@ -118,20 +123,14 @@ export class OrderEmailNotificationsService {
           updatedFields['returnRequest'] !== null))
     ) {
       await this.returnApproved(order);
-    } else if (
-      returnRequestChanged &&
-      returnRequest?.status === 'REJECTED'
-    ) {
+    }
+    if (returnRequestChanged && returnRequest?.status === 'REJECTED') {
       await this.returnRejected(order);
-    } else if (
-      itemsReceivedAtChanged &&
-      returnRequest?.itemsReceivedAt
-    ) {
+    }
+    if (itemsReceivedAtChanged && returnRequest?.itemsReceivedAt) {
       await this.returnReceived(order);
-    } else if (
-      returnRequestChanged &&
-      returnRequest?.status === 'REFUNDED'
-    ) {
+    }
+    if (returnRequestChanged && returnRequest?.status === 'REFUNDED') {
       await this.returnRefundCompleted(order);
     }
 
@@ -300,19 +299,21 @@ export class OrderEmailNotificationsService {
         `Hi ${this.customerName(order)},`,
         '',
         `We received your ${type.toLowerCase()} request for order ${this.orderId(order)}.`,
-        'Our team will review it and update you .',
+        'Our team will review it and update you.',
       ].join('\n'),
     );
   }
 
   async returnApproved(order: OrderDocument): Promise<void> {
     const type = order.returnRequest?.type === 'EXCHANGE' ? 'exchange' : 'return';
+    /*
     await this.enqueueCustomer(
       order,
       this.returnEventKey(order, 'return-approved'),
       `Your ${type} request was approved`,
       `Hi ${this.customerName(order)},\n\nYour ${type} request for order ${this.orderId(order)} was approved. We will update you as it is processed.`,
     );
+    */
   }
 
   async returnRejected(order: OrderDocument): Promise<void> {
@@ -591,5 +592,25 @@ export class OrderEmailNotificationsService {
 
   private formatAmount(amount: number, currency: string): string {
     return `${currency || 'INR'} ${Number.isFinite(amount) ? amount.toFixed(2) : 'unavailable'}`;
+  }
+
+  private orderStatusLabel(status: string): string {
+    const labels: Record<string, string> = {
+      PENDING: 'Pending',
+      PROCESSING: 'Being prepared',
+      SHIPPED: 'Shipped',
+      DELIVERED: 'Delivered',
+      CANCELLED: 'Cancelled',
+      CANCELLED_REFUNDED: 'Cancelled and refunded',
+      RETURN_REQUESTED: 'Return requested',
+      RETURNED: 'Returned',
+    };
+    return (
+      labels[status] ??
+      status
+        .replace(/_/g, ' ')
+        .toLowerCase()
+        .replace(/\b\w/g, (letter) => letter.toUpperCase())
+    );
   }
 }
