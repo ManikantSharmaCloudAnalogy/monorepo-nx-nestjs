@@ -5,7 +5,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { AppConfigService, ConfigModule } from '@poster-parlor-api/config';
 import { User, UserSchema } from '@poster-parlor-api/models';
 import { AuthService } from './auth.service';
-import { GoogleAuthController } from './auth.controller';
+import { EmailAuthController, GoogleAuthController } from './auth.controller';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { JwtStrategy } from '../stratergies/jwt.stratergy';
 import { RoleGuard } from '../guards/role.guard';
@@ -29,7 +29,7 @@ import { RoleGuard } from '../guards/role.guard';
     PassportModule.register({ defaultStrategy: 'jwt' }),
     MongooseModule.forFeature([{ name: User.name, schema: UserSchema }]),
   ],
-  controllers: [GoogleAuthController],
+  controllers: [GoogleAuthController, EmailAuthController],
   providers: [AuthService, JwtStrategy, JwtAuthGuard, RoleGuard],
   exports: [AuthService, JwtAuthGuard],
 })

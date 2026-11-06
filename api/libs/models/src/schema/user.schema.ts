@@ -25,8 +25,11 @@ export class User {
   @Prop({ default: null })
   lastLogin!: Date | null;
 
-  @Prop({ required: true })
-  googleId!: string;
+  @Prop({ default: null })
+  googleId?: string | null;
+
+  @Prop({ default: null, select: false })
+  passwordHash?: string | null;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

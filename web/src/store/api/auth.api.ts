@@ -38,6 +38,44 @@ export const authApi = createApi({
         }
       },
     }),
+    registerWithEmail: builder.mutation<
+      GoogleLoginResponse,
+      { name: string; email: string; password: string }
+    >({
+      query: (body) => ({
+        url: "/auth/email/register",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["User"],
+      async onQueryStarted(_, { queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          resetRefreshState();
+        } catch {
+          // Registration failed; keep the current refresh state.
+        }
+      },
+    }),
+    loginWithEmail: builder.mutation<
+      GoogleLoginResponse,
+      { email: string; password: string }
+    >({
+      query: (body) => ({
+        url: "/auth/email/login",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["User"],
+      async onQueryStarted(_, { queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          resetRefreshState();
+        } catch {
+          // Login failed; keep the current refresh state.
+        }
+      },
+    }),
     refreshToken: builder.mutation<RefreshTokenResponse, void>({
       query: () => ({
         url: "/auth/google/refresh",
@@ -69,6 +107,8 @@ export const authApi = createApi({
 
 export const {
   useLoginWithGoogleMutation,
+  useRegisterWithEmailMutation,
+  useLoginWithEmailMutation,
   useRefreshTokenMutation,
   useLogoutMutation,
   useGetCurrentUserQuery,

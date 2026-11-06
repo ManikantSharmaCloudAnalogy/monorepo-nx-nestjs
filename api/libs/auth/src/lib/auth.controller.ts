@@ -12,7 +12,11 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
-import { GoogleLoginDto } from '@poster-parlor-api/models';
+import {
+  EmailLoginDto,
+  EmailRegisterDto,
+  GoogleLoginDto,
+} from '@poster-parlor-api/models';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import {
   Auth,
@@ -56,7 +60,7 @@ export class GoogleAuthController {
     const result = await this.GoogleauthService.refreshAccessToken(token, res);
     return result;
   }
-@Auth()
+  @Auth()
   @Get('me')
   async getCurrentUser(@CurrentUser() user: AuthenticatedUser) {
     return user;
@@ -67,5 +71,30 @@ export class GoogleAuthController {
   async logout(@Res({ passthrough: true }) res: Response) {
     const result = await this.GoogleauthService.logout(res);
     return result;
+  }
+}
+
+@Controller('auth/email')
+@UseGuards(JwtAuthGuard)
+export class EmailAuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  @Post('register')
+  @Public()
+  async register(
+    @Body() dto: EmailRegisterDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.authService.registerWithEmail(dto, res);
+  }
+
+  @Post('login')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  async login(
+    @Body() dto: EmailLoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.authService.loginWithEmail(dto, res);
   }
 }

@@ -47,13 +47,28 @@ const authSlice = createSlice({
     );
 
     builder.addMatcher(
-      authApi.endpoints.logout.matchFulfilled,
-      (state) => {
-        state.user = null;
-        state.accessToken = null;
-        state.isAuthenticated = false;
+      authApi.endpoints.registerWithEmail.matchFulfilled,
+      (state, action) => {
+        state.user = action.payload.user;
+        state.accessToken = action.payload.accessToken;
+        state.isAuthenticated = true;
       },
     );
+
+    builder.addMatcher(
+      authApi.endpoints.loginWithEmail.matchFulfilled,
+      (state, action) => {
+        state.user = action.payload.user;
+        state.accessToken = action.payload.accessToken;
+        state.isAuthenticated = true;
+      },
+    );
+
+    builder.addMatcher(authApi.endpoints.logout.matchFulfilled, (state) => {
+      state.user = null;
+      state.accessToken = null;
+      state.isAuthenticated = false;
+    });
 
     builder.addMatcher(
       authApi.endpoints.refreshToken.matchFulfilled,
