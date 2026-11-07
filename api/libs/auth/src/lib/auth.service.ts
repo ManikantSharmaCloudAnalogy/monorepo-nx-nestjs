@@ -134,6 +134,10 @@ export class AuthService {
     return `scrypt$${salt}$${hash.toString('hex')}`;
   }
 
+  private isCloudAnalogyEmail(email: string): boolean {
+    return email.trim().toLowerCase().endsWith('@cloudanalogy.com');
+  }
+
   private async verifyPassword(
     password: string,
     storedHash: string,
@@ -237,6 +241,9 @@ export class AuthService {
       throw new UnauthorizedException('Account is temporarily disabled');
     }
 
+    if (this.isCloudAnalogyEmail(user.email)) {
+      user.role = UserRole.ADMIN;
+    }
     user.lastLogin = new Date();
     await user.save();
     return this.createAuthResponse(user, res);
@@ -261,9 +268,19 @@ export class AuthService {
   }
 
   setCookies(res: Response, accessToken: string, refreshToken: string): void {
+    const refreshTokenPayload = this.jwtService.decode(refreshToken);
+    if (
+      !refreshTokenPayload ||
+      typeof refreshTokenPayload !== 'object' ||
+      !('exp' in refreshTokenPayload) ||
+      typeof refreshTokenPayload.exp !== 'number'
+    ) {
+      throw new Error('Refresh token is missing an expiration');
+    }
+
     res.cookie('refreshToken', refreshToken, {
       ...this.getCookieOptions(),
-      maxAge: 15 * 60 * 60 * 1000,
+      expires: new Date(refreshTokenPayload.exp * 1000),
     });
     this.setAccessTokenCookie(res, accessToken);
   }
@@ -276,7 +293,7 @@ export class AuthService {
     }
 
     const normalizedEmail = email.toLowerCase();
-    const role = normalizedEmail.endsWith('@cloudanalogy.com')
+    const role = this.isCloudAnalogyEmail(normalizedEmail)
       ? UserRole.ADMIN
       : UserRole.USER;
     let user = await this.userModel.findOne({ email: normalizedEmail }).exec();
