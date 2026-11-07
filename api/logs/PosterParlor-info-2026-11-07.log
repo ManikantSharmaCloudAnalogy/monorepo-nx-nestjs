@@ -202,3 +202,199 @@
 {"@timestamp":"2026-Nov-07 15:24:38","level":"info","message":"Nest application successfully started","context":"NestApplication"}
 {"@timestamp":"2026-Nov-07 15:24:38","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
 {"@timestamp":"2026-Nov-07 15:25:05","level":"info","message":"Resuming order notification change stream from its durable checkpoint","context":"OrderChangeStreamWorker"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"PassportModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"JwtModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"NotificationsModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"ReviewModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"WishlistModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"InventoryModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"AuthModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"OrderModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"GoogleAuthController {/api/auth/google}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/auth/google/login, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/auth/google/refresh, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/auth/google/me, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/auth/google/logout, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"EmailAuthController {/api/auth/email}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/auth/email/register, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/auth/email/login, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"InventoryController {/api/inventory}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/inventory, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/inventory/featured, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/inventory, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/inventory/search, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/inventory/:id, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/inventory/:id, PUT} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/inventory/:id/hard, DELETE} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/inventory/category/list, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"ReviewController {/api/reviews}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/reviews/:id, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/reviews/:id, PUT} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/reviews/:id/mine, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/reviews/:id, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/reviews/:id, DELETE} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"OrderController {/api/orders}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/payment/key, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/payment/initiate, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/shipping/quote, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/payment/verify, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/:id/cancel, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/admin, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/admin/:id/accept, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/admin/:id/ship, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/admin/:id/tracking, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/admin/:id/deliver, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/admin/:id/cod-payment, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/admin/:id/cancel, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/admin/:id/refund, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/admin/:id/return-request, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/admin/:id/return-request/receive, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/admin/:id/return-request/manual-refund, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/admin/:id/exchange/complete, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/:id/return-request, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/:id/tracking, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/orders/:id, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"WishlistController {/api/wishlist}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/wishlist/events, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/wishlist, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/wishlist/:posterId, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Mapped {/api/wishlist/:posterId, DELETE} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"SMTP email worker enabled; polling every 5000 ms","context":"SmtpEmailWorker"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Resuming order notification change stream from its durable checkpoint","context":"OrderChangeStreamWorker"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Nov-07 15:56:33","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Nov-07 15:56:34","level":"error","message":"GET /api/auth/google/me - 401 - Login Required to access this resource","context":"Http","error":{"name":"UnauthorizedException","message":"Login Required to access this resource"},"trace":[{"function":"JwtAuthGuard.handleRequest","file":"src/guards/jwt-auth.guard.ts","line":50,"column":19},{"function":"anonymous","file":"passport/dist/auth.guard.js","line":41,"column":147},{"function":"anonymous","file":"passport/dist/auth.guard.js","line":84,"column":24}],"metadata":{"statusCode":401,"errorCode":"Unauthorized","path":"/api/auth/google/me","method":"GET"}}
+{"@timestamp":"2026-Nov-07 15:56:34","level":"error","message":"✗ POST /api/auth/google/refresh 401 - 1ms","context":"Http","error":"No refresh token provided","metadata":{"method":"POST","url":"/api/auth/google/refresh","statusCode":401,"duration":"1ms","ip":"::1","userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36","controller":"GoogleAuthController","handler":"refresh"}}
+{"@timestamp":"2026-Nov-07 15:56:34","level":"error","message":"POST /api/auth/google/refresh - 401 - No refresh token provided","context":"Http","error":{"name":"UnauthorizedException","message":"No refresh token provided"},"trace":[{"function":"GoogleAuthController.refresh","file":"src/lib/auth.controller.ts","line":57,"column":13},{"function":"anonymous","file":"core/router/router-execution-context.js","line":39,"column":29},{"function":"processTicksAndRejections","file":"node:internal/process/task_queues","line":104,"column":5}],"metadata":{"statusCode":401,"errorCode":"Unauthorized","path":"/api/auth/google/refresh","method":"POST"}}
+{"@timestamp":"2026-Nov-07 15:57:12","level":"info","message":"✓ POST /api/auth/google/login 200 - 486ms","context":"Http"}
+{"@timestamp":"2026-Nov-07 15:57:12","level":"info","message":"✓ GET /api/auth/google/me 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Nov-07 15:57:16","level":"info","message":"✓ POST /api/auth/google/logout 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Nov-07 15:57:26","level":"error","message":"✗ POST /api/auth/email/register 409 - 10ms","context":"Http","error":"An account with this email already exists","metadata":{"method":"POST","url":"/api/auth/email/register","statusCode":409,"duration":"10ms","ip":"::1","userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36","controller":"EmailAuthController","handler":"register"}}
+{"@timestamp":"2026-Nov-07 15:57:26","level":"error","message":"POST /api/auth/email/register - 409 - An account with this email already exists","context":"Http","error":{"name":"ConflictException","message":"An account with this email already exists"},"trace":[{"function":"AuthService.registerWithEmail","file":"src/lib/auth.service.ts","line":196,"column":13},{"function":"processTicksAndRejections","file":"node:internal/process/task_queues","line":104,"column":5}],"metadata":{"statusCode":409,"errorCode":"Conflict","path":"/api/auth/email/register","method":"POST"}}
+{"@timestamp":"2026-Nov-07 15:59:23","level":"error","message":"GET /api/auth/google/me - 401 - Login Required to access this resource","context":"Http","error":{"name":"UnauthorizedException","message":"Login Required to access this resource"},"trace":[{"function":"JwtAuthGuard.handleRequest","file":"src/guards/jwt-auth.guard.ts","line":50,"column":19},{"function":"anonymous","file":"passport/dist/auth.guard.js","line":41,"column":147},{"function":"anonymous","file":"passport/dist/auth.guard.js","line":84,"column":24}],"metadata":{"statusCode":401,"errorCode":"Unauthorized","path":"/api/auth/google/me","method":"GET"}}
+{"@timestamp":"2026-Nov-07 15:59:23","level":"error","message":"✗ POST /api/auth/google/refresh 401 - 1ms","context":"Http","error":"No refresh token provided","metadata":{"method":"POST","url":"/api/auth/google/refresh","statusCode":401,"duration":"1ms","ip":"::1","userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36","controller":"GoogleAuthController","handler":"refresh"}}
+{"@timestamp":"2026-Nov-07 15:59:23","level":"error","message":"POST /api/auth/google/refresh - 401 - No refresh token provided","context":"Http","error":{"name":"UnauthorizedException","message":"No refresh token provided"},"trace":[{"function":"GoogleAuthController.refresh","file":"src/lib/auth.controller.ts","line":57,"column":13},{"function":"anonymous","file":"core/router/router-execution-context.js","line":39,"column":29},{"function":"processTicksAndRejections","file":"node:internal/process/task_queues","line":104,"column":5}],"metadata":{"statusCode":401,"errorCode":"Unauthorized","path":"/api/auth/google/refresh","method":"POST"}}
+{"@timestamp":"2026-Nov-07 15:59:45","level":"info","message":"✓ POST /api/auth/email/register 201 - 58ms","context":"Http"}
+{"@timestamp":"2026-Nov-07 15:59:53","level":"info","message":"✓ POST /api/auth/google/login 200 - 15ms","context":"Http"}
+{"@timestamp":"2026-Nov-07 15:59:53","level":"info","message":"✓ GET /api/auth/google/me 200 - 0ms","context":"Http"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Starting Nest application...","context":"NestFactory"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"PassportModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"LoggerModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"WinstonModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"ConfigHostModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"/VVV.*:*@/, //***:***@","context":"DatabaseConfig"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"ConfigModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"JwtModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"AppModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"MongooseCoreModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"MongooseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"DatabaseModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"NotificationsModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"ReviewModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"WishlistModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"InventoryModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"AuthModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"OrderModule dependencies initialized","context":"InstanceLoader"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"AppController {/api}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"DatabaseController {/api/db-health}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/db-health, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"GoogleAuthController {/api/auth/google}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/auth/google/login, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/auth/google/refresh, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/auth/google/me, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/auth/google/logout, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"EmailAuthController {/api/auth/email}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/auth/email/register, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/auth/email/login, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"InventoryController {/api/inventory}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/inventory, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/inventory/featured, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/inventory, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/inventory/search, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/inventory/:id, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/inventory/:id, PUT} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/inventory/:id/hard, DELETE} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/inventory/category/list, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"ReviewController {/api/reviews}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/reviews/:id, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/reviews/:id, PUT} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/reviews/:id/mine, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/reviews/:id, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/reviews/:id, DELETE} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"OrderController {/api/orders}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/payment/key, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/payment/initiate, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/shipping/quote, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/payment/verify, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/:id/cancel, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/admin, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/admin/:id/accept, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/admin/:id/ship, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/admin/:id/tracking, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/admin/:id/deliver, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/admin/:id/cod-payment, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/admin/:id/cancel, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/admin/:id/refund, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/admin/:id/return-request, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/admin/:id/return-request/receive, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/admin/:id/return-request/manual-refund, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/admin/:id/exchange/complete, PATCH} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/:id/return-request, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/:id/tracking, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/orders/:id, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"WishlistController {/api/wishlist}:","context":"RoutesResolver"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/wishlist/events, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/wishlist, GET} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/wishlist/:posterId, POST} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Mapped {/api/wishlist/:posterId, DELETE} route","context":"RouterExplorer"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"SMTP email worker enabled; polling every 5000 ms","context":"SmtpEmailWorker"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Database module initialized","context":"DatabaseModule"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Nest application successfully started","context":"NestApplication"}
+{"@timestamp":"2026-Nov-07 16:05:10","level":"info","message":"Application is running on: http://localhost:3009/api","context":"Http"}
+{"@timestamp":"2026-Nov-07 16:05:50","level":"info","message":"Resuming order notification change stream from its durable checkpoint","context":"OrderChangeStreamWorker"}
+{"@timestamp":"2026-Nov-07 16:12:52","level":"error","message":"POST /api/auth/email/login - 400 - Expected property name or '}' in JSON at position 1 (line 1 column 2)","context":"Http","error":{"name":"BadRequestException","message":"Expected property name or '}' in JSON at position 1 (line 1 column 2)"},"trace":[{"function":"RoutesResolver.mapExternalException","file":"core/router/routes-resolver.js","line":100,"column":24},{"function":"callback","file":"core/router/routes-resolver.js","line":86,"column":24},{"function":"anonymous","file":"core/router/router-proxy.js","line":21,"column":23}],"metadata":{"statusCode":400,"errorCode":"Bad Request","path":"/api/auth/email/login","method":"POST"}}
+{"@timestamp":"2026-Nov-07 16:13:16","level":"error","message":"GET /api/auth/google/me - 401 - Login Required to access this resource","context":"Http","error":{"name":"UnauthorizedException","message":"Login Required to access this resource"},"trace":[{"function":"JwtAuthGuard.handleRequest","file":"src/guards/jwt-auth.guard.ts","line":50,"column":19},{"function":"anonymous","file":"passport/dist/auth.guard.js","line":41,"column":147},{"function":"anonymous","file":"passport/dist/auth.guard.js","line":84,"column":24}],"metadata":{"statusCode":401,"errorCode":"Unauthorized","path":"/api/auth/google/me","method":"GET"}}
+{"@timestamp":"2026-Nov-07 16:13:16","level":"error","message":"✗ POST /api/auth/google/refresh 401 - 2ms","context":"Http","error":"No refresh token provided","metadata":{"method":"POST","url":"/api/auth/google/refresh","statusCode":401,"duration":"2ms","ip":"::1","userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.145.2 Chrome/150.0.7871.250 Electron/43.8.3 Safari/537.36","controller":"GoogleAuthController","handler":"refresh"}}
+{"@timestamp":"2026-Nov-07 16:13:16","level":"error","message":"POST /api/auth/google/refresh - 401 - No refresh token provided","context":"Http","error":{"name":"UnauthorizedException","message":"No refresh token provided"},"trace":[{"function":"GoogleAuthController.refresh","file":"src/lib/auth.controller.ts","line":57,"column":13},{"function":"anonymous","file":"core/router/router-execution-context.js","line":39,"column":29},{"function":"processTicksAndRejections","file":"node:internal/process/task_queues","line":104,"column":5}],"metadata":{"statusCode":401,"errorCode":"Unauthorized","path":"/api/auth/google/refresh","method":"POST"}}
+{"@timestamp":"2026-Nov-07 16:13:18","level":"error","message":"POST /api/auth/email/login - 400 - Expected property name or '}' in JSON at position 1 (line 1 column 2)","context":"Http","error":{"name":"BadRequestException","message":"Expected property name or '}' in JSON at position 1 (line 1 column 2)"},"trace":[{"function":"RoutesResolver.mapExternalException","file":"core/router/routes-resolver.js","line":100,"column":24},{"function":"callback","file":"core/router/routes-resolver.js","line":86,"column":24},{"function":"anonymous","file":"core/router/router-proxy.js","line":21,"column":23}],"metadata":{"statusCode":400,"errorCode":"Bad Request","path":"/api/auth/email/login","method":"POST"}}
+{"@timestamp":"2026-Nov-07 16:13:48","level":"error","message":"✗ POST /api/auth/email/login 401 - 41ms","context":"Http","error":"Invalid email or password. If you signed up with Google, choose Continue with Google.","metadata":{"method":"POST","url":"/api/auth/email/login","statusCode":401,"duration":"41ms","ip":"::1","userAgent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.145.2 Chrome/150.0.7871.250 Electron/43.8.3 Safari/537.36","controller":"EmailAuthController","handler":"login"}}
+{"@timestamp":"2026-Nov-07 16:13:48","level":"error","message":"POST /api/auth/email/login - 401 - Invalid email or password. If you signed up with Google, choose Continue with Google.","context":"Http","error":{"name":"UnauthorizedException","message":"Invalid email or password. If you signed up with Google, choose Continue with Google."},"trace":[{"function":"AuthService.loginWithEmail","file":"src/lib/auth.service.ts","line":238,"column":13}],"metadata":{"statusCode":401,"errorCode":"Unauthorized","path":"/api/auth/email/login","method":"POST"}}
+{"@timestamp":"2026-Nov-07 16:13:48","level":"error","message":"GET /api/auth/google/me - 401 - Login Required to access this resource","context":"Http","error":{"name":"UnauthorizedException","message":"Login Required to access this resource"},"trace":[{"function":"JwtAuthGuard.handleRequest","file":"src/guards/jwt-auth.guard.ts","line":50,"column":19},{"function":"anonymous","file":"passport/dist/auth.guard.js","line":41,"column":147},{"function":"anonymous","file":"passport/dist/auth.guard.js","line":84,"column":24}],"metadata":{"statusCode":401,"errorCode":"Unauthorized","path":"/api/auth/google/me","method":"GET"}}
+{"@timestamp":"2026-Nov-07 16:13:51","level":"error","message":"✗ POST /api/auth/email/login 401 - 31ms","context":"Http","error":"Invalid email or password. If you signed up with Google, choose Continue with Google.","metadata":{"method":"POST","url":"/api/auth/email/login","statusCode":401,"duration":"31ms","ip":"::1","userAgent":"Mozilla/5.0 (Windows NT; Windows NT 10.0; en-IN) WindowsPowerShell/5.1.26100.9711","controller":"EmailAuthController","handler":"login"}}
+{"@timestamp":"2026-Nov-07 16:13:51","level":"error","message":"POST /api/auth/email/login - 401 - Invalid email or password. If you signed up with Google, choose Continue with Google.","context":"Http","error":{"name":"UnauthorizedException","message":"Invalid email or password. If you signed up with Google, choose Continue with Google."},"trace":[{"function":"AuthService.loginWithEmail","file":"src/lib/auth.service.ts","line":238,"column":13}],"metadata":{"statusCode":401,"errorCode":"Unauthorized","path":"/api/auth/email/login","method":"POST"}}

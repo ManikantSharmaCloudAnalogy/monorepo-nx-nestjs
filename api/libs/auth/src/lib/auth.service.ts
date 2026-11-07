@@ -235,7 +235,9 @@ export class AuthService {
       user?.passwordHash ?? DUMMY_PASSWORD_HASH,
     );
     if (!user || !passwordMatches) {
-      throw new UnauthorizedException('Invalid email or password');
+      throw new UnauthorizedException(
+        'Invalid email or password. If you signed up with Google, choose Continue with Google.',
+      );
     }
     if (!user.isActive) {
       throw new UnauthorizedException('Account is temporarily disabled');
