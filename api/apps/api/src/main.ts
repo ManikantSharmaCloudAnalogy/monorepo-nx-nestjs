@@ -1,9 +1,5 @@
-/**
- * This is not a production server yet!
- * This is only a minimal backend to get started.
- */
-
 import { NestFactory } from '@nestjs/core';
+import { setServers } from 'node:dns';
 import { AppModule } from './app/app.module';
 import { AppLogger } from '@poster-parlor-api/logger';
 import { AppConfigService } from '@poster-parlor-api/config';
@@ -12,6 +8,8 @@ import { ValidationPipe } from '@nestjs/common/pipes/validation.pipe';
 import cookieParser from 'cookie-parser';
 
 async function bootstrap() {
+  setServers(['8.8.8.8']);
+
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   const logger = app.get(AppLogger);
   logger.setContext('Bootstrap');

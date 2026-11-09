@@ -16,7 +16,7 @@ const poolSize=config.dbConfig.poolsize;
 const minPoolSize= Math.floor(poolSize*0.2);
 const [baseUri, ...queryParts] = dburl.split('?');
 const query = new URLSearchParams(queryParts.join('?'));
-query.set('retryWrites', 'false');
+query.set('retryWrites', 'true');
 logger.log(`/VVV.*:*@/, //***:***@`);
  return {
   uri: `${baseUri}?${query.toString()}`,
@@ -30,10 +30,10 @@ logger.log(`/VVV.*:*@/, //***:***@`);
     retryDelay: 2000,
     autoIndex: !isProduction,
     autoCreate: !isProduction,
-    tls: isProduction,
+    tls: isProduction || dburl.startsWith('mongodb+srv://'),
     tlsAllowInvalidCertificates: false,
     readPreference: 'primaryPreferred' as const,
-    retryWrites: false,
+    retryWrites: true,
     w: 'majority' as const,
     journal: true,
     compressors: 'zlib',
