@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useSyncExternalStore } from "react";
-import { ArrowLeft, RefreshCw } from "lucide-react";
+import { Suspense, useState, useSyncExternalStore } from "react";
+import { ArrowDownToLine, ArrowLeft, RefreshCw } from "lucide-react";
 import { useGetCurrentUserQuery } from "@/store/api/auth.api";
 import { useGetAdminEarningsQuery } from "@/store/api/order.api";
 
@@ -13,6 +13,9 @@ const formatPrice = (price: number) =>
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(price);
+
+const csvCell = (value: string | number) =>
+  `"${String(value).replace(/"/g, '""')}"`;
 
 export default function EarningsPage() {
   return (
@@ -29,6 +32,8 @@ export default function EarningsPage() {
 }
 
 function AdminEarnings() {
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const isHydrated = useSyncExternalStore(
     () => () => {},
     () => true,
@@ -41,17 +46,50 @@ function AdminEarnings() {
   const isAdmin =
     user?.role === "ADMIN" &&
     user.email?.toLowerCase().endsWith("@cloudanalogy.com");
+  const invalidDateRange = Boolean(startDate && endDate && startDate > endDate);
   const {
     data,
     error,
     isLoading,
     isFetching,
     refetch,
-  } = useGetAdminEarningsQuery(undefined, {
-    skip: !isAdmin,
+  } = useGetAdminEarningsQuery(
+    {
+      ...(startDate ? { startDate } : {}),
+      ...(endDate ? { endDate } : {}),
+    },
+    {
+    skip: !isAdmin || invalidDateRange,
     pollingInterval: 30000,
     refetchOnFocus: true,
-  });
+    },
+  );
+
+  const exportCsv = () => {
+    if (!data || invalidDateRange || isFetching) return;
+    const rows: (string | number)[][] = [
+      ["Report", "Admin poster earnings"],
+      ["Order date range (IST)", `${startDate || "Beginning"} to ${endDate || "No end date"}`],
+      ["Gross poster sales (INR)", data.grossPosterSales],
+      ["Confirmed refunds (INR)", data.refundedPosterSales],
+      ["Net poster earnings (INR)", data.netPosterEarnings],
+      ["Paid orders", data.paidOrderCount],
+      ["Refunded orders", data.refundedOrderCount],
+      ["Pending refund sales (INR)", data.pendingRefundPosterSales],
+      ["Pending refund orders", data.pendingRefundOrderCount],
+      ["Generated at (UTC)", new Date().toISOString()],
+    ];
+    const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
+    const file = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `poster-earnings-${startDate || "all-time"}-to-${endDate || "today"}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   if (!isHydrated || checkingAccount) {
     return (
@@ -87,22 +125,59 @@ function AdminEarnings() {
             <p className="text-xs font-semibold uppercase text-zinc-500">Store management</p>
             <h1 className="mt-1 text-2xl font-semibold">Poster earnings</h1>
             <p className="mt-1 max-w-2xl text-sm text-zinc-600">
-              All-time poster item revenue in INR. Shipping and tax are excluded;
+              Poster item revenue in INR. Shipping and tax are excluded;
               confirmed refunds are deducted. Pending refunds are shown separately.
+              Dates use IST order-creation date; refunds are attributed to their original order date.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            disabled={isFetching}
-            className="inline-flex h-10 items-center gap-2 border border-zinc-200 px-3 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
-          >
-            <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} aria-hidden="true" />
-            Refresh
-          </button>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="grid gap-1 text-xs font-medium text-zinc-600">
+              Order date from (IST)
+              <input
+                type="date"
+                value={startDate}
+                max={endDate || undefined}
+                onChange={(event) => setStartDate(event.target.value)}
+                className="h-10 rounded-md border border-zinc-200 px-2 text-sm text-zinc-950"
+              />
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-zinc-600">
+              Order date to (IST)
+              <input
+                type="date"
+                value={endDate}
+                min={startDate || undefined}
+                onChange={(event) => setEndDate(event.target.value)}
+                className="h-10 rounded-md border border-zinc-200 px-2 text-sm text-zinc-950"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              disabled={isFetching || invalidDateRange}
+              aria-label="Refresh earnings"
+              className="inline-flex h-10 items-center gap-2 border border-zinc-200 px-3 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+            >
+              <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} aria-hidden="true" />
+              Refresh
+            </button>
+            <button
+              type="button"
+              onClick={exportCsv}
+              disabled={!data || isFetching || invalidDateRange}
+              className="inline-flex h-10 items-center gap-2 border border-zinc-200 px-3 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50"
+            >
+              <ArrowDownToLine className="size-4" aria-hidden="true" />
+              Export CSV
+            </button>
+          </div>
         </div>
 
-        {isLoading ? (
+        {invalidDateRange ? (
+          <div role="alert" className="mt-6 border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            Start date cannot be after end date.
+          </div>
+        ) : isLoading ? (
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 3 }, (_, index) => (
               <div key={index} className="h-36 animate-pulse rounded-lg border border-zinc-200 bg-zinc-50" />

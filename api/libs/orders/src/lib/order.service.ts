@@ -379,7 +379,10 @@ public async getAllOrders(page = 1, limit = 10): Promise<PaginatedOrdersResponse
   };
 }
 
-public async getAdminEarnings(): Promise<{
+public async getAdminEarnings(
+  startDate?: Date,
+  endDateExclusive?: Date,
+): Promise<{
   grossPosterSales: number;
   refundedPosterSales: number;
   netPosterEarnings: number;
@@ -388,6 +391,9 @@ public async getAdminEarnings(): Promise<{
   pendingRefundPosterSales: number;
   pendingRefundOrderCount: number;
 }> {
+  const createdAt: { $gte?: Date; $lt?: Date } = {};
+  if (startDate) createdAt.$gte = startDate;
+  if (endDateExclusive) createdAt.$lt = endDateExclusive;
   const [summary] = await this.orderModel
     .aggregate<{
       grossPosterSales: number;
@@ -401,6 +407,7 @@ public async getAdminEarnings(): Promise<{
       {
         $match: {
           'paymentDetails.currency': 'INR',
+          ...(Object.keys(createdAt).length > 0 ? { createdAt } : {}),
           $or: [
             { isPaid: true },
             { refundStatus: OrderRefundStatus.REFUNDED },

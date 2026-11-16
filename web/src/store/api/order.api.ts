@@ -155,6 +155,11 @@ export interface AdminEarningsResponse {
   pendingRefundOrderCount: number;
 }
 
+export interface AdminEarningsParams {
+  startDate?: string;
+  endDate?: string;
+}
+
 export interface InitiatePaymentDto {
   items: OrderItem[];
   totalPrice: number;
@@ -283,8 +288,11 @@ export const orderApi = createApi({
       providesTags: ["Order"],
     }),
 
-    getAdminEarnings: builder.query<AdminEarningsResponse, void>({
-      query: () => "/orders/admin/earnings",
+    getAdminEarnings: builder.query<AdminEarningsResponse, AdminEarningsParams>({
+      query: (params) => ({
+        url: "/orders/admin/earnings",
+        params,
+      }),
       providesTags: ["Order"],
     }),
 

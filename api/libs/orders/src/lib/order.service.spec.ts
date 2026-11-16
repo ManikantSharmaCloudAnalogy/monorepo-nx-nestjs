@@ -166,6 +166,30 @@ describe('OrderService.getAdminEarnings', () => {
       pendingRefundOrderCount: 0,
     });
   });
+
+  it('filters by inclusive start and exclusive end order dates', async () => {
+    const aggregate = jest.fn().mockReturnValue({
+      exec: jest.fn().mockResolvedValue([]),
+    });
+    const service = new OrderService(
+      { aggregate } as unknown as ConstructorParameters<typeof OrderService>[0],
+      {} as ConstructorParameters<typeof OrderService>[1],
+      {} as ConstructorParameters<typeof OrderService>[2],
+      {} as ConstructorParameters<typeof OrderService>[3],
+    );
+    const startDate = new Date('2026-11-15T18:30:00.000Z');
+    const endDateExclusive = new Date('2026-11-16T18:30:00.000Z');
+
+    await service.getAdminEarnings(startDate, endDateExclusive);
+
+    expect(aggregate.mock.calls[0][0][0]).toEqual({
+      $match: {
+        'paymentDetails.currency': 'INR',
+        createdAt: { $gte: startDate, $lt: endDateExclusive },
+        $or: [{ isPaid: true }, { refundStatus: 'REFUNDED' }],
+      },
+    });
+  });
 });
 
 describe('OrderService.validateOrderItems', () => {
