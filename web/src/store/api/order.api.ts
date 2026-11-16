@@ -149,6 +149,8 @@ export interface AdminEarningsResponse {
   grossPosterSales: number;
   refundedPosterSales: number;
   netPosterEarnings: number;
+  shippingCollected: number;
+  taxCollected: number;
   paidOrderCount: number;
   refundedOrderCount: number;
   pendingRefundPosterSales: number;

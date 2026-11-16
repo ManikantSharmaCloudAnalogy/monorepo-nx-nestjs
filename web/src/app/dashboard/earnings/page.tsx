@@ -64,6 +64,9 @@ function AdminEarnings() {
     refetchOnFocus: true,
     },
   );
+  const totalCollected = data
+    ? data.netPosterEarnings + data.shippingCollected + data.taxCollected
+    : 0;
 
   const exportCsv = () => {
     if (!data || invalidDateRange || isFetching) return;
@@ -73,6 +76,9 @@ function AdminEarnings() {
       ["Gross poster sales (INR)", data.grossPosterSales],
       ["Confirmed refunds (INR)", data.refundedPosterSales],
       ["Net poster earnings (INR)", data.netPosterEarnings],
+      ["Shipping collected after confirmed refunds (INR)", data.shippingCollected],
+      ["Tax collected after confirmed refunds (INR)", data.taxCollected],
+      ["Total collected (INR)", totalCollected],
       ["Paid orders", data.paidOrderCount],
       ["Refunded orders", data.refundedOrderCount],
       ["Pending refund sales (INR)", data.pendingRefundPosterSales],
@@ -124,11 +130,6 @@ function AdminEarnings() {
             </Link>
             <p className="text-xs font-semibold uppercase text-zinc-500">Store management</p>
             <h1 className="mt-1 text-2xl font-semibold">Poster earnings</h1>
-            <p className="mt-1 max-w-2xl text-sm text-zinc-600">
-              Poster item revenue in INR. Shipping and tax are excluded;
-              confirmed refunds are deducted. Pending refunds are shown separately.
-              Dates use IST order-creation date; refunds are attributed to their original order date.
-            </p>
           </div>
           <div className="flex flex-wrap items-end gap-2">
             <label className="grid gap-1 text-xs font-medium text-zinc-600">
@@ -193,26 +194,49 @@ function AdminEarnings() {
         ) : data ? (
           <>
             <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <article className="rounded-lg border border-emerald-200 bg-emerald-50 p-5">
+              <article className="rounded-lg border border-emerald-200 bg-emerald-200 p-5">
                 <p className="text-sm font-medium text-emerald-900">Net poster earnings</p>
                 <p className="mt-3 text-3xl font-semibold tracking-tight text-emerald-950">
                   {formatPrice(data.netPosterEarnings)}
                 </p>
                 <p className="mt-2 text-xs text-emerald-900">Collected poster sales after confirmed refunds</p>
               </article>
-              <article className="rounded-lg border border-zinc-200 bg-white p-5">
+              <article className="rounded-lg border border-zinc-200 bg-slate-50 p-5">
                 <p className="text-sm font-medium text-zinc-600">Gross poster sales</p>
                 <p className="mt-3 text-3xl font-semibold tracking-tight">
                   {formatPrice(data.grossPosterSales)}
                 </p>
                 <p className="mt-2 text-xs text-zinc-500">{data.paidOrderCount} currently paid orders</p>
               </article>
-              <article className="rounded-lg border border-zinc-200 bg-white p-5">
+              <article className="rounded-lg border border-zinc-200 bg-slate-50 p-5">
                 <p className="text-sm font-medium text-zinc-600">Confirmed refunds</p>
                 <p className="mt-3 text-3xl font-semibold tracking-tight">
                   {formatPrice(data.refundedPosterSales)}
                 </p>
                 <p className="mt-2 text-xs text-zinc-500">{data.refundedOrderCount} refunded orders</p>
+              </article>
+              <article className="rounded-lg border border-zinc-200 bg-slate-50 p-5">
+                <p className="text-sm font-medium text-zinc-600">Shipping collected</p>
+                <p className="mt-3 text-3xl font-semibold tracking-tight">
+                  {formatPrice(data.shippingCollected)}
+                </p>
+                <p className="mt-2 text-xs text-zinc-500">After confirmed refunds</p>
+              </article>
+              <article className="rounded-lg border border-zinc-200 bg-slate-50 p-5">
+                <p className="text-sm font-medium text-zinc-600">Tax collected</p>
+                <p className="mt-3 text-3xl font-semibold tracking-tight">
+                  {formatPrice(data.taxCollected)}
+                </p>
+                <p className="mt-2 text-xs text-zinc-500">After confirmed refunds</p>
+              </article>
+              <article className="rounded-lg border border-zinc-200 bg-slate-100 p-5">
+                <p className="text-sm font-medium text-zinc-600">Total collected</p>
+                <p className="mt-3 text-3xl font-semibold tracking-tight">
+                  {formatPrice(totalCollected)}
+                </p>
+                <p className="mt-2 text-xs text-zinc-500">
+                  Net poster earnings + shipping + tax
+                </p>
               </article>
             </div>
 
@@ -220,7 +244,6 @@ function AdminEarnings() {
               <h2 id="pending-refunds-heading" className="font-semibold text-amber-950">Pending refunds</h2>
               <p className="mt-1 text-sm text-amber-900">
                 {formatPrice(data.pendingRefundPosterSales)} across {data.pendingRefundOrderCount} orders.
-                These amounts remain in earnings until the refund is confirmed.
               </p>
             </section>
           </>

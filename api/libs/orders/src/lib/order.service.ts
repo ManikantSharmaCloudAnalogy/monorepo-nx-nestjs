@@ -386,6 +386,8 @@ public async getAdminEarnings(
   grossPosterSales: number;
   refundedPosterSales: number;
   netPosterEarnings: number;
+  shippingCollected: number;
+  taxCollected: number;
   paidOrderCount: number;
   refundedOrderCount: number;
   pendingRefundPosterSales: number;
@@ -399,6 +401,8 @@ public async getAdminEarnings(
       grossPosterSales: number;
       refundedPosterSales: number;
       netPosterEarnings: number;
+      shippingCollected: number;
+      taxCollected: number;
       paidOrderCount: number;
       refundedOrderCount: number;
       pendingRefundPosterSales: number;
@@ -426,6 +430,8 @@ public async getAdminEarnings(
               [OrderRefundStatus.PROCESSING, OrderRefundStatus.MANUAL_PENDING],
             ],
           },
+          shippingCost: '$shippingCost',
+          taxAmount: '$taxAmount',
           posterSubtotal: {
             $reduce: {
               input: {
@@ -464,6 +470,18 @@ public async getAdminEarnings(
               $cond: ['$isRefunded', '$posterSubtotal', 0],
             },
           },
+          grossShippingCollected: { $sum: '$shippingCost' },
+          refundedShippingCollected: {
+            $sum: {
+              $cond: ['$isRefunded', '$shippingCost', 0],
+            },
+          },
+          grossTaxCollected: { $sum: '$taxAmount' },
+          refundedTaxCollected: {
+            $sum: {
+              $cond: ['$isRefunded', '$taxAmount', 0],
+            },
+          },
           paidOrderCount: {
             $sum: { $cond: ['$isPaid', 1, 0] },
           },
@@ -491,6 +509,23 @@ public async getAdminEarnings(
               2,
             ],
           },
+          shippingCollected: {
+            $round: [
+              {
+                $subtract: [
+                  '$grossShippingCollected',
+                  '$refundedShippingCollected',
+                ],
+              },
+              2,
+            ],
+          },
+          taxCollected: {
+            $round: [
+              { $subtract: ['$grossTaxCollected', '$refundedTaxCollected'] },
+              2,
+            ],
+          },
           paidOrderCount: 1,
           refundedOrderCount: 1,
           pendingRefundPosterSales: {
@@ -506,6 +541,8 @@ public async getAdminEarnings(
     grossPosterSales: 0,
     refundedPosterSales: 0,
     netPosterEarnings: 0,
+    shippingCollected: 0,
+    taxCollected: 0,
     paidOrderCount: 0,
     refundedOrderCount: 0,
     pendingRefundPosterSales: 0,

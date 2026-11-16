@@ -100,6 +100,8 @@ describe('OrderService.getAdminEarnings', () => {
       grossPosterSales: 1000,
       refundedPosterSales: 200,
       netPosterEarnings: 800,
+      shippingCollected: 150,
+      taxCollected: 90,
       paidOrderCount: 3,
       refundedOrderCount: 1,
       pendingRefundPosterSales: 100,
@@ -117,6 +119,8 @@ describe('OrderService.getAdminEarnings', () => {
       grossPosterSales: 1000,
       refundedPosterSales: 200,
       netPosterEarnings: 800,
+      shippingCollected: 150,
+      taxCollected: 90,
       paidOrderCount: 3,
       refundedOrderCount: 1,
       pendingRefundPosterSales: 100,
@@ -137,9 +141,23 @@ describe('OrderService.getAdminEarnings', () => {
     expect(sourceProjection.$project['posterSubtotal'].$reduce.input).toEqual({
       $cond: [{ $isArray: '$items' }, '$items', []],
     });
+    expect(sourceProjection.$project['shippingCost']).toBe('$shippingCost');
+    expect(sourceProjection.$project['taxAmount']).toBe('$taxAmount');
     const groupStage = pipeline.find(
       (stage: { $group?: Record<string, any> }) => stage.$group,
     );
+    expect(groupStage.$group['grossShippingCollected']).toEqual({
+      $sum: '$shippingCost',
+    });
+    expect(groupStage.$group['refundedShippingCollected']).toEqual({
+      $sum: { $cond: ['$isRefunded', '$shippingCost', 0] },
+    });
+    expect(groupStage.$group['grossTaxCollected']).toEqual({
+      $sum: '$taxAmount',
+    });
+    expect(groupStage.$group['refundedTaxCollected']).toEqual({
+      $sum: { $cond: ['$isRefunded', '$taxAmount', 0] },
+    });
     expect(groupStage.$group['pendingRefundPosterSales']).toEqual({
       $sum: { $cond: ['$hasPendingRefund', '$posterSubtotal', 0] },
     });
@@ -160,6 +178,8 @@ describe('OrderService.getAdminEarnings', () => {
       grossPosterSales: 0,
       refundedPosterSales: 0,
       netPosterEarnings: 0,
+      shippingCollected: 0,
+      taxCollected: 0,
       paidOrderCount: 0,
       refundedOrderCount: 0,
       pendingRefundPosterSales: 0,
