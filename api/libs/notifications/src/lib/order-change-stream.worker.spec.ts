@@ -94,13 +94,13 @@ describe('OrderChangeStreamWorker checkpointing', () => {
     await worker.onModuleDestroy();
   });
 
-  it('restarts from the current operation time when the resume token expires', async () => {
+  it('restarts from the current operation time when the resume token is invalid', async () => {
     const { worker, updateOne } = createWorker(jest.fn());
     const recover = (
       worker as unknown as {
-        recoverFromExpiredResumeToken: () => Promise<void>;
+        recoverFromInvalidResumeToken: () => Promise<void>;
       }
-    ).recoverFromExpiredResumeToken.bind(worker);
+    ).recoverFromInvalidResumeToken.bind(worker);
 
     await recover();
 
@@ -122,18 +122,50 @@ describe('OrderChangeStreamWorker checkpointing', () => {
     await worker.onModuleDestroy();
   });
 
-  it('recognizes MongoDB history-lost errors by code or code name', async () => {
+  it('recognizes invalid resume-token and history-lost errors', async () => {
     const { worker } = createWorker(jest.fn());
-    const isHistoryLost = (
+    const isResumeTokenInvalid = (
       worker as unknown as {
-        isChangeStreamHistoryLost: (error: unknown) => boolean;
+        isResumeTokenInvalid: (error: unknown) => boolean;
       }
-    ).isChangeStreamHistoryLost.bind(worker);
+    ).isResumeTokenInvalid.bind(worker);
 
-    expect(isHistoryLost({ code: 286 })).toBe(true);
-    expect(isHistoryLost({ codeName: 'ChangeStreamHistoryLost' })).toBe(true);
-    expect(isHistoryLost({ code: 11000 })).toBe(false);
+    expect(isResumeTokenInvalid({ code: 260 })).toBe(true);
+    expect(isResumeTokenInvalid({ code: '260' })).toBe(true);
+    expect(isResumeTokenInvalid({ codeName: 'InvalidResumeToken' })).toBe(true);
+    expect(isResumeTokenInvalid({ code: 286 })).toBe(true);
+    expect(isResumeTokenInvalid({ codeName: 'ChangeStreamHistoryLost' })).toBe(
+      true,
+    );
+    expect(isResumeTokenInvalid({ code: 11000 })).toBe(false);
     await worker.onModuleDestroy();
+  });
+
+  it('recovers an invalid resume token before retrying the stream', async () => {
+    const { worker } = createWorker(jest.fn());
+    const internal = worker as unknown as {
+      run: () => Promise<void>;
+      stopping: boolean;
+      acquireLease: jest.Mock;
+      consumeChanges: jest.Mock;
+      recoverFromInvalidResumeToken: jest.Mock;
+    };
+    const consumeChanges = jest
+      .fn()
+      .mockRejectedValueOnce({ code: 260 })
+      .mockImplementationOnce(async () => {
+        internal.stopping = true;
+      });
+    internal.acquireLease = jest.fn().mockResolvedValue(true);
+    internal.consumeChanges = consumeChanges;
+    internal.recoverFromInvalidResumeToken = jest
+      .fn()
+      .mockResolvedValue(undefined);
+
+    await internal.run();
+
+    expect(internal.recoverFromInvalidResumeToken).toHaveBeenCalledTimes(1);
+    expect(consumeChanges).toHaveBeenCalledTimes(2);
   });
 
   it('leaves the resume token unchanged when the outbox write fails', async () => {

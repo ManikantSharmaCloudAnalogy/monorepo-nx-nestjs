@@ -22,6 +22,7 @@ const CHECKPOINT_ID = 'orders';
 const LEASE_DURATION_MS = 60_000;
 const LEASE_RENEW_INTERVAL_MS = 15_000;
 const RECONNECT_DELAY_MS = 2_000;
+const INVALID_RESUME_TOKEN_CODE = 260;
 const CHANGE_STREAM_HISTORY_LOST_CODE = 286;
 
 interface ChangeStreamCheckpoint {
@@ -86,17 +87,17 @@ export class OrderChangeStreamWorker
         reconnectDelay = RECONNECT_DELAY_MS;
       } catch (error) {
         if (!this.stopping) {
-          if (this.isChangeStreamHistoryLost(error)) {
+          if (this.isResumeTokenInvalid(error)) {
             try {
-              await this.recoverFromExpiredResumeToken();
+              await this.recoverFromInvalidResumeToken();
               this.logger.error(
-                'Order notification change stream resume token expired; restarting from the current MongoDB operation time. Changes before that point may not have been notified.',
+                'Order notification change stream resume token is invalid or expired; restarting from the current MongoDB operation time. Changes before that point may not have been notified.',
               );
               reconnectDelay = RECONNECT_DELAY_MS;
               continue;
             } catch (recoveryError) {
               this.logger.error(
-                `Could not recover the expired order notification checkpoint (${this.safeErrorDetail(recoveryError)})`,
+                `Could not recover the invalid order notification checkpoint (${this.safeErrorDetail(recoveryError)})`,
               );
             }
           }
@@ -294,7 +295,7 @@ export class OrderChangeStreamWorker
     );
   }
 
-  private async recoverFromExpiredResumeToken(): Promise<void> {
+  private async recoverFromInvalidResumeToken(): Promise<void> {
     const collection = this.checkpointCollection();
     const checkpoint = await collection.findOne({
       _id: CHECKPOINT_ID,
@@ -339,15 +340,18 @@ export class OrderChangeStreamWorker
     return operationTime as Timestamp;
   }
 
-  private isChangeStreamHistoryLost(error: unknown): boolean {
+  private isResumeTokenInvalid(error: unknown): boolean {
     if (typeof error !== 'object' || error === null) {
       return false;
     }
     const code = 'code' in error ? error.code : undefined;
     const codeName = 'codeName' in error ? error.codeName : undefined;
     return (
+      code === INVALID_RESUME_TOKEN_CODE ||
+      code === String(INVALID_RESUME_TOKEN_CODE) ||
       code === CHANGE_STREAM_HISTORY_LOST_CODE ||
       code === String(CHANGE_STREAM_HISTORY_LOST_CODE) ||
+      codeName === 'InvalidResumeToken' ||
       codeName === 'ChangeStreamHistoryLost'
     );
   }
