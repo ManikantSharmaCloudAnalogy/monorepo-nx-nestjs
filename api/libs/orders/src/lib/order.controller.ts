@@ -273,6 +273,13 @@ export class OrderController {
         return HttpResponse.success(result, 'Orders fetched successfully');
     }
 
+    @Get('admin/earnings')
+    @Auth(UserRole.ADMIN)
+    async getAdminEarnings() {
+        const result = await this.orderService.getAdminEarnings();
+        return HttpResponse.success(result, 'Admin earnings fetched successfully');
+    }
+
     @Patch('admin/:id/accept')
     @Auth(UserRole.ADMIN)
     async acceptOrder(@Param('id') orderId: string) {

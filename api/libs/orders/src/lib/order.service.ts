@@ -379,6 +379,133 @@ public async getAllOrders(page = 1, limit = 10): Promise<PaginatedOrdersResponse
   };
 }
 
+public async getAdminEarnings(): Promise<{
+  grossPosterSales: number;
+  refundedPosterSales: number;
+  netPosterEarnings: number;
+  paidOrderCount: number;
+  refundedOrderCount: number;
+  pendingRefundPosterSales: number;
+  pendingRefundOrderCount: number;
+}> {
+  const [summary] = await this.orderModel
+    .aggregate<{
+      grossPosterSales: number;
+      refundedPosterSales: number;
+      netPosterEarnings: number;
+      paidOrderCount: number;
+      refundedOrderCount: number;
+      pendingRefundPosterSales: number;
+      pendingRefundOrderCount: number;
+    }>([
+      {
+        $match: {
+          'paymentDetails.currency': 'INR',
+          $or: [
+            { isPaid: true },
+            { refundStatus: OrderRefundStatus.REFUNDED },
+          ],
+        },
+      },
+      {
+        $project: {
+          isPaid: { $eq: ['$isPaid', true] },
+          isRefunded: {
+            $eq: ['$refundStatus', OrderRefundStatus.REFUNDED],
+          },
+          hasPendingRefund: {
+            $in: [
+              '$refundStatus',
+              [OrderRefundStatus.PROCESSING, OrderRefundStatus.MANUAL_PENDING],
+            ],
+          },
+          posterSubtotal: {
+            $reduce: {
+              input: {
+                $cond: [{ $isArray: '$items' }, '$items', []],
+              },
+              initialValue: 0,
+              in: {
+                $cond: [
+                  {
+                    $and: [
+                      { $isNumber: '$$this.price' },
+                      { $gte: ['$$this.price', 0] },
+                      { $isNumber: '$$this.quantity' },
+                      { $gt: ['$$this.quantity', 0] },
+                    ],
+                  },
+                  {
+                    $add: [
+                      '$$value',
+                      { $multiply: ['$$this.price', '$$this.quantity'] },
+                    ],
+                  },
+                  '$$value',
+                ],
+              },
+            },
+          },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          grossPosterSales: { $sum: '$posterSubtotal' },
+          refundedPosterSales: {
+            $sum: {
+              $cond: ['$isRefunded', '$posterSubtotal', 0],
+            },
+          },
+          paidOrderCount: {
+            $sum: { $cond: ['$isPaid', 1, 0] },
+          },
+          refundedOrderCount: {
+            $sum: { $cond: ['$isRefunded', 1, 0] },
+          },
+          pendingRefundPosterSales: {
+            $sum: {
+              $cond: ['$hasPendingRefund', '$posterSubtotal', 0],
+            },
+          },
+          pendingRefundOrderCount: {
+            $sum: { $cond: ['$hasPendingRefund', 1, 0] },
+          },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          grossPosterSales: { $round: ['$grossPosterSales', 2] },
+          refundedPosterSales: { $round: ['$refundedPosterSales', 2] },
+          netPosterEarnings: {
+            $round: [
+              { $subtract: ['$grossPosterSales', '$refundedPosterSales'] },
+              2,
+            ],
+          },
+          paidOrderCount: 1,
+          refundedOrderCount: 1,
+          pendingRefundPosterSales: {
+            $round: ['$pendingRefundPosterSales', 2],
+          },
+          pendingRefundOrderCount: 1,
+        },
+      },
+    ])
+    .exec();
+
+  return summary ?? {
+    grossPosterSales: 0,
+    refundedPosterSales: 0,
+    netPosterEarnings: 0,
+    paidOrderCount: 0,
+    refundedOrderCount: 0,
+    pendingRefundPosterSales: 0,
+    pendingRefundOrderCount: 0,
+  };
+}
+
 public async acceptOrder(orderId: string): Promise<OrderDocument> {
   return this.transitionOrder(
     orderId,
