@@ -145,6 +145,23 @@ export interface PaginatedOrdersResponse {
   };
 }
 
+export interface AdminEarningsResponse {
+  grossPosterSales: number;
+  refundedPosterSales: number;
+  netPosterEarnings: number;
+  shippingCollected: number;
+  taxCollected: number;
+  paidOrderCount: number;
+  refundedOrderCount: number;
+  pendingRefundPosterSales: number;
+  pendingRefundOrderCount: number;
+}
+
+export interface AdminEarningsParams {
+  startDate?: string;
+  endDate?: string;
+}
+
 export interface InitiatePaymentDto {
   items: OrderItem[];
   totalPrice: number;
@@ -269,6 +286,14 @@ export const orderApi = createApi({
       query: ({ page = 1, limit = 10 }) => ({
         url: "/orders/admin",
         params: { page, limit },
+      }),
+      providesTags: ["Order"],
+    }),
+
+    getAdminEarnings: builder.query<AdminEarningsResponse, AdminEarningsParams>({
+      query: (params) => ({
+        url: "/orders/admin/earnings",
+        params,
       }),
       providesTags: ["Order"],
     }),
@@ -404,6 +429,7 @@ export const {
   useGetOrderTrackingQuery,
   useCancelMyOrderMutation,
   useGetAdminOrdersQuery,
+  useGetAdminEarningsQuery,
   useAcceptOrderMutation,
   useShipOrderMutation,
   useAddOrderTrackingEventMutation,

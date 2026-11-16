@@ -28,6 +28,27 @@ import { HttpResponse } from '@poster-parlor-api/utils';
 import { OrderService } from './order.service';
 import { PaymentService } from './payment.service';
 
+const parseIndiaDateBoundary = (
+    value: string,
+    isEndDate: boolean,
+): Date => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        throw new BadRequestException('Dates must use YYYY-MM-DD format');
+    }
+
+    const calendarDate = new Date(`${value}T00:00:00.000Z`);
+    if (
+        Number.isNaN(calendarDate.getTime()) ||
+        calendarDate.toISOString().slice(0, 10) !== value
+    ) {
+        throw new BadRequestException('Date range contains an invalid date');
+    }
+
+    const nextDayOffset = isEndDate ? 24 * 60 * 60 * 1000 : 0;
+    const indiaOffset = 5 * 60 * 60 * 1000 + 30 * 60 * 1000;
+    return new Date(calendarDate.getTime() + nextDayOffset - indiaOffset);
+};
+
 @Controller('orders')
 export class OrderController {
     private readonly logger = new Logger(OrderController.name);
@@ -271,6 +292,22 @@ export class OrderController {
     ) {
         const result = await this.orderService.getAllOrders(Number(page) || 1, Number(limit) || 10);
         return HttpResponse.success(result, 'Orders fetched successfully');
+    }
+
+    @Get('admin/earnings')
+    @Auth(UserRole.ADMIN)
+    async getAdminEarnings(
+        @Query('startDate') startDate?: string,
+        @Query('endDate') endDate?: string,
+    ) {
+        if (startDate && endDate && startDate > endDate) {
+            throw new BadRequestException('Start date cannot be after end date');
+        }
+        const result = await this.orderService.getAdminEarnings(
+            startDate ? parseIndiaDateBoundary(startDate, false) : undefined,
+            endDate ? parseIndiaDateBoundary(endDate, true) : undefined,
+        );
+        return HttpResponse.success(result, 'Admin earnings fetched successfully');
     }
 
     @Patch('admin/:id/accept')

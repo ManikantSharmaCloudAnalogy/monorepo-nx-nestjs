@@ -40,6 +40,7 @@ jest.mock('@poster-parlor-api/models', () => ({
     PROCESSING: 'PROCESSING',
     REFUNDED: 'REFUNDED',
     FAILED: 'FAILED',
+    MANUAL_PENDING: 'MANUAL_PENDING',
   },
   Poster: { name: 'Poster' },
   User: { name: 'User' },
@@ -90,6 +91,124 @@ describe('OrderService email notification isolation', () => {
 
     await expect(service.ensureOrderPlacedNotification(order)).resolves.toBeUndefined();
     expect(notifications.ensureOrderPlaced).toHaveBeenCalledWith(order);
+  });
+});
+
+describe('OrderService.getAdminEarnings', () => {
+  it('aggregates paid INR sales, completed refunds, and pending refunds', async () => {
+    const execute = jest.fn().mockResolvedValue([{
+      grossPosterSales: 1000,
+      refundedPosterSales: 200,
+      netPosterEarnings: 800,
+      shippingCollected: 150,
+      taxCollected: 90,
+      paidOrderCount: 3,
+      refundedOrderCount: 1,
+      pendingRefundPosterSales: 100,
+      pendingRefundOrderCount: 1,
+    }]);
+    const aggregate = jest.fn().mockReturnValue({ exec: execute });
+    const service = new OrderService(
+      { aggregate } as unknown as ConstructorParameters<typeof OrderService>[0],
+      {} as ConstructorParameters<typeof OrderService>[1],
+      {} as ConstructorParameters<typeof OrderService>[2],
+      {} as ConstructorParameters<typeof OrderService>[3],
+    );
+
+    await expect(service.getAdminEarnings()).resolves.toEqual({
+      grossPosterSales: 1000,
+      refundedPosterSales: 200,
+      netPosterEarnings: 800,
+      shippingCollected: 150,
+      taxCollected: 90,
+      paidOrderCount: 3,
+      refundedOrderCount: 1,
+      pendingRefundPosterSales: 100,
+      pendingRefundOrderCount: 1,
+    });
+
+    const pipeline = aggregate.mock.calls[0][0];
+    expect(pipeline[0]).toEqual({
+      $match: {
+        'paymentDetails.currency': 'INR',
+        $or: [{ isPaid: true }, { refundStatus: 'REFUNDED' }],
+      },
+    });
+    const sourceProjection = pipeline.find(
+      (stage: { $project?: Record<string, any> }) =>
+        stage.$project?.['posterSubtotal'],
+    );
+    expect(sourceProjection.$project['posterSubtotal'].$reduce.input).toEqual({
+      $cond: [{ $isArray: '$items' }, '$items', []],
+    });
+    expect(sourceProjection.$project['shippingCost']).toBe('$shippingCost');
+    expect(sourceProjection.$project['taxAmount']).toBe('$taxAmount');
+    const groupStage = pipeline.find(
+      (stage: { $group?: Record<string, any> }) => stage.$group,
+    );
+    expect(groupStage.$group['grossShippingCollected']).toEqual({
+      $sum: '$shippingCost',
+    });
+    expect(groupStage.$group['refundedShippingCollected']).toEqual({
+      $sum: { $cond: ['$isRefunded', '$shippingCost', 0] },
+    });
+    expect(groupStage.$group['grossTaxCollected']).toEqual({
+      $sum: '$taxAmount',
+    });
+    expect(groupStage.$group['refundedTaxCollected']).toEqual({
+      $sum: { $cond: ['$isRefunded', '$taxAmount', 0] },
+    });
+    expect(groupStage.$group['pendingRefundPosterSales']).toEqual({
+      $sum: { $cond: ['$hasPendingRefund', '$posterSubtotal', 0] },
+    });
+  });
+
+  it('returns zero totals when there are no paid or refunded orders', async () => {
+    const aggregate = jest.fn().mockReturnValue({
+      exec: jest.fn().mockResolvedValue([]),
+    });
+    const service = new OrderService(
+      { aggregate } as unknown as ConstructorParameters<typeof OrderService>[0],
+      {} as ConstructorParameters<typeof OrderService>[1],
+      {} as ConstructorParameters<typeof OrderService>[2],
+      {} as ConstructorParameters<typeof OrderService>[3],
+    );
+
+    await expect(service.getAdminEarnings()).resolves.toEqual({
+      grossPosterSales: 0,
+      refundedPosterSales: 0,
+      netPosterEarnings: 0,
+      shippingCollected: 0,
+      taxCollected: 0,
+      paidOrderCount: 0,
+      refundedOrderCount: 0,
+      pendingRefundPosterSales: 0,
+      pendingRefundOrderCount: 0,
+    });
+  });
+
+  it('filters by inclusive start and exclusive end order dates', async () => {
+    const aggregate = jest.fn().mockReturnValue({
+      exec: jest.fn().mockResolvedValue([]),
+    });
+    const service = new OrderService(
+      { aggregate } as unknown as ConstructorParameters<typeof OrderService>[0],
+      {} as ConstructorParameters<typeof OrderService>[1],
+      {} as ConstructorParameters<typeof OrderService>[2],
+      {} as ConstructorParameters<typeof OrderService>[3],
+    );
+    const startDate = new Date('2026-11-15T18:30:00.000Z');
+    const endDateExclusive = new Date('2026-11-16T18:30:00.000Z');
+
+    await service.getAdminEarnings(startDate, endDateExclusive);
+
+    expect(aggregate.mock.calls[0][0][0]).toEqual({
+      $match: {
+        'paymentDetails.currency': 'INR',
+        createdAt: { $gte: startDate, $lt: endDateExclusive },
+        $or: [{ isPaid: true }, { refundStatus: 'REFUNDED' }],
+      },
+    });
   });
 });
 

@@ -105,7 +105,10 @@ function InventoryAdmin() {
             <p className="mt-1 text-sm text-zinc-600">Add posters for sale and manage pricing, availability, and stock.</p>
           </div>
           <div className="flex items-center gap-3">
-            <Link href="/dashboard/orders" className="inline-flex h-10 items-center border border-zinc-200 px-3 text-sm font-medium hover:bg-zinc-50">
+            <Link href="/dashboard/earnings" className="inline-flex h-10 items-center border border-zinc-200 px-3 text-sm font-medium hover:bg-zinc-100 bg-slate-50">
+              Earnings
+            </Link>
+            <Link href="/dashboard/orders" className="inline-flex h-10 items-center border border-zinc-200 px-3 text-sm font-medium hover:bg-zinc-100 bg-slate-50">
               Manage orders
             </Link>
             <div className="text-sm text-zinc-500">

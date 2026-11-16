@@ -196,3 +196,33 @@ describe('OrderController.createOrder', () => {
     expect(orderService.createOrder).toHaveBeenCalledWith(orderDetails);
   });
 });
+
+describe('OrderController.getAdminEarnings', () => {
+  it('converts an IST calendar day to an inclusive-start, exclusive-end UTC range', async () => {
+    const orderService = {
+      getAdminEarnings: jest.fn().mockResolvedValue({ grossPosterSales: 0 }),
+    };
+    const controller = new OrderController(orderService as never, {} as never);
+
+    await controller.getAdminEarnings('2026-11-16', '2026-11-16');
+
+    expect(orderService.getAdminEarnings).toHaveBeenCalledWith(
+      new Date('2026-11-15T18:30:00.000Z'),
+      new Date('2026-11-16T18:30:00.000Z'),
+    );
+  });
+
+  it.each([
+    ['invalid calendar date', '2026-02-30', undefined],
+    ['reversed range', '2026-11-17', '2026-11-16'],
+    ['invalid date format', '16-11-2026', undefined],
+  ])('rejects an %s', async (_label, startDate, endDate) => {
+    const orderService = { getAdminEarnings: jest.fn() };
+    const controller = new OrderController(orderService as never, {} as never);
+
+    await expect(
+      controller.getAdminEarnings(startDate, endDate),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(orderService.getAdminEarnings).not.toHaveBeenCalled();
+  });
+});
