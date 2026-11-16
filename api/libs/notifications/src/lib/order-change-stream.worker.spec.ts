@@ -34,11 +34,23 @@ describe('OrderChangeStreamWorker checkpointing', () => {
     processOrderChange: jest.Mock,
     updateOne = jest.fn().mockResolvedValue({ matchedCount: 1 }),
   ) {
+    const operationTime = { t: 1, i: 2 };
     const collection = {
       updateOne,
+      findOne: jest.fn().mockResolvedValue({
+        _id: 'orders',
+        resumeToken: { _data: 'expired-token' },
+      }),
     };
     const outboxModel = {
-      db: { collection: jest.fn().mockReturnValue(collection) },
+      db: {
+        collection: jest.fn().mockReturnValue(collection),
+        db: {
+          admin: () => ({
+            command: jest.fn().mockResolvedValue({ operationTime }),
+          }),
+        },
+      },
     };
     const worker = new OrderChangeStreamWorker(
       {} as Model<OrderDocument>,
@@ -79,6 +91,48 @@ describe('OrderChangeStreamWorker checkpointing', () => {
     expect(processOrderChange.mock.invocationCallOrder[0]).toBeLessThan(
       updateOne.mock.invocationCallOrder[0],
     );
+    await worker.onModuleDestroy();
+  });
+
+  it('restarts from the current operation time when the resume token expires', async () => {
+    const { worker, updateOne } = createWorker(jest.fn());
+    const recover = (
+      worker as unknown as {
+        recoverFromExpiredResumeToken: () => Promise<void>;
+      }
+    ).recoverFromExpiredResumeToken.bind(worker);
+
+    await recover();
+
+    expect(updateOne).toHaveBeenCalledWith(
+      {
+        _id: 'orders',
+        leaseOwner: expect.any(String),
+        resumeToken: { _data: 'expired-token' },
+      },
+      {
+        $unset: { resumeToken: 1 },
+        $set: expect.objectContaining({
+          startAtOperationTime: { t: 1, i: 2 },
+          updatedAt: expect.any(Date),
+          leaseUntil: expect.any(Date),
+        }),
+      },
+    );
+    await worker.onModuleDestroy();
+  });
+
+  it('recognizes MongoDB history-lost errors by code or code name', async () => {
+    const { worker } = createWorker(jest.fn());
+    const isHistoryLost = (
+      worker as unknown as {
+        isChangeStreamHistoryLost: (error: unknown) => boolean;
+      }
+    ).isChangeStreamHistoryLost.bind(worker);
+
+    expect(isHistoryLost({ code: 286 })).toBe(true);
+    expect(isHistoryLost({ codeName: 'ChangeStreamHistoryLost' })).toBe(true);
+    expect(isHistoryLost({ code: 11000 })).toBe(false);
     await worker.onModuleDestroy();
   });
 

@@ -22,6 +22,7 @@ const CHECKPOINT_ID = 'orders';
 const LEASE_DURATION_MS = 60_000;
 const LEASE_RENEW_INTERVAL_MS = 15_000;
 const RECONNECT_DELAY_MS = 2_000;
+const CHANGE_STREAM_HISTORY_LOST_CODE = 286;
 
 interface ChangeStreamCheckpoint {
   _id: string;
@@ -85,6 +86,20 @@ export class OrderChangeStreamWorker
         reconnectDelay = RECONNECT_DELAY_MS;
       } catch (error) {
         if (!this.stopping) {
+          if (this.isChangeStreamHistoryLost(error)) {
+            try {
+              await this.recoverFromExpiredResumeToken();
+              this.logger.error(
+                'Order notification change stream resume token expired; restarting from the current MongoDB operation time. Changes before that point may not have been notified.',
+              );
+              reconnectDelay = RECONNECT_DELAY_MS;
+              continue;
+            } catch (recoveryError) {
+              this.logger.error(
+                `Could not recover the expired order notification checkpoint (${this.safeErrorDetail(recoveryError)})`,
+              );
+            }
+          }
           this.logger.error(
             `Order notification change stream paused; it will retry from the last saved checkpoint (${this.safeErrorDetail(error)})`,
           );
@@ -145,15 +160,7 @@ export class OrderChangeStreamWorker
       throw new Error('Order notification stream lease was lost');
     }
     if (!checkpoint.resumeToken && !checkpoint.startAtOperationTime) {
-      const database = this.outboxModel.db.db;
-      if (!database) {
-        throw new Error('MongoDB connection is not ready for change streams');
-      }
-      const hello = await database.admin().command({ hello: 1 });
-      const operationTime = hello['operationTime'];
-      if (typeof operationTime !== 'object' || operationTime === null) {
-        throw new Error('MongoDB did not provide an operation time');
-      }
+      const operationTime = await this.currentOperationTime();
       await this.checkpointCollection().updateOne(
         {
           _id: CHECKPOINT_ID,
@@ -284,6 +291,64 @@ export class OrderChangeStreamWorker
   private checkpointCollection() {
     return this.outboxModel.db.collection<ChangeStreamCheckpoint>(
       'notification_change_stream_state',
+    );
+  }
+
+  private async recoverFromExpiredResumeToken(): Promise<void> {
+    const collection = this.checkpointCollection();
+    const checkpoint = await collection.findOne({
+      _id: CHECKPOINT_ID,
+      leaseOwner: this.ownerId,
+    });
+    if (!checkpoint?.resumeToken) {
+      throw new Error('Order notification stream lease or resume token was lost');
+    }
+
+    const operationTime = await this.currentOperationTime();
+    const now = new Date();
+    const result = await collection.updateOne(
+      {
+        _id: CHECKPOINT_ID,
+        leaseOwner: this.ownerId,
+        resumeToken: checkpoint.resumeToken,
+      },
+      {
+        $unset: { resumeToken: 1 },
+        $set: {
+          startAtOperationTime: operationTime,
+          updatedAt: now,
+          leaseUntil: new Date(now.getTime() + LEASE_DURATION_MS),
+        },
+      },
+    );
+    if (result.matchedCount !== 1) {
+      throw new Error('Order notification stream checkpoint changed during recovery');
+    }
+  }
+
+  private async currentOperationTime(): Promise<Timestamp> {
+    const database = this.outboxModel.db.db;
+    if (!database) {
+      throw new Error('MongoDB connection is not ready for change streams');
+    }
+    const hello = await database.admin().command({ hello: 1 });
+    const operationTime = hello['operationTime'];
+    if (typeof operationTime !== 'object' || operationTime === null) {
+      throw new Error('MongoDB did not provide an operation time');
+    }
+    return operationTime as Timestamp;
+  }
+
+  private isChangeStreamHistoryLost(error: unknown): boolean {
+    if (typeof error !== 'object' || error === null) {
+      return false;
+    }
+    const code = 'code' in error ? error.code : undefined;
+    const codeName = 'codeName' in error ? error.codeName : undefined;
+    return (
+      code === CHANGE_STREAM_HISTORY_LOST_CODE ||
+      code === String(CHANGE_STREAM_HISTORY_LOST_CODE) ||
+      codeName === 'ChangeStreamHistoryLost'
     );
   }
 
