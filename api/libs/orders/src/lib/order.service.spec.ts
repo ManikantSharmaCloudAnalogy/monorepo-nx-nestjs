@@ -4,6 +4,17 @@ jest.mock('@nestjs/mongoose', () => ({
 }));
 jest.mock('@poster-parlor-api/models', () => ({
   Order: { name: 'Order' },
+  PaymentCheckout: { name: 'PaymentCheckout' },
+  PaymentCheckoutStatus: {
+    CREATED: 'CREATED',
+    PAYMENT_FAILED: 'PAYMENT_FAILED',
+    PROCESSING: 'PROCESSING',
+    COMPLETED: 'COMPLETED',
+    REFUNDING: 'REFUNDING',
+    REFUNDED: 'REFUNDED',
+    REFUND_FAILED: 'REFUND_FAILED',
+    RECOVERY_REQUIRED: 'RECOVERY_REQUIRED',
+  },
   OrderStatus: {
     PENDING: 'PENDING',
     PROCESSING: 'PROCESSING',
@@ -91,6 +102,276 @@ describe('OrderService email notification isolation', () => {
 
     await expect(service.ensureOrderPlacedNotification(order)).resolves.toBeUndefined();
     expect(notifications.ensureOrderPlaced).toHaveBeenCalledWith(order);
+  });
+});
+
+describe('OrderService.processCapturedPayment', () => {
+  const checkout = {
+    razorpayOrderId: 'razorpay-order',
+    userId: { toString: () => 'user-id' },
+    items: [{ posterId: 'poster-id', quantity: 1, price: 100 }],
+    customer: { name: 'Customer', email: 'customer@example.com', phone: '' },
+    shippingAddress: {
+      addressLine1: '1 Main Street',
+      city: 'Mumbai',
+      state: 'Maharashtra',
+      postalCode: '400001',
+      country: 'India',
+    },
+    shippingCost: 50,
+    taxAmount: 18,
+    totalPrice: 168,
+    status: 'CREATED',
+  };
+
+  it('creates and records an order for a matching captured payment', async () => {
+    const savedOrder = { id: 'saved-order' };
+    const checkoutModel = {
+      findOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue(checkout),
+      }),
+      updateOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+      }),
+    };
+    const orderModel = {
+      findOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue(null),
+      }),
+    };
+    const service = new OrderService(
+      orderModel as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      undefined,
+      checkoutModel as never,
+    );
+    const createOrder = jest
+      .spyOn(service, 'createOrder')
+      .mockResolvedValue(savedOrder as never);
+
+    await expect(
+      service.processCapturedPayment({
+        id: 'payment-id',
+        order_id: 'razorpay-order',
+        amount: 16800,
+        currency: 'INR',
+      }),
+    ).resolves.toEqual({ status: 'ORDER_CREATED', order: savedOrder });
+
+    expect(createOrder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user-id',
+        paymentDetails: expect.objectContaining({
+          transactionId: 'payment-id',
+          amount: 168,
+        }),
+      }),
+      {
+        razorpayPaymentId: 'payment-id',
+        razorpayOrderId: 'razorpay-order',
+      },
+    );
+    expect(checkoutModel.updateOne).toHaveBeenCalledWith(
+      expect.objectContaining({ razorpayOrderId: 'razorpay-order' }),
+      expect.objectContaining({
+        $set: { status: 'COMPLETED', paymentId: 'payment-id' },
+      }),
+    );
+  });
+
+  it('does not create another order for a repeated captured payment', async () => {
+    const existingOrder = {
+      id: 'existing-order',
+      customer: { userId: 'user-id' },
+    };
+    const checkoutModel = {
+      findOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue(checkout),
+      }),
+      updateOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+      }),
+    };
+    const orderModel = {
+      findOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue(existingOrder),
+      }),
+    };
+    const service = new OrderService(
+      orderModel as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      undefined,
+      checkoutModel as never,
+    );
+    const createOrder = jest.spyOn(service, 'createOrder');
+
+    await expect(
+      service.processCapturedPayment({
+        id: 'payment-id',
+        order_id: 'razorpay-order',
+        amount: 16800,
+        currency: 'INR',
+      }),
+    ).resolves.toEqual({ status: 'ORDER_CREATED', order: existingOrder });
+
+    expect(createOrder).not.toHaveBeenCalled();
+  });
+
+  it('rejects a captured payment whose amount differs from checkout', async () => {
+    const checkoutModel = {
+      findOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue(checkout),
+      }),
+    };
+    const service = new OrderService(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      undefined,
+      checkoutModel as never,
+    );
+
+    await expect(
+      service.processCapturedPayment({
+        id: 'payment-id',
+        order_id: 'razorpay-order',
+        amount: 100,
+        currency: 'INR',
+      }),
+    ).rejects.toThrow('Captured payment amount does not match the checkout');
+  });
+
+  it('claims a checkout once and queues a concurrent different capture for recovery', async () => {
+    const processingCheckout = {
+      ...checkout,
+      status: 'PROCESSING',
+      paymentId: 'first-payment',
+    };
+    const checkoutModel = {
+      findOne: jest
+        .fn()
+        .mockReturnValueOnce({ exec: jest.fn().mockResolvedValue(checkout) })
+        .mockReturnValueOnce({
+          exec: jest.fn().mockResolvedValue(processingCheckout),
+        }),
+      updateOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ matchedCount: 0 }),
+      }),
+    };
+    const service = new OrderService(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      undefined,
+      checkoutModel as never,
+    );
+    const createOrder = jest.spyOn(service, 'createOrder');
+
+    await expect(
+      service.processCapturedPayment({
+        id: 'second-payment',
+        order_id: 'razorpay-order',
+        amount: 16800,
+        currency: 'INR',
+      }),
+    ).resolves.toEqual({ status: 'RECOVERY_REQUIRED' });
+
+    expect(createOrder).not.toHaveBeenCalled();
+    expect(checkoutModel.updateOne).toHaveBeenLastCalledWith(
+      { razorpayOrderId: 'razorpay-order' },
+      { $addToSet: { recoveryPaymentIds: 'second-payment' } },
+    );
+  });
+
+  it('refunds a captured payment when order creation fails and records the refund', async () => {
+    const checkoutModel = {
+      findOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue(checkout),
+      }),
+      updateOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+      }),
+    };
+    const paymentService = {
+      refundPayment: jest.fn().mockResolvedValue({ id: 'refund-id' }),
+    };
+    const service = new OrderService(
+      {
+        findOne: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(null),
+        }),
+      } as never,
+      {} as never,
+      {} as never,
+      paymentService as never,
+      undefined,
+      checkoutModel as never,
+    );
+    jest
+      .spyOn(service, 'createOrder')
+      .mockRejectedValue(new Error('Stock changed'));
+
+    await expect(
+      service.processCapturedPayment({
+        id: 'payment-id',
+        order_id: 'razorpay-order',
+        amount: 16800,
+        currency: 'INR',
+      }),
+    ).resolves.toEqual({ status: 'REFUNDED' });
+
+    expect(paymentService.refundPayment).toHaveBeenCalledWith(
+      'payment-id',
+      168,
+    );
+    expect(checkoutModel.updateOne).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: 'REFUNDING' }),
+      expect.objectContaining({
+        $set: { status: 'REFUNDED', refundId: 'refund-id' },
+      }),
+    );
+  });
+
+  it('records a failed automatic refund for admin recovery without retrying it', async () => {
+    const checkoutModel = {
+      findOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          ...checkout,
+          status: 'REFUND_FAILED',
+          paymentId: 'payment-id',
+        }),
+      }),
+      updateOne: jest.fn(),
+    };
+    const paymentService = {
+      refundPayment: jest.fn(),
+    };
+    const service = new OrderService(
+      {} as never,
+      {} as never,
+      {} as never,
+      paymentService as never,
+      undefined,
+      checkoutModel as never,
+    );
+
+    await expect(
+      service.processCapturedPayment({
+        id: 'payment-id',
+        order_id: 'razorpay-order',
+        amount: 16800,
+        currency: 'INR',
+      }),
+    ).resolves.toEqual({ status: 'RECOVERY_REQUIRED' });
+
+    expect(paymentService.refundPayment).not.toHaveBeenCalled();
+    expect(checkoutModel.updateOne).not.toHaveBeenCalled();
   });
 });
 

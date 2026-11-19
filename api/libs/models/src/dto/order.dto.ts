@@ -246,6 +246,16 @@ export class InitiatePaymentDto {
   @Type(() => ShippingAddressDto)
   @IsNotEmpty()
   shippingAddress!: ShippingAddressDto;
+
+  @ValidateNested()
+  @Type(() => CustomerInfoDto)
+  @IsNotEmpty()
+  customer!: CustomerInfoDto;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  notes?: string;
 }
 
 export class VerifyPaymentAndCreateOrderDto {

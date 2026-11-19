@@ -347,6 +347,8 @@ function CheckoutContent() {
         items: orderItems,
         totalPrice: total,
         shippingAddress,
+        customer,
+        notes: form.notes.trim() || undefined,
       }).unwrap();
       const razorpay = new window.Razorpay({
         key: paymentOrder.keyId,

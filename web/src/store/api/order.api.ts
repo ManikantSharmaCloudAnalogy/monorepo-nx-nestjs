@@ -166,6 +166,8 @@ export interface InitiatePaymentDto {
   items: OrderItem[];
   totalPrice: number;
   shippingAddress: ShippingAddress;
+  customer: CustomerInfo;
+  notes?: string;
 }
 
 export interface PriceBreakdown {

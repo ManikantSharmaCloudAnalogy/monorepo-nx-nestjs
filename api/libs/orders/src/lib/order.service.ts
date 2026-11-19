@@ -13,6 +13,9 @@ import {
   Order,
   OrderDocument,
   OrderRefundStatus,
+  PaymentCheckout,
+  PaymentCheckoutDocument,
+  PaymentCheckoutStatus,
   OrderTrackingEvent,
   OrderTrackingEventType,
   OrderMilestoneTrackingDto,
@@ -28,8 +31,15 @@ import {
 } from '@poster-parlor-api/models';
 import { PaginatedOrdersResponse } from '@poster-parlor-api/shared';
 import { OrderEmailNotificationsService } from '@poster-parlor-api/notifications';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { PaymentService } from './payment.service';
+
+export type CapturedPaymentResult =
+  | { status: 'ORDER_CREATED'; order: OrderDocument }
+  | { status: 'REFUNDED' }
+  | { status: 'PROCESSING' }
+  | { status: 'RECOVERY_REQUIRED' }
+  | { status: 'NO_CHECKOUT' };
 
 @Injectable()
 export class OrderService implements OnModuleInit, OnModuleDestroy {
@@ -45,6 +55,9 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     private readonly paymentService: PaymentService,
     @Optional()
     private readonly orderEmailNotifications?: OrderEmailNotificationsService,
+    @Optional()
+    @InjectModel(PaymentCheckout.name)
+    private readonly paymentCheckoutModel?: Model<PaymentCheckoutDocument>,
   ) {}
 
   public async ensureOrderPlacedNotification(
@@ -210,6 +223,514 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
       );
     }
     return order;
+  }
+
+  async createPaymentCheckout(
+    checkout: Omit<
+      PaymentCheckout,
+      | 'status'
+      | 'paymentId'
+      | 'userId'
+      | 'refundId'
+      | 'lastError'
+      | 'recoveryPaymentIds'
+    > & {
+      userId: string;
+    },
+  ): Promise<void> {
+    if (!this.paymentCheckoutModel) {
+      throw new Error('Payment checkout persistence is not configured');
+    }
+    await new this.paymentCheckoutModel({
+      ...checkout,
+      userId: new Types.ObjectId(checkout.userId),
+    }).save();
+  }
+
+  async getPaymentCheckout(
+    razorpayOrderId: string,
+    userId?: string,
+  ): Promise<PaymentCheckoutDocument | null> {
+    if (!this.paymentCheckoutModel) {
+      throw new Error('Payment checkout persistence is not configured');
+    }
+    const checkout = await this.paymentCheckoutModel
+      .findOne({ razorpayOrderId })
+      .exec();
+    if (checkout && userId && checkout.userId.toString() !== userId) {
+      throw new BadRequestException(
+        'Payment checkout belongs to a different customer',
+      );
+    }
+    return checkout;
+  }
+
+  private get paymentCheckoutStore(): Model<PaymentCheckoutDocument> {
+    if (!this.paymentCheckoutModel) {
+      throw new Error('Payment checkout persistence is not configured');
+    }
+    return this.paymentCheckoutModel;
+  }
+
+  async recordFailedPayment(
+    razorpayOrderId: string,
+    paymentId: string,
+  ): Promise<boolean> {
+    if (!this.paymentCheckoutModel) {
+      throw new Error('Payment checkout persistence is not configured');
+    }
+    const result = await this.paymentCheckoutModel
+      .updateOne(
+        {
+          razorpayOrderId,
+          status: {
+            $nin: [
+              PaymentCheckoutStatus.PROCESSING,
+              PaymentCheckoutStatus.COMPLETED,
+              PaymentCheckoutStatus.REFUNDING,
+              PaymentCheckoutStatus.REFUNDED,
+              PaymentCheckoutStatus.REFUND_FAILED,
+              PaymentCheckoutStatus.RECOVERY_REQUIRED,
+            ],
+          },
+        },
+        {
+          $set: {
+            status: PaymentCheckoutStatus.PAYMENT_FAILED,
+            paymentId,
+          },
+        },
+      )
+      .exec();
+    return result.matchedCount === 1;
+  }
+
+  async markPaymentCheckoutCompleted(
+    razorpayOrderId: string,
+    paymentId: string,
+    userId: string,
+  ): Promise<void> {
+    if (!this.paymentCheckoutModel) {
+      throw new Error('Payment checkout persistence is not configured');
+    }
+    const checkout = await this.getPaymentCheckout(razorpayOrderId, userId);
+    if (!checkout) return;
+    if (
+      [
+        PaymentCheckoutStatus.REFUNDING,
+        PaymentCheckoutStatus.REFUNDED,
+        PaymentCheckoutStatus.REFUND_FAILED,
+      ].includes(checkout.status)
+    ) {
+      throw new BadRequestException(
+        'Payment checkout requires recovery and cannot be marked complete',
+      );
+    }
+    if (
+      checkout.status === PaymentCheckoutStatus.PROCESSING &&
+      checkout.paymentId !== paymentId
+    ) {
+      throw new BadRequestException(
+        'Razorpay checkout is processing a different payment',
+      );
+    }
+    const result = await this.paymentCheckoutModel
+      .updateOne(
+        {
+          razorpayOrderId,
+          status: {
+            $in: [
+              PaymentCheckoutStatus.CREATED,
+              PaymentCheckoutStatus.PAYMENT_FAILED,
+              PaymentCheckoutStatus.PROCESSING,
+              PaymentCheckoutStatus.RECOVERY_REQUIRED,
+            ],
+          },
+          ...(checkout.status === PaymentCheckoutStatus.PROCESSING ||
+          checkout.status === PaymentCheckoutStatus.RECOVERY_REQUIRED
+            ? { paymentId }
+            : {}),
+        },
+        {
+          $set: {
+            status: PaymentCheckoutStatus.COMPLETED,
+            paymentId,
+          },
+        },
+      )
+      .exec();
+    if (result.matchedCount === 0) {
+      const current = await this.getPaymentCheckout(razorpayOrderId, userId);
+      if (
+        current?.status !== PaymentCheckoutStatus.COMPLETED ||
+        current.paymentId !== paymentId
+      ) {
+        throw new BadRequestException(
+          'Payment checkout changed while confirming the order',
+        );
+      }
+    }
+  }
+
+  async processCapturedPayment(payment: {
+    id: string;
+    order_id: string;
+    amount: number;
+    currency: string;
+  }, expectedUserId?: string): Promise<CapturedPaymentResult> {
+    if (!this.paymentCheckoutModel) {
+      throw new Error('Payment checkout persistence is not configured');
+    }
+    const checkout = await this.getPaymentCheckout(
+      payment.order_id,
+      expectedUserId,
+    );
+    if (!checkout) {
+      return { status: 'NO_CHECKOUT' };
+    }
+
+    if (
+      payment.currency !== 'INR' ||
+      payment.amount !== Math.round(checkout.totalPrice * 100)
+    ) {
+      throw new BadRequestException(
+        'Captured payment amount does not match the checkout',
+      );
+    }
+
+    const userId = checkout.userId.toString();
+    if (checkout.paymentId && checkout.paymentId !== payment.id) {
+      if (
+        checkout.status !== PaymentCheckoutStatus.CREATED &&
+        checkout.status !== PaymentCheckoutStatus.PAYMENT_FAILED
+      ) {
+        await this.paymentCheckoutModel.updateOne(
+          { razorpayOrderId: payment.order_id },
+          { $addToSet: { recoveryPaymentIds: payment.id } },
+        ).exec();
+        this.logger.error(
+          `Additional captured payment ${payment.id} for Razorpay order ${payment.order_id} requires refund recovery`,
+        );
+        return { status: 'RECOVERY_REQUIRED' };
+      }
+    }
+
+    if (
+      checkout.status === PaymentCheckoutStatus.REFUNDING ||
+      checkout.status === PaymentCheckoutStatus.REFUND_FAILED ||
+      checkout.status === PaymentCheckoutStatus.REFUNDED
+    ) {
+      return {
+        status:
+          checkout.status === PaymentCheckoutStatus.REFUNDED
+            ? 'REFUNDED'
+            : 'RECOVERY_REQUIRED',
+      };
+    }
+
+    if (checkout.status === PaymentCheckoutStatus.RECOVERY_REQUIRED) {
+      const existingOrder = await this.findOrderByPaymentId(payment.id, userId);
+      if (existingOrder) {
+        await this.markPaymentCheckoutCompleted(
+          payment.order_id,
+          payment.id,
+          userId,
+        );
+        return { status: 'ORDER_CREATED', order: existingOrder };
+      }
+      return { status: 'RECOVERY_REQUIRED' };
+    }
+
+    if (checkout.status === PaymentCheckoutStatus.COMPLETED) {
+      const existingOrder = await this.findOrderByPaymentId(payment.id, userId);
+      if (existingOrder) {
+        return { status: 'ORDER_CREATED', order: existingOrder };
+      }
+      this.logger.error(
+        `Completed checkout ${payment.order_id} has no order for payment ${payment.id}`,
+      );
+      return { status: 'RECOVERY_REQUIRED' };
+    }
+
+    if (checkout.status === PaymentCheckoutStatus.PROCESSING) {
+      const existingOrder = await this.findOrderByPaymentId(payment.id, userId);
+      if (existingOrder) {
+        await this.markPaymentCheckoutCompleted(
+          payment.order_id,
+          payment.id,
+          userId,
+        );
+        return { status: 'ORDER_CREATED', order: existingOrder };
+      }
+      return { status: 'PROCESSING' };
+    }
+
+    const claimed = await this.paymentCheckoutModel.updateOne(
+      {
+        razorpayOrderId: payment.order_id,
+        status: {
+          $in: [
+            PaymentCheckoutStatus.CREATED,
+            PaymentCheckoutStatus.PAYMENT_FAILED,
+          ],
+        },
+      },
+      {
+        $set: {
+          status: PaymentCheckoutStatus.PROCESSING,
+          paymentId: payment.id,
+        },
+        $unset: { lastError: 1 },
+      },
+    ).exec();
+    if (claimed.matchedCount !== 1) {
+      const current = await this.getPaymentCheckout(payment.order_id);
+      if (
+        (current?.status === PaymentCheckoutStatus.PROCESSING ||
+          current?.status === PaymentCheckoutStatus.COMPLETED) &&
+        current.paymentId !== payment.id
+      ) {
+        await this.paymentCheckoutModel.updateOne(
+          { razorpayOrderId: payment.order_id },
+          { $addToSet: { recoveryPaymentIds: payment.id } },
+        ).exec();
+        this.logger.error(
+          `Additional captured payment ${payment.id} for Razorpay order ${payment.order_id} requires refund recovery`,
+        );
+        return { status: 'RECOVERY_REQUIRED' };
+      }
+      if (current?.status === PaymentCheckoutStatus.COMPLETED) {
+        return { status: 'RECOVERY_REQUIRED' };
+      }
+      return { status: 'PROCESSING' };
+    }
+
+    let order: OrderDocument | null;
+    try {
+      order = await this.findOrderByPaymentId(payment.id, userId);
+    } catch (lookupError) {
+      this.logger.error(
+        `Could not check for an existing order for payment ${payment.id}`,
+        lookupError instanceof Error
+          ? lookupError.stack
+          : String(lookupError),
+      );
+      await this.markPaymentCheckoutForRecovery(
+        payment.order_id,
+        payment.id,
+        'Could not check whether an order already exists',
+      );
+      return { status: 'RECOVERY_REQUIRED' };
+    }
+    if (!order) {
+      const orderData: CreateOrderDto = {
+        userId,
+        customer: checkout.customer,
+        items: checkout.items.map((item) => ({
+          posterId: item.posterId.toString(),
+          quantity: item.quantity,
+          price: item.price,
+        })),
+        shippingAddress: checkout.shippingAddress,
+        paymentDetails: {
+          method: 'ONLINE',
+          amount: checkout.totalPrice,
+          currency: payment.currency,
+          transactionId: payment.id,
+        },
+        shippingCost: checkout.shippingCost,
+        taxAmount: checkout.taxAmount,
+        totalPrice: checkout.totalPrice,
+        notes: checkout.notes,
+      };
+
+      try {
+        order = await this.createOrder(orderData, {
+          razorpayPaymentId: payment.id,
+          razorpayOrderId: payment.order_id,
+        });
+      } catch (error) {
+        try {
+          order = await this.findOrderByPaymentId(payment.id, userId);
+        } catch (lookupError) {
+          this.logger.error(
+            `Could not determine whether captured payment ${payment.id} already has an order`,
+            lookupError instanceof Error
+              ? lookupError.stack
+              : String(lookupError),
+          );
+          await this.markPaymentCheckoutForRecovery(
+            payment.order_id,
+            payment.id,
+            'Could not confirm whether order creation committed',
+          );
+          return { status: 'RECOVERY_REQUIRED' };
+        }
+        if (!order) {
+          if (
+            typeof error === 'object' &&
+            error !== null &&
+            'hasErrorLabel' in error &&
+            typeof error.hasErrorLabel === 'function' &&
+            error.hasErrorLabel('UnknownTransactionCommitResult')
+          ) {
+            this.logger.error(
+              `Order transaction outcome is unknown for captured payment ${payment.id}`,
+              error instanceof Error ? error.stack : String(error),
+            );
+            await this.markPaymentCheckoutForRecovery(
+              payment.order_id,
+              payment.id,
+              'Order transaction commit result is unknown; reconcile order before refunding',
+            );
+            return { status: 'RECOVERY_REQUIRED' };
+          }
+          return this.refundCapturedPaymentAfterOrderFailure(
+            payment.order_id,
+            payment.id,
+            checkout.totalPrice,
+            error,
+          );
+        }
+        await this.ensureOrderPlacedNotification(order);
+      }
+    }
+
+    await this.markPaymentCheckoutCompleted(
+      payment.order_id,
+      payment.id,
+      userId,
+    );
+
+    return { status: 'ORDER_CREATED', order };
+  }
+
+  private async refundCapturedPaymentAfterOrderFailure(
+    razorpayOrderId: string,
+    paymentId: string,
+    amount: number,
+    orderError: unknown,
+  ): Promise<CapturedPaymentResult> {
+    const message =
+      orderError instanceof Error ? orderError.message : String(orderError);
+    const checkoutModel = this.paymentCheckoutStore;
+    const claimed = await checkoutModel.updateOne(
+      {
+        razorpayOrderId,
+        status: PaymentCheckoutStatus.PROCESSING,
+        paymentId,
+      },
+      {
+        $set: {
+          status: PaymentCheckoutStatus.REFUNDING,
+          lastError: message.slice(0, 500),
+        },
+      },
+    ).exec();
+    if (claimed.matchedCount !== 1) {
+      return { status: 'RECOVERY_REQUIRED' };
+    }
+
+    try {
+      const refund = await this.paymentService.refundPayment(paymentId, amount);
+      const saved = await checkoutModel.updateOne(
+        {
+          razorpayOrderId,
+          status: PaymentCheckoutStatus.REFUNDING,
+          paymentId,
+        },
+        {
+          $set: {
+            status: PaymentCheckoutStatus.REFUNDED,
+            refundId: refund.id,
+          },
+        },
+      ).exec();
+      if (saved.matchedCount !== 1) {
+        this.logger.error(
+          `Refund ${refund.id} was issued for payment ${paymentId}, but checkout recovery status could not be saved`,
+        );
+        return { status: 'RECOVERY_REQUIRED' };
+      }
+      return { status: 'REFUNDED' };
+    } catch (refundError) {
+      const failure = await checkoutModel.updateOne(
+        {
+          razorpayOrderId,
+          status: PaymentCheckoutStatus.REFUNDING,
+          paymentId,
+        },
+        {
+          $set: {
+            status: PaymentCheckoutStatus.REFUND_FAILED,
+            lastError:
+              refundError instanceof Error
+                ? refundError.message.slice(0, 500)
+                : 'Payment refund failed',
+          },
+        },
+      ).exec();
+      this.logger.error(
+        `Order creation failed for payment ${paymentId}; refund requires manual recovery`,
+        refundError instanceof Error
+          ? refundError.stack
+          : String(refundError),
+      );
+      if (failure.matchedCount !== 1) {
+        this.logger.error(
+          `Could not persist refund failure status for payment ${paymentId}`,
+        );
+      }
+      return { status: 'RECOVERY_REQUIRED' };
+    }
+  }
+
+  private async markPaymentCheckoutForRecovery(
+    razorpayOrderId: string,
+    paymentId: string,
+    reason: string,
+  ): Promise<void> {
+    await this.paymentCheckoutStore.updateOne(
+      {
+        razorpayOrderId,
+        paymentId,
+        status: PaymentCheckoutStatus.PROCESSING,
+      },
+      {
+        $set: {
+          status: PaymentCheckoutStatus.RECOVERY_REQUIRED,
+          lastError: reason.slice(0, 500),
+        },
+      },
+    ).exec();
+  }
+
+  async getPaymentCheckoutRecoveries() {
+    if (!this.paymentCheckoutModel) {
+      throw new Error('Payment checkout persistence is not configured');
+    }
+    return this.paymentCheckoutModel
+      .find({
+        $or: [
+          {
+            status: {
+              $in: [
+                PaymentCheckoutStatus.REFUNDING,
+                PaymentCheckoutStatus.REFUND_FAILED,
+                PaymentCheckoutStatus.RECOVERY_REQUIRED,
+                PaymentCheckoutStatus.PROCESSING,
+              ],
+            },
+          },
+          { 'recoveryPaymentIds.0': { $exists: true } },
+        ],
+      })
+      .select(
+        'razorpayOrderId paymentId recoveryPaymentIds status totalPrice refundId lastError createdAt',
+      )
+      .sort({ createdAt: -1 })
+      .lean()
+      .exec();
   }
 
 public async createOrder(
