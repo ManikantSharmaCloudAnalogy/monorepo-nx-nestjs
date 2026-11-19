@@ -80,6 +80,18 @@ class EnvironomentVariable {
   @IsNotEmpty({ message: 'CLOUDINARY_API_SECRET is required' })
   CLOUDINARY_API_SECRET!: string;
 
+  @IsString({ message: 'RAZORPAY_API_KEY must be a valid string' })
+  @IsNotEmpty({ message: 'RAZORPAY_API_KEY is required' })
+  RAZORPAY_API_KEY!: string;
+
+  @IsString({ message: 'RAZORPAY_API_SECRET must be a valid string' })
+  @IsNotEmpty({ message: 'RAZORPAY_API_SECRET is required' })
+  RAZORPAY_API_SECRET!: string;
+
+  @IsString({ message: 'RAZORPAY_WEBHOOK_SECRET must be a valid string' })
+  @IsNotEmpty({ message: 'RAZORPAY_WEBHOOK_SECRET is required' })
+  RAZORPAY_WEBHOOK_SECRET!: string;
+
   @Transform(({ value }) =>
     value === true ||
     (typeof value === 'string' && value.trim().toLowerCase() === 'true'),

@@ -1,6 +1,7 @@
-import { BadRequestException, Logger } from '@nestjs/common';
+import { BadRequestException, Logger, UnauthorizedException } from '@nestjs/common';
 jest.mock('@poster-parlor-api/auth', () => ({
   Auth: () => () => undefined,
+  Public: () => () => undefined,
   CurrentUser: () => () => undefined,
 }));
 jest.mock('@poster-parlor-api/models', () => ({
@@ -19,6 +20,62 @@ jest.mock('./order.service', () => ({
 
 import { OrderController } from './order.controller';
 
+describe('OrderController.initiatePayment', () => {
+  it('persists the checkout customer and notes for webhook-first order creation', async () => {
+    const orderService = {
+      validateOrderItems: jest.fn().mockResolvedValue({
+        validatedItems: [{ posterId: 'poster-id', quantity: 1, price: 100 }],
+        subtotal: 100,
+      }),
+      getPriceBreakdown: jest.fn().mockReturnValue({
+        subtotal: 100,
+        shippingCost: 50,
+        taxAmount: 18,
+        totalPrice: 168,
+      }),
+      createPaymentCheckout: jest.fn().mockResolvedValue(undefined),
+    };
+    const paymentService = {
+      createOrder: jest.fn().mockResolvedValue({
+        id: 'razorpay-order',
+        amount: 16800,
+        currency: 'INR',
+      }),
+      getKeyId: jest.fn().mockReturnValue('rzp_test_key'),
+    };
+    const controller = new OrderController(
+      orderService as never,
+      paymentService as never,
+    );
+
+    await controller.initiatePayment(
+      {
+        items: [{ posterId: 'poster-id', quantity: 1 }],
+        totalPrice: 168,
+        shippingAddress: { state: 'Maharashtra' },
+        customer: {
+          name: 'Checkout Customer',
+          email: 'checkout@example.com',
+          phone: '+919876543210',
+        },
+        notes: 'Gift wrap',
+      } as never,
+      { id: '507f1f77bcf86cd799439011', name: 'Account Name', email: 'account@example.com' } as never,
+    );
+
+    expect(orderService.createPaymentCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customer: {
+          name: 'Checkout Customer',
+          email: 'checkout@example.com',
+          phone: '+919876543210',
+        },
+        notes: 'Gift wrap',
+      }),
+    );
+  });
+});
+
 describe('OrderController.verifyPaymentAndCreateOrder', () => {
   const paymentId = 'payment-reference';
 
@@ -34,9 +91,13 @@ describe('OrderController.verifyPaymentAndCreateOrder', () => {
       findOrderByPaymentId: jest.fn().mockResolvedValue(null),
       createOrder: jest.fn().mockRejectedValue(orderError),
       ensureOrderPlacedNotification: jest.fn().mockResolvedValue(undefined),
+      markPaymentCheckoutCompleted: jest.fn().mockResolvedValue(undefined),
+      getPaymentCheckout: jest.fn().mockResolvedValue(null),
+      processCapturedPayment: jest.fn(),
     };
     const paymentService = {
       verifyPaymentSignature: jest.fn().mockReturnValue({ isValid: true }),
+      getPaymentDetails: jest.fn(),
       refundPayment: refundError
         ? jest.fn().mockRejectedValue(refundError)
         : jest.fn().mockResolvedValue({ id: 'refund-reference' }),
@@ -159,6 +220,43 @@ describe('OrderController.verifyPaymentAndCreateOrder', () => {
     );
     expect(paymentService.refundPayment).toHaveBeenCalledWith(paymentId, 168);
   });
+
+  it('uses the persisted checkout and Razorpay payment details when available', async () => {
+    const { controller, orderService, paymentService } = createController(
+      new Error('must not use the legacy request payload'),
+    );
+    const order = { id: 'webhook-created-order' };
+    orderService.getPaymentCheckout.mockResolvedValue({ razorpayOrderId: 'razorpay-order' });
+    orderService.processCapturedPayment = jest
+      .fn()
+      .mockResolvedValue({ status: 'ORDER_CREATED', order });
+    paymentService.getPaymentDetails = jest.fn().mockResolvedValue({
+      id: paymentId,
+      order_id: 'razorpay-order',
+      amount: 16800,
+      currency: 'INR',
+      status: 'captured',
+    });
+
+    await expect(
+      controller.verifyPaymentAndCreateOrder(
+        dto as never,
+        { id: 'user-id' } as never,
+      ),
+    ).resolves.toBe(order);
+
+    expect(paymentService.getPaymentDetails).toHaveBeenCalledWith(paymentId);
+    expect(orderService.processCapturedPayment).toHaveBeenCalledWith(
+      {
+        id: paymentId,
+        order_id: 'razorpay-order',
+        amount: 16800,
+        currency: 'INR',
+      },
+      'user-id',
+    );
+    expect(orderService.createOrder).not.toHaveBeenCalled();
+  });
 });
 
 describe('OrderController.createOrder', () => {
@@ -194,6 +292,109 @@ describe('OrderController.createOrder', () => {
 
     expect(orderDetails).toHaveProperty('userId', 'user-id');
     expect(orderService.createOrder).toHaveBeenCalledWith(orderDetails);
+  });
+});
+
+describe('OrderController.handleRazorpayWebhook', () => {
+  it('rejects a webhook with an invalid signature', async () => {
+    const paymentService = {
+      verifyWebhookSignature: jest.fn().mockReturnValue(false),
+    };
+    const controller = new OrderController({} as never, paymentService as never);
+
+    await expect(
+      controller.handleRazorpayWebhook(
+        {
+          rawBody: Buffer.from('{}'),
+          body: { event: 'payment.captured' },
+        } as never,
+        'invalid-signature',
+      ),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('creates an order from a verified captured payment', async () => {
+    const paymentService = {
+      verifyWebhookSignature: jest.fn().mockReturnValue(true),
+    };
+    const order = { id: 'order_123' };
+    const orderService = {
+      processCapturedPayment: jest
+        .fn()
+        .mockResolvedValue({ status: 'ORDER_CREATED', order }),
+    };
+    const controller = new OrderController(
+      orderService as never,
+      paymentService as never,
+    );
+
+    const result = await controller.handleRazorpayWebhook(
+      {
+        rawBody: Buffer.from('{}'),
+        body: {
+          event: 'payment.captured',
+          payload: {
+            payment: {
+              entity: {
+                id: 'pay_123',
+                order_id: 'order_123',
+                status: 'captured',
+                amount: 12000,
+                currency: 'INR',
+              },
+            },
+          },
+        },
+      } as never,
+      'valid-signature',
+    );
+
+    expect(orderService.processCapturedPayment).toHaveBeenCalledWith({
+      id: 'pay_123',
+      order_id: 'order_123',
+      amount: 12000,
+      currency: 'INR',
+    });
+    expect(result).toEqual({
+      received: true,
+      event: 'payment.captured',
+      processed: true,
+      processingStatus: 'ORDER_CREATED',
+    });
+  });
+
+  it('records a failed payment attempt against its checkout', async () => {
+    const orderService = {
+      recordFailedPayment: jest.fn().mockResolvedValue(true),
+    };
+    const controller = new OrderController(
+      orderService as never,
+      { verifyWebhookSignature: jest.fn().mockReturnValue(true) } as never,
+    );
+
+    await controller.handleRazorpayWebhook(
+      {
+        rawBody: Buffer.from('{}'),
+        body: {
+          event: 'payment.failed',
+          payload: {
+            payment: {
+              entity: {
+                id: 'pay_failed',
+                order_id: 'order_123',
+                status: 'failed',
+              },
+            },
+          },
+        },
+      } as never,
+      'valid-signature',
+    );
+
+    expect(orderService.recordFailedPayment).toHaveBeenCalledWith(
+      'order_123',
+      'pay_failed',
+    );
   });
 });
 

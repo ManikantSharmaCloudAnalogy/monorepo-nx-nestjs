@@ -2,6 +2,7 @@ export * from './lib/models.module';
 export * from './schema/user.schema';
 export * from './schema/poster.schema';
 export * from './schema/order.schema';
+export * from './schema/payment-checkout.schema';
 export * from './schema/review.schema';
 export * from './schema/wishlist.schema';
 export * from './schema/notification-outbox.schema';

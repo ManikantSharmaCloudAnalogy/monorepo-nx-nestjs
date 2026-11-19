@@ -8,8 +8,12 @@ import {
     Patch,
     Post,
     Query,
+    Headers,
+    Req,
+    UnauthorizedException,
 } from '@nestjs/common';
-import { Auth, AuthenticatedUser, CurrentUser } from '@poster-parlor-api/auth';
+import { Auth, AuthenticatedUser, CurrentUser, Public } from '@poster-parlor-api/auth';
+import type { Request } from 'express';
 import {
     CreateOrderDto,
     InitiatePaymentDto,
@@ -58,6 +62,98 @@ export class OrderController {
         private readonly paymentService: PaymentService,
     ) {}
 
+    @Public()
+    @Post('webhooks/razorpay')
+    async handleRazorpayWebhook(
+        @Req() request: Request & { rawBody?: Buffer },
+        @Headers('x-razorpay-signature') signature?: string | string[],
+    ) {
+        const rawBody = request.rawBody;
+        const webhookSignature = Array.isArray(signature) ? signature[0] : signature;
+
+        if (
+            !rawBody ||
+            !webhookSignature ||
+            !this.paymentService.verifyWebhookSignature(
+                rawBody,
+                webhookSignature,
+            )
+        ) {
+            throw new UnauthorizedException(
+                'Invalid Razorpay webhook signature',
+            );
+        }
+
+        const payload = request.body as {
+            event?: string;
+            payload?: {
+                payment?: {
+                    entity?: {
+                        id?: string;
+                        order_id?: string;
+                        status?: string;
+                        amount?: number;
+                        currency?: string;
+                    };
+                };
+            };
+        };
+        const event = payload.event || 'unknown';
+        const payment = payload.payload?.payment?.entity;
+
+        let processed = false;
+        let processingStatus: string | undefined;
+        if (event === 'payment.captured') {
+            if (
+                !payment?.id ||
+                !payment.order_id ||
+                payment.status !== 'captured' ||
+                typeof payment.amount !== 'number' ||
+                !payment.currency
+            ) {
+                throw new BadRequestException(
+                    'Razorpay captured payment payload is incomplete',
+                );
+            }
+            const result = await this.orderService.processCapturedPayment({
+                id: payment.id,
+                order_id: payment.order_id,
+                amount: Number(payment.amount),
+                currency: payment.currency,
+            });
+            processingStatus = result.status;
+            processed = result.status !== 'NO_CHECKOUT';
+            if (result.status === 'NO_CHECKOUT') {
+                this.logger.warn(
+                    `No checkout found for captured Razorpay order ${payment.order_id}`,
+                );
+            } else if (result.status === 'RECOVERY_REQUIRED') {
+                this.logger.error(
+                    `Captured payment ${payment.id} requires manual recovery`,
+                );
+            }
+        } else if (event === 'payment.failed') {
+            if (!payment?.id || !payment.order_id) {
+                throw new BadRequestException(
+                    'Razorpay failed payment payload is incomplete',
+                );
+            }
+            processed = await this.orderService.recordFailedPayment(
+                payment.order_id,
+                payment.id,
+            );
+        }
+
+        this.logger.log(
+            `Razorpay webhook received: event=${event} paymentId=${payment?.id || 'none'} status=${payment?.status || 'none'} processed=${processed}`,
+        );
+
+        return HttpResponse.success(
+            { received: true, event, processed, processingStatus },
+            'Razorpay webhook received',
+        );
+    }
+
     @Get('payment/key')
     @Auth()
     getPaymentKey() {
@@ -95,6 +191,22 @@ export class OrderController {
                 itemCount: String(dto.items.length),
                 subtotal: String(priceBreakdown.subtotal),
             },
+        });
+
+        await this.orderService.createPaymentCheckout({
+            razorpayOrderId: razorpayOrder.id,
+            userId: user.id,
+            customer: {
+                name: dto.customer.name,
+                email: dto.customer.email,
+                phone: dto.customer.phone ?? '',
+            },
+            items: validatedPricing.validatedItems,
+            shippingAddress: dto.shippingAddress,
+            shippingCost: priceBreakdown.shippingCost,
+            taxAmount: priceBreakdown.taxAmount,
+            totalPrice: priceBreakdown.totalPrice,
+            notes: dto.notes,
         });
 
         return HttpResponse.success(
@@ -140,13 +252,67 @@ export class OrderController {
             throw new BadRequestException(
                 'Payment verification failed. Please contact support.',
             );
-    }
+        }
+
+        const checkout = await this.orderService.getPaymentCheckout(
+            dto.razorpay_order_id,
+            user.id,
+        );
+        if (checkout) {
+            const payment = await this.paymentService.getPaymentDetails(
+                dto.razorpay_payment_id,
+            );
+            if (
+                payment.order_id !== dto.razorpay_order_id ||
+                payment.status !== 'captured' ||
+                payment.currency !== 'INR'
+            ) {
+                throw new BadRequestException(
+                    'Razorpay payment is not captured for this checkout',
+                );
+            }
+            const result = await this.orderService.processCapturedPayment(
+                {
+                    id: payment.id,
+                    order_id: payment.order_id,
+                    amount: Number(payment.amount),
+                    currency: payment.currency,
+                },
+                user.id,
+            );
+            if (result.status === 'ORDER_CREATED') {
+                return HttpResponse.success(
+                    result.order,
+                    'Payment verified and order created',
+                );
+            }
+            if (result.status === 'REFUNDED') {
+                throw new BadRequestException(
+                    `Order creation failed and payment ${payment.id} was refunded. Please try again.`,
+                );
+            }
+            if (result.status === 'RECOVERY_REQUIRED') {
+                throw new BadRequestException(
+                    `Payment ${payment.id} requires support recovery. Please contact support and do not pay again.`,
+                );
+            }
+            if (result.status === 'PROCESSING') {
+                throw new BadRequestException(
+                    `Payment ${payment.id} is still being processed. Retry confirmation; do not pay again.`,
+                );
+            }
+        }
 
         const existingOrder = await this.orderService.findOrderByPaymentId(
             dto.razorpay_payment_id,
             user.id,
         );
         if (existingOrder) {
+            await this.orderService.markPaymentCheckoutCompleted(
+                dto.razorpay_order_id,
+                dto.razorpay_payment_id,
+                user.id,
+            );
             await this.orderService.ensureOrderPlacedNotification(existingOrder);
             return HttpResponse.success(
                 existingOrder,
@@ -196,6 +362,11 @@ export class OrderController {
                 );
             }
             if (existingOrder) {
+                await this.orderService.markPaymentCheckoutCompleted(
+                    dto.razorpay_order_id,
+                    dto.razorpay_payment_id,
+                    user.id,
+                );
                 await this.orderService.ensureOrderPlacedNotification(existingOrder);
                 return HttpResponse.success(
                     existingOrder,
@@ -238,6 +409,11 @@ export class OrderController {
             throw orderError;
         }
 
+        await this.orderService.markPaymentCheckoutCompleted(
+            dto.razorpay_order_id,
+            dto.razorpay_payment_id,
+            user.id,
+        );
         return HttpResponse.success(order, 'Payment verified and order created');
     }
 
@@ -303,11 +479,23 @@ export class OrderController {
         if (startDate && endDate && startDate > endDate) {
             throw new BadRequestException('Start date cannot be after end date');
         }
+
         const result = await this.orderService.getAdminEarnings(
             startDate ? parseIndiaDateBoundary(startDate, false) : undefined,
             endDate ? parseIndiaDateBoundary(endDate, true) : undefined,
         );
         return HttpResponse.success(result, 'Admin earnings fetched successfully');
+    }
+
+    @Get('admin/payment-checkouts/recovery')
+    @Auth(UserRole.ADMIN)
+    async getPaymentCheckoutRecoveries() {
+        const recoveries =
+            await this.orderService.getPaymentCheckoutRecoveries();
+        return HttpResponse.success(
+            recoveries,
+            'Payment checkout recovery records fetched',
+        );
     }
 
     @Patch('admin/:id/accept')

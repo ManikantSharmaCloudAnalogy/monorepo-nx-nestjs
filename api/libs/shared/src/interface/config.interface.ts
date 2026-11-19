@@ -12,4 +12,5 @@ export interface CloudinaryConfig {
 export interface PaymentConfig {
   razorpayKeyId: string;
   razorpayKeySecret: string;
+  razorpayWebhookSecret: string;
 }

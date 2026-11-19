@@ -10,7 +10,10 @@ import cookieParser from 'cookie-parser';
 async function bootstrap() {
   setServers(['8.8.8.8']);
 
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create(AppModule, {
+    bufferLogs: true,
+    rawBody: true,
+  });
   const logger = app.get(AppLogger);
   logger.setContext('Bootstrap');
   app.useLogger(logger);

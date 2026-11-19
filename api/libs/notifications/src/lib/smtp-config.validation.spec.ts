@@ -19,6 +19,9 @@ const validEnvironment = {
   CLOUDINARY_CLOUD_NAME: 'cloud',
   CLOUDINARY_API_KEY: 'key',
   CLOUDINARY_API_SECRET: 'secret',
+  RAZORPAY_API_KEY: 'rzp_test_fixture',
+  RAZORPAY_API_SECRET: 'razorpay-api-secret',
+  RAZORPAY_WEBHOOK_SECRET: 'razorpay-webhook-secret',
 };
 
 describe('SMTP environment validation', () => {
