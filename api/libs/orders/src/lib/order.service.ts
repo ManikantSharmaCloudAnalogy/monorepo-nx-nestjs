@@ -111,11 +111,118 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     this.isCompletingDueRefunds = true;
     try {
       const completedAt = new Date();
+      const dueOnlineReturns = await this.orderModel
+        .find({
+          'returnRequest.type': ReturnRequestType.RETURN,
+          'returnRequest.status': ReturnRequestStatus.REFUNDING,
+          refundStatus: OrderRefundStatus.PROCESSING,
+          'paymentDetails.method': 'ONLINE',
+          'paymentDetails.transactionId': { $type: 'string', $ne: '' },
+          refundScheduledAt: { $lte: completedAt },
+        })
+        .exec();
+      for (const dueReturn of dueOnlineReturns) {
+        const claimedReturn = await this.orderModel
+          .findOneAndUpdate(
+            {
+              _id: dueReturn._id,
+              'returnRequest.status': ReturnRequestStatus.REFUNDING,
+              refundStatus: OrderRefundStatus.PROCESSING,
+              refundScheduledAt: { $lte: completedAt },
+            },
+            { $unset: { refundScheduledAt: 1 } },
+            { returnDocument: 'after' },
+          )
+          .exec();
+        if (!claimedReturn) continue;
+
+        let refund: Awaited<ReturnType<PaymentService['refundPayment']>>;
+        try {
+          refund = await this.paymentService.refundPayment(
+            claimedReturn.paymentDetails.transactionId!,
+            claimedReturn.totalPrice,
+          );
+        } catch (refundError) {
+          const failedRefund = await this.orderModel
+            .updateOne(
+              {
+                _id: claimedReturn._id,
+                'returnRequest.status': ReturnRequestStatus.REFUNDING,
+                refundStatus: OrderRefundStatus.PROCESSING,
+              },
+              {
+                $set: {
+                  'returnRequest.status': ReturnRequestStatus.APPROVED,
+                  refundStatus: OrderRefundStatus.FAILED,
+                },
+                $unset: {
+                  refundId: 1,
+                  'returnRequest.refundId': 1,
+                },
+              },
+            )
+            .exec();
+          if (failedRefund.matchedCount === 1) {
+            await this.notifyEmailSafely(
+              'return-refund-failed',
+              claimedReturn,
+              () => this.orderEmailNotifications?.returnRefundFailed(claimedReturn),
+            );
+          } else {
+            this.logger.error(
+              `Could not persist failed scheduled return refund for order ${claimedReturn._id}`,
+            );
+          }
+          this.logger.error(
+            `Scheduled return refund failed for order ${claimedReturn._id}`,
+            refundError instanceof Error
+              ? refundError.stack
+              : String(refundError),
+          );
+          continue;
+        }
+
+        const refunded = await this.orderModel
+          .findOneAndUpdate(
+            {
+              _id: claimedReturn._id,
+              'returnRequest.status': ReturnRequestStatus.REFUNDING,
+              refundStatus: OrderRefundStatus.PROCESSING,
+            },
+            {
+              $set: {
+                status: OrderStatus.RETURNED,
+                isPaid: false,
+                refundStatus: OrderRefundStatus.REFUNDED,
+                refundId: refund.id,
+                refundCompletedAt: completedAt,
+                'returnRequest.status': ReturnRequestStatus.REFUNDED,
+                'returnRequest.refundId': refund.id,
+                'returnRequest.resolvedAt': completedAt,
+              },
+            },
+            { returnDocument: 'after' },
+          )
+          .exec();
+        if (!refunded) {
+          this.logger.error(
+            `Refund ${refund.id} was issued for return order ${claimedReturn._id}, but its status could not be updated`,
+          );
+          continue;
+        }
+        await this.notifyEmailSafely(
+          'return-refund-completed',
+          refunded,
+          () => this.orderEmailNotifications?.returnRefundCompleted(refunded),
+        );
+      }
+
       const completionResult = await this.orderModel.updateMany(
         {
           'returnRequest.type': ReturnRequestType.RETURN,
           'returnRequest.status': ReturnRequestStatus.REFUNDING,
           refundStatus: OrderRefundStatus.PROCESSING,
+          'paymentDetails.method': 'COD',
           refundScheduledAt: { $lte: new Date() },
         },
         {
@@ -1766,7 +1873,7 @@ public async completeReturnRequest(orderId: string): Promise<OrderDocument> {
     locked,
     () => this.orderEmailNotifications?.returnReceived(locked),
   );
-  if (isCod) return locked;
+  if (isCod || isTestRefund) return locked;
 
   let refund: Awaited<ReturnType<PaymentService['refundPayment']>>;
   try {

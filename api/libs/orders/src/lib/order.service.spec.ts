@@ -1736,6 +1736,7 @@ describe('OrderService return and exchange requests', () => {
     orderOverrides: Record<string, unknown> = {},
     options: {
       testMode?: boolean;
+      find?: jest.Mock;
       updateMany?: jest.Mock;
       backfillPaymentIds?: jest.Mock;
     } = {},
@@ -1773,6 +1774,11 @@ describe('OrderService return and exchange requests', () => {
       findOne: jest.fn().mockReturnValue({
         exec: jest.fn().mockResolvedValue(order),
       }),
+      find:
+        options.find ??
+        jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([]),
+        }),
       findOneAndUpdate: jest.fn().mockReturnValue({
         exec: jest.fn().mockResolvedValue(order),
       }),
@@ -1999,7 +2005,7 @@ describe('OrderService return and exchange requests', () => {
     );
   });
 
-  it('creates a Razorpay refund in test mode while keeping the persisted 15-second timer', async () => {
+  it('keeps test-mode return refunds scheduled for 15 seconds before calling Razorpay', async () => {
     const approvedReturn = {
       _id: orderId,
       customer: { userId },
@@ -2038,10 +2044,7 @@ describe('OrderService return and exchange requests', () => {
     expect(update.$set.refundScheduledAt.getTime()).toBeLessThanOrEqual(
       Date.now() + 15_000,
     );
-    expect(paymentService.refundPayment).toHaveBeenCalledWith(
-      'test-payment-id',
-      299,
-    );
+    expect(paymentService.refundPayment).not.toHaveBeenCalled();
     expect(posterModel.updateOne).toHaveBeenCalledTimes(1);
   });
 
@@ -2138,26 +2141,55 @@ describe('OrderService return and exchange requests', () => {
     try {
       const startedAt = Date.now();
       const dueAt = startedAt + 15_000;
-      let completed = false;
-      const updateMany = jest.fn().mockImplementation((filter) => ({
+      const find = jest.fn().mockImplementation((filter) => ({
         exec: async () => {
           if (
             filter.refundScheduledAt?.$lte &&
             filter.refundScheduledAt.$lte.getTime() >= dueAt
           ) {
-            completed = true;
+            return [
+              {
+                _id: orderId,
+                paymentDetails: {
+                  method: 'ONLINE',
+                  transactionId: 'test-payment-id',
+                },
+                totalPrice: 299,
+              },
+            ];
           }
-          return { modifiedCount: completed ? 1 : 0 };
+          return [];
         },
       }));
-      const { service } = createService({}, { updateMany });
+      const updateMany = jest.fn().mockImplementation((filter) => ({
+        exec: async () => {
+          return { modifiedCount: 0 };
+        },
+      }));
+      const { service, paymentService, orderModel } = createService(
+        {},
+        { find, updateMany },
+      );
+      orderModel.findOneAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          _id: orderId,
+          paymentDetails: {
+            method: 'ONLINE',
+            transactionId: 'test-payment-id',
+          },
+          totalPrice: 299,
+        }),
+      });
 
       await service.onModuleInit();
       await jest.advanceTimersByTimeAsync(14_999);
-      expect(completed).toBe(false);
+      expect(paymentService.refundPayment).not.toHaveBeenCalled();
 
       await jest.advanceTimersByTimeAsync(1);
-      expect(completed).toBe(true);
+      expect(paymentService.refundPayment).toHaveBeenCalledWith(
+        'test-payment-id',
+        299,
+      );
       service.onModuleDestroy();
     } finally {
       jest.useRealTimers();
