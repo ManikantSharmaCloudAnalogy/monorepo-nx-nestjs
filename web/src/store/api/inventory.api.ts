@@ -4,6 +4,7 @@ import { baseQueryWithReauth } from "./base.query";
 export interface InventoryImage {
   url: string;
   public_id: string;
+  originalFilename?: string;
   format?: string;
   width?: number;
   height?: number;

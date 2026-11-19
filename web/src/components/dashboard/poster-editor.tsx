@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { ArrowLeft, Pencil, Plus } from "lucide-react";
@@ -95,6 +96,7 @@ function PosterEditorContent({ posterId }: { posterId?: string }) {
 function PosterEditorForm({ poster }: { poster?: InventoryItem }) {
   const router = useRouter();
   const editing = Boolean(poster);
+  const existingImages = poster?.images?.filter((image) => Boolean(image.url)) ?? [];
   const [form, setForm] = useState<PosterForm>(() => poster ? {
     title: poster.title,
     price: String(poster.price),
@@ -148,6 +150,8 @@ function PosterEditorForm({ poster }: { poster?: InventoryItem }) {
           images,
           imageAction: images.length > 0 ? "replace" : undefined,
         }).unwrap();
+        setImages([]);
+        if (imageInputRef.current) imageInputRef.current.value = "";
         toast.success("Poster updated.");
       } else {
         await createPoster({ ...payload, images }).unwrap();
@@ -204,6 +208,30 @@ function PosterEditorForm({ poster }: { poster?: InventoryItem }) {
           <label className="block text-sm font-medium">Tags <span className="font-normal text-zinc-500">(comma separated)</span>
             <input value={form.tags} onChange={(event) => setForm({ ...form, tags: event.target.value })} className="mt-1.5 h-10 w-full rounded-md border border-zinc-200 px-3 font-normal outline-none focus:border-zinc-500" />
           </label>
+          {existingImages.length > 0 && (
+            <div>
+              <p className="text-sm font-medium">Existing poster images</p>
+              <div className="mt-2 flex flex-wrap gap-3">
+                {existingImages.map((image, index) => (
+                  <div key={image.public_id || image.url} className="w-28">
+                    <div className="relative aspect-[3/4] overflow-hidden rounded-md border border-zinc-200 bg-zinc-50">
+                      <Image
+                        src={image.url}
+                        alt={`${poster?.title ?? "Poster"}, image ${index + 1}`}
+                        fill
+                        unoptimized
+                        sizes="112px"
+                        className="object-contain p-1"
+                      />
+                    </div>
+                    <p className="mt-1 break-all text-xs text-zinc-600" title={image.originalFilename ?? "Original filename unavailable for this image"}>
+                      {image.originalFilename ?? "Filename unavailable"}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           <label className="block text-sm font-medium">Poster images {editing && <span className="font-normal text-zinc-500">(optional; replaces existing images)</span>}
             <input ref={imageInputRef} type="file" accept="image/*" multiple required={!editing} onChange={(event) => setImages(Array.from(event.target.files ?? []))} className="mt-1.5 block w-full text-sm text-zinc-600 file:mr-3 file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-zinc-800 hover:file:bg-zinc-200" />
           </label>

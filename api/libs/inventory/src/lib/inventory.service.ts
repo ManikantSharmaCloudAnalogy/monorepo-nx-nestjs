@@ -38,9 +38,10 @@ export class InventoryService {
     try {
       uploadResults = await this.cloudinaryService.uploadMultipleImages(images);
 
-      const imageResult: PosterImage[] = uploadResults.map((res) => ({
+      const imageResult: PosterImage[] = uploadResults.map((res, index) => ({
         url: res.secure_url,
         public_id: res.public_id,
+        originalFilename: images[index].originalname,
         format: res.format,
         width: res.width,
         height: res.height,
@@ -204,9 +205,10 @@ export class InventoryService {
       //hgandle new image upload 
       if(newImages.length>0){
       uploadedImages = await this.cloudinaryService.uploadMultipleImages(newImages);
-       const newImageObject:PosterImage[]=uploadedImages.map((res)=>({
+       const newImageObject:PosterImage[]=uploadedImages.map((res, index)=>({
           url:res.secure_url,
           public_id:res.public_id,
+          originalFilename:newImages[index].originalname,
           format:res.format,
           width:res.width,
           height:res.height,
