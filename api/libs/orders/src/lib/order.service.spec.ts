@@ -1999,7 +1999,7 @@ describe('OrderService return and exchange requests', () => {
     );
   });
 
-  it('keeps test-mode return refunds processing for a persisted 15-second delay', async () => {
+  it('creates a Razorpay refund in test mode while keeping the persisted 15-second timer', async () => {
     const approvedReturn = {
       _id: orderId,
       customer: { userId },
@@ -2038,7 +2038,10 @@ describe('OrderService return and exchange requests', () => {
     expect(update.$set.refundScheduledAt.getTime()).toBeLessThanOrEqual(
       Date.now() + 15_000,
     );
-    expect(paymentService.refundPayment).not.toHaveBeenCalled();
+    expect(paymentService.refundPayment).toHaveBeenCalledWith(
+      'test-payment-id',
+      299,
+    );
     expect(posterModel.updateOne).toHaveBeenCalledTimes(1);
   });
 

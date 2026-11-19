@@ -1766,7 +1766,7 @@ public async completeReturnRequest(orderId: string): Promise<OrderDocument> {
     locked,
     () => this.orderEmailNotifications?.returnReceived(locked),
   );
-  if (isCod || isTestRefund) return locked;
+  if (isCod) return locked;
 
   let refund: Awaited<ReturnType<PaymentService['refundPayment']>>;
   try {
