@@ -7,7 +7,7 @@ import {
 } from '@poster-parlor-api/shared';
 import Razorpay from 'razorpay';
 import type { Orders } from 'razorpay/dist/types/orders';
-import { createHmac } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 @Injectable()
 export class PaymentService {
   private razorpay: Razorpay;
@@ -55,6 +55,25 @@ export class PaymentService {
       orderId: razorpay_order_id,
       paymentId: razorpay_payment_id,
     };
+  }
+
+  verifyWebhookSignature(rawBody: Buffer, signature: string): boolean {
+    if (!rawBody?.length || !signature) {
+      return false;
+    }
+
+    const expectedSignature = createHmac(
+      'sha256',
+      this.config.paymentConfig.razorpayWebhookSecret,
+    )
+      .update(rawBody)
+      .digest();
+    const providedSignature = Buffer.from(signature, 'hex');
+
+    return (
+      providedSignature.length === expectedSignature.length &&
+      timingSafeEqual(providedSignature, expectedSignature)
+    );
   }
   async getPaymentDetails(paymentId: string) {
     try {

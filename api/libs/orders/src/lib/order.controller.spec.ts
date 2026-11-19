@@ -1,6 +1,7 @@
-import { BadRequestException, Logger } from '@nestjs/common';
+import { BadRequestException, Logger, UnauthorizedException } from '@nestjs/common';
 jest.mock('@poster-parlor-api/auth', () => ({
   Auth: () => () => undefined,
+  Public: () => () => undefined,
   CurrentUser: () => () => undefined,
 }));
 jest.mock('@poster-parlor-api/models', () => ({
@@ -194,6 +195,56 @@ describe('OrderController.createOrder', () => {
 
     expect(orderDetails).toHaveProperty('userId', 'user-id');
     expect(orderService.createOrder).toHaveBeenCalledWith(orderDetails);
+  });
+});
+
+describe('OrderController.handleRazorpayWebhook', () => {
+  it('rejects a webhook with an invalid signature', () => {
+    const paymentService = {
+      verifyWebhookSignature: jest.fn().mockReturnValue(false),
+    };
+    const controller = new OrderController({} as never, paymentService as never);
+
+    expect(() =>
+      controller.handleRazorpayWebhook(
+        {
+          rawBody: Buffer.from('{}'),
+          body: { event: 'payment.captured' },
+        } as never,
+        'invalid-signature',
+      ),
+    ).toThrow(UnauthorizedException);
+  });
+
+  it('accepts a verified payment webhook', () => {
+    const paymentService = {
+      verifyWebhookSignature: jest.fn().mockReturnValue(true),
+    };
+    const controller = new OrderController({} as never, paymentService as never);
+
+    const result = controller.handleRazorpayWebhook(
+      {
+        rawBody: Buffer.from('{}'),
+        body: {
+          event: 'payment.captured',
+          payload: {
+            payment: {
+              entity: {
+                id: 'pay_123',
+                order_id: 'order_123',
+                status: 'captured',
+              },
+            },
+          },
+        },
+      } as never,
+      'valid-signature',
+    );
+
+    expect(result).toEqual({
+      received: true,
+      event: 'payment.captured',
+    });
   });
 });
 

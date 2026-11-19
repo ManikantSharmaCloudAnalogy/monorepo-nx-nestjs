@@ -8,8 +8,12 @@ import {
     Patch,
     Post,
     Query,
+    Headers,
+    Req,
+    UnauthorizedException,
 } from '@nestjs/common';
-import { Auth, AuthenticatedUser, CurrentUser } from '@poster-parlor-api/auth';
+import { Auth, AuthenticatedUser, CurrentUser, Public } from '@poster-parlor-api/auth';
+import type { Request } from 'express';
 import {
     CreateOrderDto,
     InitiatePaymentDto,
@@ -57,6 +61,53 @@ export class OrderController {
         private readonly orderService: OrderService,
         private readonly paymentService: PaymentService,
     ) {}
+
+    @Public()
+    @Post('webhooks/razorpay')
+    handleRazorpayWebhook(
+        @Req() request: Request & { rawBody?: Buffer },
+        @Headers('x-razorpay-signature') signature?: string | string[],
+    ) {
+        const rawBody = request.rawBody;
+        const webhookSignature = Array.isArray(signature) ? signature[0] : signature;
+
+        if (
+            !rawBody ||
+            !webhookSignature ||
+            !this.paymentService.verifyWebhookSignature(
+                rawBody,
+                webhookSignature,
+            )
+        ) {
+            throw new UnauthorizedException(
+                'Invalid Razorpay webhook signature',
+            );
+        }
+
+        const payload = request.body as {
+            event?: string;
+            payload?: {
+                payment?: {
+                    entity?: {
+                        id?: string;
+                        order_id?: string;
+                        status?: string;
+                    };
+                };
+            };
+        };
+        const event = payload.event || 'unknown';
+        const payment = payload.payload?.payment?.entity;
+
+        this.logger.log(
+            `Razorpay webhook received: event=${event} paymentId=${payment?.id || 'none'} status=${payment?.status || 'none'}`,
+        );
+
+        return HttpResponse.success(
+            { received: true, event },
+            'Razorpay webhook received',
+        );
+    }
 
     @Get('payment/key')
     @Auth()

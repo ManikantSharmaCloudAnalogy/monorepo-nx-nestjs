@@ -58,6 +58,7 @@ export class AppConfigService {
     return {
       razorpayKeyId: this.configService.getOrThrow<string>('RAZORPAY_API_KEY'),
       razorpayKeySecret: this.configService.getOrThrow<string>('RAZORPAY_API_SECRET'),
+      razorpayWebhookSecret: this.configService.getOrThrow<string>('RAZORPAY_WEBHOOK_SECRET'),
     };
   }
 
