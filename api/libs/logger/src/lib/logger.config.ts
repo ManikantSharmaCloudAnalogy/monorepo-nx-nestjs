@@ -39,43 +39,51 @@ const consoleTransport = new winston.transports.Console({
   ),
 });
 
-  const fileInfoTransport = new winston.transports.DailyRotateFile({
-    dirname: 'logs',
-    filename: 'PosterParlor-info-%DATE%.log',  
-    datePattern: 'YYYY-MM-DD',
-    zippedArchive: true,
-    maxSize: '20m',
-    maxFiles: '14d',
-    format: winston.format.combine(
-      winston.format.timestamp({format: tsFormat}),
-      winston.format.json(),
-      productionFormat
-    ),
-  });
+const isVercel = Boolean(process.env.VERCEL);
 
-const fileErrorTransport = new winston.transports.DailyRotateFile({
-  dirname: 'logs',
-  filename: 'PosterParlor-error-%DATE%.log',
-  datePattern: 'YYYY-MM-DD',
-  zippedArchive: true,
-  maxSize: '20m',
-  maxFiles: '14d',
-  level: 'error',
-  format:winston.format.combine(
-    winston.format.timestamp({format: tsFormat}),
-    winston.format.json(),
-    productionFormat
-  ),
-  
-});
+const fileInfoTransport = isVercel
+  ? undefined
+  : new winston.transports.DailyRotateFile({
+      dirname: 'logs',
+      filename: 'PosterParlor-info-%DATE%.log',
+      datePattern: 'YYYY-MM-DD',
+      zippedArchive: true,
+      maxSize: '20m',
+      maxFiles: '14d',
+      format: winston.format.combine(
+        winston.format.timestamp({format: tsFormat}),
+        winston.format.json(),
+        productionFormat
+      ),
+    });
 
+const fileErrorTransport = isVercel
+  ? undefined
+  : new winston.transports.DailyRotateFile({
+      dirname: 'logs',
+      filename: 'PosterParlor-error-%DATE%.log',
+      datePattern: 'YYYY-MM-DD',
+      zippedArchive: true,
+      maxSize: '20m',
+      maxFiles: '14d',
+      level: 'error',
+      format:winston.format.combine(
+        winston.format.timestamp({format: tsFormat}),
+        winston.format.json(),
+        productionFormat
+      ),
+    });
 
 export const loggerConfig = {
   format: winston.format.combine(
     winston.format.timestamp({format: tsFormat}),
     winston.format.errors({ stack: true }),
 ),
-  transports: [consoleTransport,fileInfoTransport, fileErrorTransport],
-  exceptionHandlers: [fileErrorTransport],
-rejectionHandlers: [fileErrorTransport],
+  transports: [
+    consoleTransport,
+    ...(fileInfoTransport ? [fileInfoTransport] : []),
+    ...(fileErrorTransport ? [fileErrorTransport] : []),
+  ],
+  exceptionHandlers: fileErrorTransport ? [fileErrorTransport] : [consoleTransport],
+  rejectionHandlers: fileErrorTransport ? [fileErrorTransport] : [consoleTransport],
 };
