@@ -5,7 +5,6 @@
   "outputDirectory": "public",
   "functions": {
     "api/**/*.mjs": {
-      "runtime": "@vercel/node@29.0.0",
       "includeFiles": "dist/apps/api/**",
       "maxDuration": 60
     }
