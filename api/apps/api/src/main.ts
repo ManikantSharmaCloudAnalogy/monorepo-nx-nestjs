@@ -6,7 +6,7 @@ import { AppConfigService } from '@poster-parlor-api/config';
 import { GlobalExceptionFilter, ResponseInterceptor } from '@poster-parlor-api/utils';
 import { ValidationPipe } from '@nestjs/common/pipes/validation.pipe';
 import cookieParser from 'cookie-parser';
-
+//test commit
 async function bootstrap() {
   setServers(['8.8.8.8']);
 
