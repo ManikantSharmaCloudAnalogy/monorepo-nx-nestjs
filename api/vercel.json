@@ -1,4 +1,19 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm run build"
+  "framework": null,
+  "buildCommand": "npm run build && node scripts/create-vercel-public.js",
+  "outputDirectory": "public",
+  "functions": {
+    "api/**/*.mjs": {
+      "runtime": "@vercel/node@29.0.0",
+      "includeFiles": "dist/apps/api/**",
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/:apiPath*",
+      "destination": "/api/main?__path=:apiPath*"
+    }
+  ]
 }
