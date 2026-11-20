@@ -256,7 +256,7 @@ export class AuthService {
       httpOnly: true,
       secure: this.config.isProduction,
       sameSite: this.config.isProduction
-        ? ('strict' as const)
+        ? ('none' as const)
         : ('lax' as const),
       path: '/',
     };

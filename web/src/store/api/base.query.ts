@@ -26,7 +26,21 @@ const getAccessToken = (response: unknown): string | null => {
 export const baseQuery = fetchBaseQuery({
 	baseUrl: API_BASE_URL,
 	credentials: "include",
-	prepareHeaders: (headers) => headers,
+	prepareHeaders: (headers, { getState }) => {
+		const state = getState();
+		if (state && typeof state === "object" && "auth" in state) {
+			const auth = state.auth;
+			if (
+				auth &&
+				typeof auth === "object" &&
+				"accessToken" in auth &&
+				typeof auth.accessToken === "string"
+			) {
+				headers.set("authorization", `Bearer ${auth.accessToken}`);
+			}
+		}
+		return headers;
+	},
 });
 
 let refreshPromise: Promise<boolean> | null = null;
