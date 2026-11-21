@@ -9,8 +9,4 @@ COPY . .
 
 EXPOSE 3009
 
-# Old command used before deployment:
-# CMD ["npm", "run", "dev"]
-
-# Production command:
-CMD ["npm", "run", "start"]
+CMD ["npm", "run", "dev"]
