@@ -9,5 +9,6 @@ export * from './schema/notification-outbox.schema';
 export * from './dto/user.dto';
 export * from './dto/poster.dto';
 export * from './dto/order.dto';
+export * from './dto/saved-delivery-address.dto';
 export * from './dto/review.dto';
 export * from './dto/order.dto'
