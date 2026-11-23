@@ -4,6 +4,7 @@ import { setupListeners } from "@reduxjs/toolkit/query";
 import authReducer from "./auth.slice";
 import cartReducer from "./cart.slice";
 import { authApi } from "../api/auth.api";
+import "../api/address.api";
 import { inventoryApi } from "../api/inventory.api";
 import { orderApi } from "../api/order.api";
 import { adminApi } from "../api/admin.api";

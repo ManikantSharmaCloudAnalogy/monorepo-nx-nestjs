@@ -105,14 +105,14 @@ export default function Header() {
             {user ? (
               <>
                 <Link
-                  aria-current={isActive("/myorder") ? "page" : undefined}
+                  aria-current={isActive("/myaccount") ? "page" : undefined}
                   className={cn(
                     "rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-white/10",
-                    isActive("/myorder")
+                    isActive("/myaccount")
                       ? "!text-white"
                       : "!text-white/70 hover:!text-white",
                   )}
-                  href="/myorder"
+                  href="/myaccount"
                   onClick={() => setMobileOpen(false)}
                 >
                   My account

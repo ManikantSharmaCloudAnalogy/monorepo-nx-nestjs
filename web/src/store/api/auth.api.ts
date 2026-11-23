@@ -20,7 +20,7 @@ export type RefreshTokenResponse = {
 export const authApi = createApi({
   reducerPath: "authApi",
   baseQuery: baseQueryWithReauth,
-  tagTypes: ["User"],
+  tagTypes: ["User", "Address"],
   endpoints: (builder) => ({
     loginWithGoogle: builder.mutation<GoogleLoginResponse, string>({
       query: (idToken) => ({

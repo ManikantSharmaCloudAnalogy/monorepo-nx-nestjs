@@ -40,7 +40,7 @@ export default function Profile({ user, isSigningOut, onSignOut }: ProfileProps)
             <p className="truncate text-xs text-muted-foreground">{user.email}</p>
           </div>
           <Link
-            href="/myorder"
+            href="/myaccount"
             onClick={() => setProfileOpen(false)}
             className="block rounded-md px-3 py-2 text-sm hover:bg-muted"
           >

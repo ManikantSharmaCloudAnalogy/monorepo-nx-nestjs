@@ -10,9 +10,10 @@ import { InventoryModule } from '@poster-parlor-api/inventory';
 import { ReviewModule } from '@poster-parlor-api/review';
 import { OrderModule } from '@poster-parlor-api/order';
 import { WishlistModule } from '@poster-parlor-api/wishlist';
+import { UserAddressesModule } from '@poster-parlor-api/user-addresses';
 
 @Module({
-  imports: [LoggerModule, ConfigModule, DatabaseModule, AuthModule, InventoryModule, ReviewModule, OrderModule, WishlistModule],
+  imports: [LoggerModule, ConfigModule, DatabaseModule, AuthModule, InventoryModule, ReviewModule, OrderModule, WishlistModule, UserAddressesModule],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: JwtAuthGuard }],
 })
