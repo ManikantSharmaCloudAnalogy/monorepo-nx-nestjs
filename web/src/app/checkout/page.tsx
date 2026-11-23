@@ -17,6 +17,7 @@ import {
   Landmark,
   MapPin,
   Minus,
+  Pencil,
   PackageCheck,
   Plus,
   ShieldCheck,
@@ -216,6 +217,7 @@ function CheckoutContent() {
   const [checkingAvailability, setCheckingAvailability] = useState(true);
   const [needsPriceReview, setNeedsPriceReview] = useState(false);
   const [selectedSavedAddressId, setSelectedSavedAddressId] = useState("");
+  const [isEditingSavedAddress, setIsEditingSavedAddress] = useState(false);
   const [addressLabel, setAddressLabel] = useState("Home");
   const [makeAddressDefault, setMakeAddressDefault] = useState(false);
   const itemsRef = useRef(items);
@@ -253,6 +255,7 @@ function CheckoutContent() {
   const applySavedAddress = useCallback(
     (address: SavedDeliveryAddress) => {
       setSelectedSavedAddressId(address.id);
+      setIsEditingSavedAddress(false);
       setAddressLabel(address.label);
       setMakeAddressDefault(address.isDefault);
       setForm((current) => ({
@@ -324,8 +327,20 @@ function CheckoutContent() {
   const handleSavedAddressSelection = (addressId: string) => {
     if (!addressId) {
       setSelectedSavedAddressId("");
+      setIsEditingSavedAddress(false);
       setAddressLabel("Home");
       setMakeAddressDefault(false);
+      setForm((current) => ({
+        ...(isNewCartAfterCompletion ? emptyCheckoutForm : current),
+        name: "",
+        phone: "",
+        addressLine1: "",
+        addressLine2: "",
+        city: "",
+        state: "",
+        postalCode: "",
+      }));
+      if (isNewCartAfterCompletion) setCompletedOrderId("");
       return;
     }
 
@@ -336,6 +351,7 @@ function CheckoutContent() {
     }
 
     setSelectedSavedAddressId("");
+    setIsEditingSavedAddress(false);
     setAddressLabel("Home");
     setMakeAddressDefault(false);
     toast.error("That saved address is no longer available. Enter it manually.");
@@ -384,12 +400,14 @@ function CheckoutContent() {
           body: address,
         }).unwrap();
         setSelectedSavedAddressId(result.address.id);
+        setIsEditingSavedAddress(false);
         setAddressLabel(result.address.label);
         setMakeAddressDefault(result.address.isDefault);
         toast.success("Saved address updated.");
       } else {
         const result = await addSavedAddress(address).unwrap();
         setSelectedSavedAddressId(result.address.id);
+        setIsEditingSavedAddress(false);
         setAddressLabel(result.address.label);
         setMakeAddressDefault(result.address.isDefault);
         toast.success("Delivery address saved.");
@@ -420,6 +438,7 @@ function CheckoutContent() {
     try {
       await removeSavedAddress(selectedSavedAddress.id).unwrap();
       setSelectedSavedAddressId("");
+      setIsEditingSavedAddress(false);
       setMakeAddressDefault(false);
       toast.success("Saved address removed.");
     } catch (error) {
@@ -431,6 +450,7 @@ function CheckoutContent() {
     clearCart();
     setForm(emptyCheckoutForm);
     setSelectedSavedAddressId("");
+    setIsEditingSavedAddress(false);
     setAddressLabel("Home");
     setMakeAddressDefault(false);
     setCompletedPaymentMethod(paymentMethod);
@@ -672,10 +692,10 @@ function CheckoutContent() {
                     className={fieldClass}
                     aria-label="Saved delivery address"
                   >
-                    <option value="">Enter a new address manually</option>
+                    <option value="">Add address</option>
                     {orderedSavedAddresses.map((address) => (
                       <option key={address.id} value={address.id}>
-                        {address.label} — {address.addressLine1}, {address.city}
+                       {address.label} - {address.addressLine1}, {address.city}
                         {address.isDefault ? " (Default)" : ""}
                       </option>
                     ))}
@@ -724,31 +744,45 @@ function CheckoutContent() {
                       )}
                       <button
                         type="button"
+                        onClick={() => setIsEditingSavedAddress(true)}
+                        disabled={isAddressMutationRunning}
+                        aria-label={`Edit saved address ${selectedSavedAddress.label}`}
+                        title="Edit saved address"
+                        className="inline-flex size-9 items-center justify-center rounded-md border border-border hover:bg-background disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <Pencil className="size-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={deleteSavedAddress}
                         disabled={isAddressMutationRunning}
-                        className="min-h-9 rounded-md border border-border px-3 text-sm font-medium text-destructive hover:bg-background disabled:cursor-not-allowed disabled:opacity-60"
+                        aria-label={`Remove saved address ${selectedSavedAddress.label}`}
+                        title="Remove saved address"
+                        className="inline-flex size-9 items-center justify-center rounded-md border border-border text-destructive hover:bg-background disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        Remove saved address
+                        <Trash2 className="size-4" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
                 )}
 
                 <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
-                  <label className="text-sm font-medium">
-                    {selectedSavedAddressId
-                      ? "Saved address label"
-                      : "Save this address as"}
-                    <input
-                      value={addressLabel}
-                      onChange={(event) => setAddressLabel(event.target.value)}
-                      disabled={isAddressMutationRunning}
-                      maxLength={40}
-                      placeholder="Home"
-                      className={fieldClass}
-                      aria-label="Saved address label"
-                    />
-                  </label>
+                  {(!selectedSavedAddressId || isEditingSavedAddress) && (
+                    <label className="text-sm font-medium">
+                      {selectedSavedAddressId
+                        ? "Saved address label"
+                        : "Save this address as"}
+                      <input
+                        value={addressLabel}
+                        onChange={(event) => setAddressLabel(event.target.value)}
+                        disabled={isAddressMutationRunning}
+                        maxLength={40}
+                        placeholder="Home"
+                        className={fieldClass}
+                        aria-label="Saved address label"
+                      />
+                    </label>
+                  )}
                   {!selectedSavedAddressId && (
                     <label className="flex min-h-10 items-center gap-2 text-sm">
                       <input
@@ -763,28 +797,52 @@ function CheckoutContent() {
                       Make this my default address
                     </label>
                   )}
-                  <div className="sm:col-span-2">
-                    <button
-                      type="button"
-                      onClick={saveAddress}
-                      disabled={
-                        isAddressMutationRunning ||
-                        (!selectedSavedAddressId && savedAddresses.length >= 10)
-                      }
-                      className="min-h-10 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {isAddressMutationRunning
-                        ? "Saving…"
-                        : selectedSavedAddressId
-                          ? "Save changes to address"
-                          : "Save address"}
-                    </button>
-                    {!selectedSavedAddress && savedAddresses.length >= 10 && (
-                      <p className="mt-2 text-sm text-muted-foreground">
-                        You have reached the limit of 10 saved addresses.
-                      </p>
-                    )}
-                  </div>
+                  {!selectedSavedAddressId ? (
+                    <div className="sm:col-span-2">
+                      <button
+                        type="button"
+                        onClick={saveAddress}
+                        disabled={
+                          isAddressMutationRunning ||
+                          savedAddresses.length >= 10
+                        }
+                        className="min-h-10 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isAddressMutationRunning ? "Saving…" : "Save address"}
+                      </button>
+                      {!selectedSavedAddress &&
+                        savedAddresses.length >= 10 && (
+                          <p className="mt-2 text-sm text-muted-foreground">
+                            You have reached the limit of 10 saved addresses.
+                          </p>
+                        )}
+                    </div>
+                  ) : isEditingSavedAddress ? (
+                    <div className="flex flex-wrap gap-2 sm:col-span-2">
+                      <button
+                        type="button"
+                        onClick={saveAddress}
+                        disabled={isAddressMutationRunning}
+                        className="min-h-10 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isAddressMutationRunning
+                          ? "Saving…"
+                          : "Save changes to address"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (selectedSavedAddress) {
+                            applySavedAddress(selectedSavedAddress);
+                          }
+                        }}
+                        disabled={isAddressMutationRunning}
+                        className="min-h-10 rounded-md border border-border px-4 text-sm font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
               </div>
               <div className="grid gap-4 p-5 sm:grid-cols-2 sm:px-6 sm:py-5">
