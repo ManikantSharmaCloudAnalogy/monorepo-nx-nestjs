@@ -5,7 +5,7 @@ import {
 	fetchBaseQuery,
 } from "@reduxjs/toolkit/query";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
+const API_BASE_URL = "/api";
 
 const getAccessToken = (response: unknown): string | null => {
 	if (!response || typeof response !== "object") return null;
