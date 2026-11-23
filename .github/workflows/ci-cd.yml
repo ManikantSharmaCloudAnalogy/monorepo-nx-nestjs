@@ -84,13 +84,10 @@ jobs:
       - run: npm install --global vercel@latest
 
       - run: vercel pull --yes --environment=production
-        working-directory: api
 
       - run: vercel build --prod
-        working-directory: api
 
       - run: vercel deploy --prebuilt --prod
-        working-directory: api
 
   deploy-web:
     name: Deploy Web to Vercel
@@ -111,11 +108,8 @@ jobs:
       - run: npm install --global vercel@latest
 
       - run: vercel pull --yes --environment=production
-        working-directory: web
 
       - run: vercel build --prod
-        working-directory: web
 
       - run: vercel deploy --prebuilt --prod
-        working-directory: web
         
