@@ -45,6 +45,7 @@ services:
         NEXT_PUBLIC_API_URL: http://localhost:3009/api
         NEXT_PUBLIC_GOOGLE_CLIENT_ID: 554130663247-o2c8udfmagdpk3bukkugdfsq8thvum6u.apps.googleusercontent.com
     environment:
+      API_ORIGIN: http://api:3009
       NEXT_PUBLIC_API_URL: http://localhost:3009/api
       NEXT_PUBLIC_GOOGLE_CLIENT_ID: 554130663247-o2c8udfmagdpk3bukkugdfsq8thvum6u.apps.googleusercontent.com
     ports:
