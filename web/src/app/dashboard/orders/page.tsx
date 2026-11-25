@@ -483,6 +483,11 @@ function OrderCard({
                         : "Payment due"
             }
           </p>
+          {order.coupon && (
+            <p className="mt-1 text-xs font-medium text-emerald-700">
+              Coupon {order.coupon.code} · {formatPrice(order.coupon.discountAmount)} off
+            </p>
+          )}
           {order.refundStatus === "FAILED" && (
             <p className="mt-1 text-xs text-rose-700">Refund failed. Retry it or contact the payment provider.</p>
           )}

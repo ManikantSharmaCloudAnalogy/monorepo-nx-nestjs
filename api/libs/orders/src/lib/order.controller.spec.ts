@@ -17,6 +17,9 @@ jest.mock('./payment.service', () => ({
 jest.mock('./order.service', () => ({
   OrderService: class OrderService {},
 }));
+jest.mock('./coupon.service', () => ({
+  CouponService: class CouponService {},
+}));
 
 import { OrderController } from './order.controller';
 
@@ -71,6 +74,67 @@ describe('OrderController.initiatePayment', () => {
           phone: '+919876543210',
         },
         notes: 'Gift wrap',
+      }),
+    );
+  });
+
+  it('stores the server-validated coupon discount in the online payment checkout', async () => {
+    const couponQuote = {
+      subtotal: 100,
+      couponId: '507f1f77bcf86cd799439012',
+      couponCode: 'SAVE20',
+      discountAmount: 20,
+      shippingCost: 50,
+      taxAmount: 14,
+      totalPrice: 144,
+      freeShippingThreshold: 250,
+      amountUntilFreeShipping: 170,
+      remoteAreaSurcharge: 0,
+    };
+    const orderService = {
+      validateOrderItems: jest.fn().mockResolvedValue({
+        validatedItems: [{ posterId: 'poster-id', quantity: 1, price: 100 }],
+        subtotal: 100,
+      }),
+      getCouponPriceBreakdown: jest.fn().mockResolvedValue(couponQuote),
+      createPaymentCheckout: jest.fn().mockResolvedValue(undefined),
+    };
+    const paymentService = {
+      createOrder: jest.fn().mockResolvedValue({
+        id: 'razorpay-order',
+        amount: 14400,
+        currency: 'INR',
+      }),
+      getKeyId: jest.fn().mockReturnValue('rzp_test_key'),
+    };
+    const controller = new OrderController(
+      orderService as never,
+      paymentService as never,
+    );
+
+    await controller.initiatePayment(
+      {
+        items: [{ posterId: 'poster-id', quantity: 1 }],
+        totalPrice: 144,
+        shippingAddress: { state: 'Maharashtra' },
+        customer: {
+          name: 'Checkout Customer',
+          email: 'checkout@example.com',
+          phone: '+919876543210',
+        },
+        couponCode: 'SAVE20',
+      } as never,
+      { id: '507f1f77bcf86cd799439011' } as never,
+    );
+
+    expect(paymentService.createOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 14400 }),
+    );
+    expect(orderService.createPaymentCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        couponCode: 'SAVE20',
+        discountAmount: 20,
+        totalPrice: 144,
       }),
     );
   });

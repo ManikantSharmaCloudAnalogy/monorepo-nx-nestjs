@@ -73,7 +73,8 @@ function AdminEarnings() {
     const rows: (string | number)[][] = [
       ["Report", "Admin poster earnings"],
       ["Order date range (IST)", `${startDate || "Beginning"} to ${endDate || "No end date"}`],
-      ["Gross poster sales (INR)", data.grossPosterSales],
+      ["Gross poster sales before discounts (INR)", data.grossPosterSales],
+      ["Coupon discounts (INR)", data.couponDiscounts],
       ["Confirmed refunds (INR)", data.refundedPosterSales],
       ["Net poster earnings (INR)", data.netPosterEarnings],
       ["Shipping collected after confirmed refunds (INR)", data.shippingCollected],
@@ -199,14 +200,21 @@ function AdminEarnings() {
                 <p className="mt-3 text-3xl font-semibold tracking-tight text-emerald-950">
                   {formatPrice(data.netPosterEarnings)}
                 </p>
-                <p className="mt-2 text-xs text-emerald-900">Collected poster sales after confirmed refunds</p>
+                <p className="mt-2 text-xs text-emerald-900">After coupon discounts and confirmed refunds</p>
               </article>
               <article className="rounded-lg border border-zinc-200 bg-slate-50 p-5">
                 <p className="text-sm font-medium text-zinc-600">Gross poster sales</p>
                 <p className="mt-3 text-3xl font-semibold tracking-tight">
                   {formatPrice(data.grossPosterSales)}
                 </p>
-                <p className="mt-2 text-xs text-zinc-500">{data.paidOrderCount} currently paid orders</p>
+                <p className="mt-2 text-xs text-zinc-500">Before coupon discounts · {data.paidOrderCount} currently paid orders</p>
+              </article>
+              <article className="rounded-lg border border-violet-200 bg-violet-50 p-5">
+                <p className="text-sm font-medium text-violet-900">Coupon discounts</p>
+                <p className="mt-3 text-3xl font-semibold tracking-tight text-violet-950">
+                  {formatPrice(data.couponDiscounts)}
+                </p>
+                <p className="mt-2 text-xs text-violet-900">Discounts granted on paid and refunded orders</p>
               </article>
               <article className="rounded-lg border border-zinc-200 bg-slate-50 p-5">
                 <p className="text-sm font-medium text-zinc-600">Confirmed refunds</p>

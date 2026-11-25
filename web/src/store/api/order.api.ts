@@ -119,6 +119,11 @@ export interface OrderResponse {
   shippingCost: number;
   taxAmount: number;
   totalPrice: number;
+  coupon?: {
+    couponId: string;
+    code: string;
+    discountAmount: number;
+  };
   trackingNumber?: string;
   notes?: string;
   createdAt?: string;
@@ -147,6 +152,7 @@ export interface PaginatedOrdersResponse {
 
 export interface AdminEarningsResponse {
   grossPosterSales: number;
+  couponDiscounts: number;
   refundedPosterSales: number;
   netPosterEarnings: number;
   shippingCollected: number;
@@ -168,6 +174,59 @@ export interface InitiatePaymentDto {
   shippingAddress: ShippingAddress;
   customer: CustomerInfo;
   notes?: string;
+  couponCode?: string;
+}
+
+export type CouponDiscountType = "PERCENTAGE" | "FIXED";
+
+export interface CouponRecord {
+  _id: string;
+  code: string;
+  discountType: CouponDiscountType;
+  discountValue: number;
+  minimumOrderAmount: number;
+  maximumDiscount?: number | null;
+  usageLimit?: number | null;
+  usageCount: number;
+  isActive: boolean;
+  startsAt: string;
+  expiresAt?: string;
+  createdAt?: string;
+}
+
+export interface CouponInput {
+  code: string;
+  discountType: CouponDiscountType;
+  discountValue: number;
+  minimumOrderAmount?: number;
+  maximumDiscount?: number | null;
+  usageLimit?: number | null;
+  isActive?: boolean;
+  startsAt?: string;
+  expiresAt?: string | null;
+}
+
+export interface CouponValidationInput {
+  code: string;
+  subtotal: number;
+  state: string;
+}
+
+export interface CouponQuote extends PriceBreakdown {
+  couponId: string;
+  couponCode: string;
+  discountAmount: number;
+}
+
+export interface AvailableCoupon {
+  couponId: string;
+  couponCode: string;
+  discountType: CouponDiscountType;
+  discountValue: number;
+  minimumOrderAmount: number;
+  maximumDiscount?: number;
+  discountAmount: number;
+  expiresAt?: string;
 }
 
 export interface PriceBreakdown {
@@ -203,6 +262,7 @@ export interface VerifyPaymentDto {
   shippingCost?: number;
   taxAmount?: number;
   notes?: string;
+  couponCode?: string;
 }
 
 export interface CreateOrderDto {
@@ -214,18 +274,77 @@ export interface CreateOrderDto {
   shippingCost?: number;
   taxAmount?: number;
   totalPrice?: number;
+  couponCode?: string;
 }
 
 export const orderApi = createApi({
   reducerPath: "orderApi",
   baseQuery: baseQueryWithReauth,
-  tagTypes: ["Order"],
+  tagTypes: ["Order", "Coupon"],
   endpoints: (builder) => ({
     getShippingQuote: builder.query<PriceBreakdown, ShippingQuoteParams>({
       query: ({ subtotal, state }) => ({
         url: "/orders/shipping/quote",
         params: { subtotal, state },
       }),
+    }),
+
+    validateCoupon: builder.mutation<CouponQuote, CouponValidationInput>({
+        query: (coupon) => ({
+          url: "/orders/coupons/validate",
+          method: "POST",
+          body: coupon,
+        }),
+      }),
+
+    getAvailableCoupons: builder.query<AvailableCoupon[], { subtotal: number }>({
+      query: ({ subtotal }) => ({
+        url: "/orders/coupons/available",
+        params: { subtotal },
+      }),
+      providesTags: ["Coupon"],
+    }),
+
+    getAdminCoupons: builder.query<CouponRecord[], void>({
+        query: () => "/orders/admin/coupons",
+        providesTags: ["Coupon"],
+      }),
+
+    createAdminCoupon: builder.mutation<CouponRecord, CouponInput>({
+        query: (coupon) => ({
+          url: "/orders/admin/coupons",
+          method: "POST",
+          body: coupon,
+        }),
+        invalidatesTags: ["Coupon"],
+      }),
+
+    updateAdminCoupon: builder.mutation<
+        CouponRecord,
+        { id: string; changes: Partial<CouponInput> }
+      >({
+        query: ({ id, changes }) => ({
+          url: `/orders/admin/coupons/${id}`,
+          method: "PATCH",
+          body: changes,
+        }),
+        invalidatesTags: ["Coupon"],
+      }),
+
+    deactivateAdminCoupon: builder.mutation<CouponRecord, string>({
+        query: (id) => ({
+          url: `/orders/admin/coupons/${id}`,
+          method: "DELETE",
+        }),
+        invalidatesTags: ["Coupon"],
+      }),
+
+    permanentlyDeleteAdminCoupon: builder.mutation<CouponRecord, string>({
+      query: (id) => ({
+        url: `/orders/admin/coupons/${id}/permanent`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Coupon"],
     }),
 
     getPaymentKey: builder.query<{ keyId: string }, void>({
@@ -423,6 +542,13 @@ export const orderApi = createApi({
 
 export const {
   useGetShippingQuoteQuery,
+  useValidateCouponMutation,
+  useGetAvailableCouponsQuery,
+  useGetAdminCouponsQuery,
+  useCreateAdminCouponMutation,
+  useUpdateAdminCouponMutation,
+  useDeactivateAdminCouponMutation,
+  usePermanentlyDeleteAdminCouponMutation,
   useGetPaymentKeyQuery,
   useInitiatePaymentMutation,
   useVerifyPaymentMutation,

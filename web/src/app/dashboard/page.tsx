@@ -108,6 +108,9 @@ function InventoryAdmin() {
             <Link href="/dashboard/earnings" className="inline-flex h-10 items-center border border-zinc-200 px-3 text-sm font-medium hover:bg-zinc-100 bg-slate-50">
               Earnings
             </Link>
+            <Link href="/dashboard/coupons" className="inline-flex h-10 items-center border border-zinc-200 px-3 text-sm font-medium hover:bg-zinc-100 bg-slate-50">
+              Coupons
+            </Link>
             <Link href="/dashboard/orders" className="inline-flex h-10 items-center border border-zinc-200 px-3 text-sm font-medium hover:bg-zinc-100 bg-slate-50">
               Manage orders
             </Link>

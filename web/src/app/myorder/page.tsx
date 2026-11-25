@@ -953,6 +953,14 @@ function OrderCard({ order }: { order: OrderResponse }) {
                   <dt>Items subtotal</dt>
                   <dd className="tabular-nums">{formatPrice(subtotal)}</dd>
                 </div>
+                {order.coupon && (
+                  <div className="flex justify-between gap-4 text-emerald-700 dark:text-emerald-400">
+                    <dt>Coupon · {order.coupon.code}</dt>
+                    <dd className="tabular-nums">
+                      -{formatPrice(order.coupon.discountAmount)}
+                    </dd>
+                  </div>
+                )}
                 <div className="flex justify-between gap-4">
                   <dt>Shipping & delivery</dt>
                   <dd className="tabular-nums">

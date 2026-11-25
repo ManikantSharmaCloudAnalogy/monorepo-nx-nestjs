@@ -73,6 +73,15 @@ export class PaymentCheckout {
   @Prop({ required: true, min: 0 })
   totalPrice!: number;
 
+  @Prop({ type: Types.ObjectId, ref: 'Coupon' })
+  couponId?: Types.ObjectId;
+
+  @Prop({ type: String, trim: true, uppercase: true })
+  couponCode?: string;
+
+  @Prop({ type: Number, min: 0, default: 0 })
+  discountAmount?: number;
+
   @Prop({ type: String })
   notes?: string;
 

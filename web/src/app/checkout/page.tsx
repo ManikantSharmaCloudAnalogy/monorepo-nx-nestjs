@@ -22,10 +22,12 @@ import {
   Plus,
   ShieldCheck,
   ShoppingCart,
+  Tag,
   Trash2,
   UserRound,
   WalletCards,
 } from "lucide-react";
+import { Dialog } from "@base-ui/react/dialog";
 import { toast } from "sonner";
 import { useCart } from "@/features/cart/use-cart";
 import {
@@ -40,11 +42,15 @@ import {
 import { useGetCurrentUserQuery } from "@/store/api/auth.api";
 import {
   useCreateOrderMutation,
+  useGetAvailableCouponsQuery,
   useGetShippingQuoteQuery,
   useInitiatePaymentMutation,
   useVerifyPaymentMutation,
   type OrderItem,
+  type AvailableCoupon,
+  type CouponQuote,
   type ShippingAddress,
+  useValidateCouponMutation,
 } from "@/store/api/order.api";
 
 type PaymentMethod = "ONLINE" | "COD";
@@ -210,6 +216,7 @@ function CheckoutContent() {
   const [createOrder, { isLoading: creatingOrder }] = useCreateOrderMutation();
   const [initiatePayment, { isLoading: startingPayment }] = useInitiatePaymentMutation();
   const [verifyPayment, { isLoading: verifyingPayment }] = useVerifyPaymentMutation();
+  const [validateCoupon, { isLoading: validatingCoupon }] = useValidateCouponMutation();
   const [method, setMethod] = useState<PaymentMethod>("ONLINE");
   const [storedForm, setForm] = useState<CheckoutForm>(emptyCheckoutForm);
   const [completedOrderId, setCompletedOrderId] = useState("");
@@ -220,6 +227,12 @@ function CheckoutContent() {
   const [isEditingSavedAddress, setIsEditingSavedAddress] = useState(false);
   const [addressLabel, setAddressLabel] = useState("Home");
   const [makeAddressDefault, setMakeAddressDefault] = useState(false);
+  const [couponCode, setCouponCode] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    quote: CouponQuote;
+    subtotal: number;
+    state: string;
+  } | null>(null);
   const itemsRef = useRef(items);
   const isNewCartAfterCompletion = Boolean(completedOrderId && items.length > 0);
   const form = isNewCartAfterCompletion ? emptyCheckoutForm : storedForm;
@@ -232,11 +245,47 @@ function CheckoutContent() {
     error: quoteError,
     isFetching: loadingQuote,
   } = useGetShippingQuoteQuery({ subtotal, state: form.state }, { skip: !user });
+  const {
+    currentData: availableCoupons,
+    isFetching: loadingAvailableCoupons,
+    isError: availableCouponsError,
+    refetch: refetchAvailableCoupons,
+  } = useGetAvailableCouponsQuery(
+    { subtotal },
+    {
+      skip: !user || subtotal <= 0,
+      pollingInterval: 30_000,
+      refetchOnFocus: true,
+    },
+  );
 
-  const shippingCost = priceBreakdown?.shippingCost ?? 0;
-  const taxAmount = priceBreakdown?.taxAmount ?? 0;
-  const total = priceBreakdown?.totalPrice ?? subtotal;
-  const isSubmitting = startingPayment || verifyingPayment || creatingOrder;
+  const matchingAvailableCoupon = availableCoupons?.find(
+    (coupon) => coupon.couponId === appliedCoupon?.quote.couponId,
+  );
+  const couponNeedsRefresh = Boolean(
+    appliedCoupon &&
+      (appliedCoupon.subtotal !== subtotal ||
+        appliedCoupon.state !== form.state ||
+        (availableCoupons &&
+          (!matchingAvailableCoupon ||
+            matchingAvailableCoupon.couponCode !== appliedCoupon.quote.couponCode ||
+            matchingAvailableCoupon.discountAmount !==
+              appliedCoupon.quote.discountAmount))),
+  );
+  const couponQuote =
+    appliedCoupon?.subtotal === subtotal && appliedCoupon.state === form.state
+      ? appliedCoupon.quote
+      : null;
+  const finalPriceBreakdown = couponQuote ?? priceBreakdown;
+  const shippingCost = finalPriceBreakdown?.shippingCost ?? 0;
+  const taxAmount = finalPriceBreakdown?.taxAmount ?? 0;
+  const total = finalPriceBreakdown?.totalPrice ?? subtotal;
+  const isSubmitting =
+    startingPayment ||
+    verifyingPayment ||
+    creatingOrder ||
+    validatingCoupon ||
+    couponNeedsRefresh;
   const panelClass = "overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-sm";
   const fieldClass = "mt-1.5 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring";
   const isAddressMutationRunning =
@@ -448,6 +497,8 @@ function CheckoutContent() {
 
   const finishOrder = (orderId: string, paymentMethod: PaymentMethod) => {
     clearCart();
+    setCouponCode("");
+    setAppliedCoupon(null);
     setForm(emptyCheckoutForm);
     setSelectedSavedAddressId("");
     setIsEditingSavedAddress(false);
@@ -487,6 +538,117 @@ function CheckoutContent() {
     return true;
   };
 
+  const applyCoupon = async (couponCodeToApply = couponCode) => {
+    const code = couponCodeToApply.trim();
+    if (!code) {
+      toast.error("Enter a coupon code.");
+      return;
+    }
+    setCouponCode(code);
+    setAppliedCoupon(null);
+    try {
+      const quote = await validateCoupon({
+        code,
+        subtotal,
+        state: form.state,
+      }).unwrap();
+      setCouponCode(quote.couponCode);
+      setAppliedCoupon({ quote, subtotal, state: form.state });
+      toast.success(`${quote.couponCode} applied successfully.`);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, "This coupon could not be applied."));
+    }
+  };
+
+  useEffect(() => {
+    if (!appliedCoupon || !couponNeedsRefresh) return;
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const refreshedCoupon = await validateCoupon({
+            code:
+              matchingAvailableCoupon?.couponCode ??
+              appliedCoupon.quote.couponCode,
+            subtotal,
+            state: form.state,
+          }).unwrap();
+          if (cancelled) return;
+
+          const priceChanged =
+            refreshedCoupon.couponId !== appliedCoupon.quote.couponId ||
+            refreshedCoupon.couponCode !== appliedCoupon.quote.couponCode ||
+            refreshedCoupon.discountAmount !==
+              appliedCoupon.quote.discountAmount ||
+            refreshedCoupon.shippingCost !== appliedCoupon.quote.shippingCost ||
+            refreshedCoupon.taxAmount !== appliedCoupon.quote.taxAmount ||
+            refreshedCoupon.totalPrice !== appliedCoupon.quote.totalPrice ||
+            refreshedCoupon.amountUntilFreeShipping !==
+              appliedCoupon.quote.amountUntilFreeShipping ||
+            refreshedCoupon.remoteAreaSurcharge !==
+              appliedCoupon.quote.remoteAreaSurcharge;
+
+          setCouponCode(refreshedCoupon.couponCode);
+          setAppliedCoupon({
+            quote: refreshedCoupon,
+            subtotal,
+            state: form.state,
+          });
+          if (priceChanged) {
+            toast.info(
+              `Coupon refreshed. You now save ${formatPrice(refreshedCoupon.discountAmount)}.`,
+            );
+          }
+        } catch (error) {
+          if (cancelled) return;
+          setCouponCode("");
+          setAppliedCoupon(null);
+          void refetchAvailableCoupons();
+          toast.error(
+            `${getApiErrorMessage(error, "This coupon could not be refreshed.")} The coupon was removed from your order.`,
+          );
+        }
+      })();
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    appliedCoupon,
+    couponNeedsRefresh,
+    form.state,
+    matchingAvailableCoupon,
+    refetchAvailableCoupons,
+    subtotal,
+    validateCoupon,
+  ]);
+
+  const renderAvailableCoupon = (coupon: AvailableCoupon) => (
+    <li key={coupon.couponId} className="flex items-center justify-between gap-3 rounded-md bg-muted/50 px-2.5 py-2 text-xs">
+      <span className="min-w-0">
+        <span className="font-semibold">{coupon.couponCode}</span>
+        <span className="ml-1.5 text-muted-foreground">
+          {coupon.discountType === "PERCENTAGE"
+            ? `${coupon.discountValue}% off`
+            : `${formatPrice(coupon.discountValue)} off`}
+          {" · Save "}{formatPrice(coupon.discountAmount)}
+        </span>
+      </span>
+      <button
+        type="button"
+        onClick={() => void applyCoupon(coupon.couponCode)}
+        disabled={validatingCoupon || isSubmitting}
+        aria-label={`Apply coupon ${coupon.couponCode}`}
+        className="shrink-0 font-semibold text-primary underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        Apply
+      </button>
+    </li>
+  );
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!validateForm()) return;
@@ -511,6 +673,7 @@ function CheckoutContent() {
     const customer = getCustomer();
     const orderItems = getItems();
     const shippingAddress = getShippingAddress();
+    const appliedCouponCode = couponQuote?.couponCode;
 
     if (method === "COD") {
       try {
@@ -522,6 +685,7 @@ function CheckoutContent() {
           shippingCost,
           taxAmount,
           totalPrice: total,
+          couponCode: appliedCouponCode,
           notes: form.notes.trim() || undefined,
         }).unwrap();
         finishOrder(order._id ?? order.id ?? "", method);
@@ -543,6 +707,7 @@ function CheckoutContent() {
         totalPrice: total,
         shippingAddress,
         customer,
+        couponCode: appliedCouponCode,
         notes: form.notes.trim() || undefined,
       }).unwrap();
       const razorpay = new window.Razorpay({
@@ -564,6 +729,7 @@ function CheckoutContent() {
               totalPrice: total,
               shippingCost,
               taxAmount,
+              couponCode: appliedCouponCode,
               notes: form.notes.trim() || undefined,
             }).unwrap();
             finishOrder(order._id ?? order.id ?? "", method);
@@ -958,13 +1124,138 @@ function CheckoutContent() {
                     </div>
                   )}
                   {needsPriceReview && <p role="status" className="mb-3 text-sm text-amber-700 dark:text-amber-400">One or more prices changed. Review the updated total before continuing.</p>}
-                  <div className={`mb-4 flex items-center gap-2 rounded-md px-3 py-2.5 text-xs font-medium ${priceBreakdown?.amountUntilFreeShipping === 0 ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground"}`}>
+                  <div className={`mb-4 flex items-center gap-2 rounded-md px-3 py-2.5 text-xs font-medium ${finalPriceBreakdown?.amountUntilFreeShipping === 0 ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground"}`}>
                     <PackageCheck className="size-4 shrink-0" />
-                    {loadingQuote ? "Checking shipping charges…" : quoteError ? "Shipping quote unavailable" : priceBreakdown?.amountUntilFreeShipping === 0 ? priceBreakdown.remoteAreaSurcharge > 0 ? `Free standard shipping · ${formatPrice(priceBreakdown.remoteAreaSurcharge)} remote-area surcharge` : "You qualify for free shipping!" : `Add ${formatPrice(priceBreakdown?.amountUntilFreeShipping ?? 0)} for free standard shipping`}
+                    {loadingQuote ? "Checking shipping charges…" : quoteError ? "Shipping quote unavailable" : finalPriceBreakdown?.amountUntilFreeShipping === 0 ? finalPriceBreakdown.remoteAreaSurcharge > 0 ? `Free standard shipping · ${formatPrice(finalPriceBreakdown.remoteAreaSurcharge)} remote-area surcharge` : "You qualify for free shipping!" : `Add ${formatPrice(finalPriceBreakdown?.amountUntilFreeShipping ?? 0)} for free standard shipping`}
                   </div>
                   {quoteError && <p role="alert" className="mb-3 text-xs text-destructive">Shipping fees could not be loaded. Refresh or try again before paying.</p>}
+                  <section aria-label="Coupon code" className="mb-5 rounded-md border border-border p-3">
+                    <label htmlFor="checkout-coupon" className="flex items-center gap-2 text-sm font-medium">
+                      <Tag className="size-4" aria-hidden="true" />
+                      Coupon code
+                    </label>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Discount applies to items; tax and free-shipping eligibility are recalculated.
+                    </p>
+                    <div className="mt-2 flex gap-2">
+                      <input
+                        id="checkout-coupon"
+                        type="text"
+                        value={couponCode}
+                        onChange={(event) => {
+                          setCouponCode(event.target.value);
+                          setAppliedCoupon(null);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            void applyCoupon();
+                          }
+                        }}
+                        maxLength={32}
+                        autoComplete="off"
+                        placeholder="Enter code"
+                        className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void applyCoupon()}
+                        disabled={validatingCoupon || isSubmitting || !couponCode.trim() || items.length === 0}
+                        className="min-h-10 rounded-md border border-border px-4 text-sm font-semibold hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {validatingCoupon ? "Checking…" : "Apply"}
+                      </button>
+                    </div>
+                    {couponNeedsRefresh ? (
+                      <p role="status" className="mt-2 text-xs text-muted-foreground">
+                        Refreshing coupon for your updated order…
+                      </p>
+                    ) : couponQuote ? (
+                      <div role="status" className="mt-2 flex items-center justify-between gap-2 text-xs text-emerald-700 dark:text-emerald-400">
+                        <span>{couponQuote.couponCode} applied · you save {formatPrice(couponQuote.discountAmount)}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCouponCode("");
+                            setAppliedCoupon(null);
+                          }}
+                          className="font-semibold underline underline-offset-2"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ) : appliedCoupon ? (
+                      <p role="status" className="mt-2 text-xs text-amber-700 dark:text-amber-400">
+                        Your coupon needs to be refreshed for this order.
+                      </p>
+                    ) : null}
+                    <div className="mt-3 border-t border-border pt-3">
+                      <p className="text-xs font-semibold">Available for this order</p>
+                      {loadingAvailableCoupons ? (
+                        <p role="status" className="mt-2 text-xs text-muted-foreground">Checking available coupons…</p>
+                      ) : availableCouponsError ? (
+                        <p role="alert" className="mt-2 text-xs text-destructive">
+                          Couldn’t load available coupons. You can still enter a code manually.{" "}
+                          <button
+                            type="button"
+                            onClick={() => void refetchAvailableCoupons()}
+                            className="font-semibold underline underline-offset-2"
+                          >
+                            Try again
+                          </button>
+                        </p>
+                      ) : availableCoupons?.length ? (
+                        <>
+                          <ul className="mt-2 space-y-2">
+                            {availableCoupons.slice(0, 2).map(renderAvailableCoupon)}
+                          </ul>
+                          {availableCoupons.length > 2 && (
+                            <Dialog.Root>
+                              <Dialog.Trigger
+                                type="button"
+                                className="mt-2 text-xs font-semibold text-primary underline underline-offset-2"
+                              >
+                                View {availableCoupons.length - 2} more coupon{availableCoupons.length - 2 === 1 ? "" : "s"}
+                              </Dialog.Trigger>
+                              <Dialog.Portal>
+                                <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]" />
+                                <Dialog.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-4 outline-none">
+                                  <Dialog.Popup className="w-full max-w-md rounded-lg border border-border bg-card p-5 text-card-foreground shadow-xl">
+                                    <div className="flex items-start justify-between gap-4">
+                                      <div>
+                                        <Dialog.Title className="text-base font-semibold">
+                                          More available coupons
+                                        </Dialog.Title>
+                                        <Dialog.Description className="mt-1 text-sm text-muted-foreground">
+                                          These coupons are available for your current order.
+                                        </Dialog.Description>
+                                      </div>
+                                      <Dialog.Close
+                                        type="button"
+                                        className="rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                                      >
+                                        Close
+                                      </Dialog.Close>
+                                    </div>
+                                    <ul className="mt-4 max-h-[60vh] space-y-2 overflow-y-auto">
+                                      {availableCoupons.slice(2).map(renderAvailableCoupon)}
+                                    </ul>
+                                  </Dialog.Popup>
+                                </Dialog.Viewport>
+                              </Dialog.Portal>
+                            </Dialog.Root>
+                          )}
+                        </>
+                      ) : (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          No coupons are currently available for this order.
+                        </p>
+                      )}
+                    </div>
+                  </section>
                   <dl className="space-y-3 text-sm">
                     <div className="flex justify-between gap-3 text-muted-foreground"><dt>Subtotal</dt><dd className="text-foreground">{formatPrice(subtotal)}</dd></div>
+                    {couponQuote && <div className="flex justify-between gap-3 text-emerald-700 dark:text-emerald-400"><dt>Coupon ({couponQuote.couponCode})</dt><dd>-{formatPrice(couponQuote.discountAmount)}</dd></div>}
                     <div className="flex justify-between gap-3 text-muted-foreground"><dt>Shipping</dt><dd className={shippingCost === 0 ? "text-emerald-600" : "text-foreground"}>{loadingQuote ? "…" : shippingCost === 0 ? "FREE" : formatPrice(shippingCost)}</dd></div>
                     <div className="flex justify-between gap-3 text-muted-foreground"><dt>GST (18%)</dt><dd className="text-foreground">{loadingQuote ? "…" : formatPrice(taxAmount)}</dd></div>
                   </dl>

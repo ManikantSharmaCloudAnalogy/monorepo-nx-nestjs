@@ -143,6 +143,11 @@ export class CreateOrderDto {
   @Min(0)
   totalPrice?: number;
 
+  @IsString()
+  @IsOptional()
+  @MaxLength(32)
+  couponCode?: string;
+
 }
 
 export class CreateReturnRequestDto {
@@ -256,6 +261,11 @@ export class InitiatePaymentDto {
   @IsOptional()
   @MaxLength(500)
   notes?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(32)
+  couponCode?: string;
 }
 
 export class VerifyPaymentAndCreateOrderDto {
@@ -303,6 +313,11 @@ export class VerifyPaymentAndCreateOrderDto {
   @IsString()
   @IsOptional()
   notes?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(32)
+  couponCode?: string;
 }
 
 export class UpdateOrderDto {

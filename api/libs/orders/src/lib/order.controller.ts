@@ -2,8 +2,10 @@ import {
     BadRequestException,
     Body,
     Controller,
+    Delete,
     Get,
     Logger,
+    Optional,
     Param,
     Patch,
     Post,
@@ -26,11 +28,16 @@ import {
     UpdateOrderTrackingDto,
     OrderMilestoneTrackingDto,
     MarkOrderDeliveredDto,
+    CreateCouponDto,
+    UpdateCouponDto,
+    ValidateCouponDto,
     UserRole,
 } from '@poster-parlor-api/models';
 import { HttpResponse } from '@poster-parlor-api/utils';
 import { OrderService } from './order.service';
 import { PaymentService } from './payment.service';
+import { CouponService } from './coupon.service';
+import { Types } from 'mongoose';
 
 const parseIndiaDateBoundary = (
     value: string,
@@ -60,6 +67,7 @@ export class OrderController {
     constructor(
         private readonly orderService: OrderService,
         private readonly paymentService: PaymentService,
+        @Optional() private readonly couponService?: CouponService,
     ) {}
 
     @Public()
@@ -170,10 +178,18 @@ export class OrderController {
         const validatedPricing = await this.orderService.validateOrderItems(
             dto.items,
         );
-        const priceBreakdown = this.orderService.getPriceBreakdown(
-            validatedPricing.subtotal,
-            dto.shippingAddress.state,
-        );
+        const couponQuote = dto.couponCode
+            ? await this.orderService.getCouponPriceBreakdown(
+                  dto.couponCode,
+                  validatedPricing.subtotal,
+                  dto.shippingAddress.state,
+                  user.id,
+              )
+            : null;
+        const priceBreakdown = couponQuote ?? this.orderService.getPriceBreakdown(
+                  validatedPricing.subtotal,
+                  dto.shippingAddress.state,
+              );
         if (Math.abs(dto.totalPrice - priceBreakdown.totalPrice) > 0.01) {
             throw new BadRequestException('Order total does not match current pricing');
         }
@@ -206,6 +222,13 @@ export class OrderController {
             shippingCost: priceBreakdown.shippingCost,
             taxAmount: priceBreakdown.taxAmount,
             totalPrice: priceBreakdown.totalPrice,
+            ...(couponQuote
+                ? {
+                      couponId: new Types.ObjectId(couponQuote.couponId),
+                      couponCode: couponQuote.couponCode,
+                      discountAmount: couponQuote.discountAmount,
+                  }
+                : {}),
             notes: dto.notes,
         });
 
@@ -233,6 +256,103 @@ export class OrderController {
         return HttpResponse.success(
             this.orderService.getPriceBreakdown(subtotal, state),
             'Shipping quote calculated',
+        );
+    }
+
+    @Post('coupons/validate')
+    @Auth()
+    async validateCoupon(
+        @Body() dto: ValidateCouponDto,
+        @CurrentUser() user: AuthenticatedUser,
+    ) {
+        const quote = await this.orderService.getCouponPriceBreakdown(
+            dto.code,
+            dto.subtotal,
+            dto.state ?? '',
+            user.id,
+        );
+        return HttpResponse.success(quote, 'Coupon applied');
+    }
+
+    @Get('coupons/available')
+    @Auth()
+    async getAvailableCoupons(
+        @Query('subtotal') subtotalValue: string,
+        @CurrentUser() user: AuthenticatedUser,
+    ) {
+        if (!this.couponService) {
+            throw new Error('Coupon management is not configured');
+        }
+        const subtotal = Number(subtotalValue);
+        if (!Number.isFinite(subtotal) || subtotal <= 0) {
+            throw new BadRequestException('Order subtotal must be greater than zero');
+        }
+        return HttpResponse.success(
+            await this.couponService.listAvailableCoupons(user.id, subtotal),
+            'Available coupons fetched successfully',
+        );
+    }
+
+    @Get('admin/coupons')
+    @Auth(UserRole.ADMIN)
+    async getCoupons() {
+        if (!this.couponService) {
+            throw new Error('Coupon management is not configured');
+        }
+        return HttpResponse.success(
+            await this.couponService.listCoupons(),
+            'Coupons fetched successfully',
+        );
+    }
+
+    @Post('admin/coupons')
+    @Auth(UserRole.ADMIN)
+    async createCoupon(@Body() dto: CreateCouponDto) {
+        if (!this.couponService) {
+            throw new Error('Coupon management is not configured');
+        }
+        return HttpResponse.success(
+            await this.couponService.createCoupon(dto),
+            'Coupon created successfully',
+        );
+    }
+
+    @Patch('admin/coupons/:id')
+    @Auth(UserRole.ADMIN)
+    async updateCoupon(
+        @Param('id') id: string,
+        @Body() dto: UpdateCouponDto,
+    ) {
+        if (!this.couponService) {
+            throw new Error('Coupon management is not configured');
+        }
+        return HttpResponse.success(
+            await this.couponService.updateCoupon(id, dto),
+            'Coupon updated successfully',
+        );
+    }
+
+    @Delete('admin/coupons/:id/permanent')
+    @Auth(UserRole.ADMIN)
+    async permanentlyDeleteCoupon(@Param('id') id: string) {
+        if (!this.couponService) {
+            throw new Error('Coupon management is not configured');
+        }
+        return HttpResponse.success(
+            await this.couponService.permanentlyDeleteCoupon(id),
+            'Coupon permanently deleted',
+        );
+    }
+
+    @Delete('admin/coupons/:id')
+    @Auth(UserRole.ADMIN)
+    async deactivateCoupon(@Param('id') id: string) {
+        if (!this.couponService) {
+            throw new Error('Coupon management is not configured');
+        }
+        return HttpResponse.success(
+            await this.couponService.deactivateCoupon(id),
+            'Coupon deactivated successfully',
         );
     }
 
@@ -334,6 +454,7 @@ export class OrderController {
             shippingCost: dto.shippingCost,
             taxAmount: dto.taxAmount,
             totalPrice: dto.totalPrice,
+            couponCode: dto.couponCode,
             notes: dto.notes,
         };
 

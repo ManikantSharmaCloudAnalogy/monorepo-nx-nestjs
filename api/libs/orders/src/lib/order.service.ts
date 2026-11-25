@@ -33,6 +33,7 @@ import { PaginatedOrdersResponse } from '@poster-parlor-api/shared';
 import { OrderEmailNotificationsService } from '@poster-parlor-api/notifications';
 import { Model, Types } from 'mongoose';
 import { PaymentService } from './payment.service';
+import { CouponOrderSnapshot, CouponService } from './coupon.service';
 
 export type CapturedPaymentResult =
   | { status: 'ORDER_CREATED'; order: OrderDocument }
@@ -40,6 +41,22 @@ export type CapturedPaymentResult =
   | { status: 'PROCESSING' }
   | { status: 'RECOVERY_REQUIRED' }
   | { status: 'NO_CHECKOUT' };
+
+export interface OrderPriceBreakdown {
+  subtotal: number;
+  shippingCost: number;
+  taxAmount: number;
+  totalPrice: number;
+  freeShippingThreshold: number;
+  amountUntilFreeShipping: number;
+  remoteAreaSurcharge: number;
+}
+
+export interface CouponPriceBreakdown extends OrderPriceBreakdown {
+  couponId: string;
+  couponCode: string;
+  discountAmount: number;
+}
 
 @Injectable()
 export class OrderService implements OnModuleInit, OnModuleDestroy {
@@ -58,6 +75,8 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     @Optional()
     @InjectModel(PaymentCheckout.name)
     private readonly paymentCheckoutModel?: Model<PaymentCheckoutDocument>,
+    @Optional()
+    private readonly couponService?: CouponService,
   ) {}
 
   public async ensureOrderPlacedNotification(
@@ -648,14 +667,25 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
         shippingCost: checkout.shippingCost,
         taxAmount: checkout.taxAmount,
         totalPrice: checkout.totalPrice,
+        ...(checkout.couponCode ? { couponCode: checkout.couponCode } : {}),
         notes: checkout.notes,
       };
 
       try {
-        order = await this.createOrder(orderData, {
+        const paymentInfo = {
           razorpayPaymentId: payment.id,
           razorpayOrderId: payment.order_id,
-        });
+        };
+        const couponSnapshot = checkout.couponId && checkout.couponCode
+          ? {
+              couponId: checkout.couponId.toString(),
+              code: checkout.couponCode,
+              discountAmount: checkout.discountAmount ?? 0,
+            }
+          : null;
+        order = couponSnapshot
+          ? await this.createOrder(orderData, paymentInfo, couponSnapshot)
+          : await this.createOrder(orderData, paymentInfo);
       } catch (error) {
         try {
           order = await this.findOrderByPaymentId(payment.id, userId);
@@ -843,6 +873,7 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
 public async createOrder(
   orderDetail: CreateOrderDto,
   paymentInfo?: { razorpayPaymentId: string; razorpayOrderId: string },
+  couponSnapshot?: CouponOrderSnapshot,
 ): Promise<OrderDocument> {
     const paymentMethod = orderDetail.paymentDetails?.method;
     if (paymentMethod !== 'COD' && paymentMethod !== 'ONLINE') {
@@ -893,10 +924,37 @@ public async createOrder(
           phone: orderDetail.customer?.phone || '',
         };
       }
-      const { shippingCost, taxAmount, totalPrice } = this.getPriceBreakdown(
-        subtotal,
+      let couponValidation = couponSnapshot;
+      if (orderDetail.couponCode && !couponValidation) {
+        if (!orderDetail.userId || !this.couponService) {
+          throw new BadRequestException('Coupons require an authenticated customer');
+        }
+        couponValidation = await this.couponService.validateCoupon(
+          orderDetail.couponCode,
+          orderDetail.userId,
+          subtotal,
+        );
+      }
+      if (
+        couponValidation &&
+        (!orderDetail.userId ||
+          couponValidation.discountAmount < 0 ||
+          couponValidation.discountAmount > subtotal ||
+          (orderDetail.couponCode &&
+            orderDetail.couponCode.trim().toUpperCase() !==
+              couponValidation.code))
+      ) {
+        throw new BadRequestException('Coupon pricing is invalid');
+      }
+      const discountAmount = couponValidation?.discountAmount ?? 0;
+      const basePrice = this.getPriceBreakdown(
+        subtotal - discountAmount,
         orderDetail.shippingAddress.state,
       );
+      const taxAmount = this.calculateTax(subtotal - discountAmount);
+      const shippingCost = basePrice.shippingCost;
+      const totalPrice =
+        subtotal - discountAmount + shippingCost + taxAmount;
       if (Math.abs(orderDetail.paymentDetails.amount - totalPrice) > 0.01) {
         throw new BadRequestException('payment amount mismatch');
       }
@@ -931,6 +989,15 @@ public async createOrder(
         shippingCost,
         taxAmount,
         totalPrice,
+        ...(couponValidation
+          ? {
+              coupon: {
+                couponId: new Types.ObjectId(couponValidation.couponId),
+                code: couponValidation.code,
+                discountAmount,
+              },
+            }
+          : {}),
         notes: orderDetail.notes,
       };
       const quantitiesByPoster = new Map<string, number>();
@@ -967,6 +1034,18 @@ public async createOrder(
           }
 
           const order = new this.orderModel(orderData);
+          if (couponValidation) {
+            if (!this.couponService || !order.customer?.userId) {
+              throw new Error('Coupon redemption is not configured');
+            }
+            await this.couponService.redeemCoupon(
+              couponValidation,
+              order.customer.userId.toString(),
+              order._id,
+              session,
+              paymentMethod === 'COD',
+            );
+          }
           savedOrder = await order.save({ session });
           if (!savedOrder) {
             throw new BadRequestException('failed to create Order');
@@ -1012,6 +1091,7 @@ public async getAdminEarnings(
   endDateExclusive?: Date,
 ): Promise<{
   grossPosterSales: number;
+  couponDiscounts: number;
   refundedPosterSales: number;
   netPosterEarnings: number;
   shippingCollected: number;
@@ -1027,6 +1107,7 @@ public async getAdminEarnings(
   const [summary] = await this.orderModel
     .aggregate<{
       grossPosterSales: number;
+      couponDiscounts: number;
       refundedPosterSales: number;
       netPosterEarnings: number;
       shippingCollected: number;
@@ -1060,6 +1141,18 @@ public async getAdminEarnings(
           },
           shippingCost: '$shippingCost',
           taxAmount: '$taxAmount',
+          couponDiscountAmount: {
+            $cond: [
+              {
+                $and: [
+                  { $isNumber: '$coupon.discountAmount' },
+                  { $gte: ['$coupon.discountAmount', 0] },
+                ],
+              },
+              '$coupon.discountAmount',
+              0,
+            ],
+          },
           posterSubtotal: {
             $reduce: {
               input: {
@@ -1090,12 +1183,29 @@ public async getAdminEarnings(
         },
       },
       {
+        $addFields: {
+          couponDiscount: {
+            $min: [
+              { $max: ['$couponDiscountAmount', 0] },
+              '$posterSubtotal',
+            ],
+          },
+          netPosterSubtotal: {
+            $max: [
+              { $subtract: ['$posterSubtotal', '$couponDiscountAmount'] },
+              0,
+            ],
+          },
+        },
+      },
+      {
         $group: {
           _id: null,
           grossPosterSales: { $sum: '$posterSubtotal' },
+          couponDiscounts: { $sum: '$couponDiscount' },
           refundedPosterSales: {
             $sum: {
-              $cond: ['$isRefunded', '$posterSubtotal', 0],
+              $cond: ['$isRefunded', '$netPosterSubtotal', 0],
             },
           },
           grossShippingCollected: { $sum: '$shippingCost' },
@@ -1118,7 +1228,7 @@ public async getAdminEarnings(
           },
           pendingRefundPosterSales: {
             $sum: {
-              $cond: ['$hasPendingRefund', '$posterSubtotal', 0],
+              $cond: ['$hasPendingRefund', '$netPosterSubtotal', 0],
             },
           },
           pendingRefundOrderCount: {
@@ -1130,10 +1240,21 @@ public async getAdminEarnings(
         $project: {
           _id: 0,
           grossPosterSales: { $round: ['$grossPosterSales', 2] },
+          couponDiscounts: { $round: ['$couponDiscounts', 2] },
           refundedPosterSales: { $round: ['$refundedPosterSales', 2] },
           netPosterEarnings: {
             $round: [
-              { $subtract: ['$grossPosterSales', '$refundedPosterSales'] },
+              {
+                $subtract: [
+                  {
+                    $subtract: [
+                      '$grossPosterSales',
+                      '$couponDiscounts',
+                    ],
+                  },
+                  '$refundedPosterSales',
+                ],
+              },
               2,
             ],
           },
@@ -1167,6 +1288,7 @@ public async getAdminEarnings(
 
   return summary ?? {
     grossPosterSales: 0,
+    couponDiscounts: 0,
     refundedPosterSales: 0,
     netPosterEarnings: 0,
     shippingCollected: 0,
@@ -2429,7 +2551,10 @@ public async getOrderTracking(
   };
 }
 
-public getPriceBreakdown(subtotal: number, state: string) {
+public getPriceBreakdown(
+  subtotal: number,
+  state: string,
+): OrderPriceBreakdown {
   if (!Number.isFinite(subtotal) || subtotal < 0) {
     throw new BadRequestException('Subtotal must be a non-negative number');
   }
@@ -2445,6 +2570,31 @@ public getPriceBreakdown(subtotal: number, state: string) {
     freeShippingThreshold,
     amountUntilFreeShipping: Math.max(0, freeShippingThreshold - subtotal),
     remoteAreaSurcharge,
+  };
+}
+
+public async getCouponPriceBreakdown(
+  code: string,
+  subtotal: number,
+  state: string,
+  userId: string,
+): Promise<CouponPriceBreakdown> {
+  if (!this.couponService) {
+    throw new Error('Coupon validation is not configured');
+  }
+  const coupon = await this.couponService.validateCoupon(code, userId, subtotal);
+  const netSubtotal = subtotal - coupon.discountAmount;
+  const basePrice = this.getPriceBreakdown(netSubtotal, state);
+  const taxAmount = this.calculateTax(subtotal - coupon.discountAmount);
+  return {
+    ...basePrice,
+    subtotal,
+    couponId: coupon.couponId,
+    discountAmount: coupon.discountAmount,
+    couponCode: coupon.code,
+    taxAmount,
+    totalPrice:
+      netSubtotal + basePrice.shippingCost + taxAmount,
   };
 }
 
