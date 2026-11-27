@@ -3,6 +3,9 @@ jest.mock('@nestjs/mongoose', () => ({
   InjectModel: () => () => undefined,
 }));
 jest.mock('@poster-parlor-api/models', () => ({
+  Coupon: { name: 'Coupon' },
+  CouponRedemption: { name: 'CouponRedemption' },
+  CouponDiscountType: { PERCENTAGE: 'PERCENTAGE', FIXED: 'FIXED' },
   Order: { name: 'Order' },
   PaymentCheckout: { name: 'PaymentCheckout' },
   PaymentCheckoutStatus: {
@@ -102,6 +105,45 @@ describe('OrderService email notification isolation', () => {
 
     await expect(service.ensureOrderPlacedNotification(order)).resolves.toBeUndefined();
     expect(notifications.ensureOrderPlaced).toHaveBeenCalledWith(order);
+  });
+});
+
+describe('OrderService coupon price breakdown', () => {
+  it('calculates tax and free-shipping eligibility from the discounted subtotal', async () => {
+    const couponService = {
+      validateCoupon: jest.fn().mockResolvedValue({
+        couponId: '507f1f77bcf86cd799439012',
+        code: 'SAVE100',
+        discountType: 'FIXED',
+        discountValue: 100,
+        discountAmount: 100,
+      }),
+    };
+    const service = new OrderService(
+      {} as ConstructorParameters<typeof OrderService>[0],
+      {} as ConstructorParameters<typeof OrderService>[1],
+      {} as ConstructorParameters<typeof OrderService>[2],
+      {} as ConstructorParameters<typeof OrderService>[3],
+      undefined,
+      undefined,
+      couponService as never,
+    );
+
+    await expect(
+      service.getCouponPriceBreakdown(
+        'SAVE100',
+        300,
+        'Maharashtra',
+        '507f1f77bcf86cd799439011',
+      ),
+    ).resolves.toMatchObject({
+      subtotal: 300,
+      discountAmount: 100,
+      shippingCost: 50,
+      taxAmount: 36,
+      totalPrice: 286,
+      amountUntilFreeShipping: 50,
+    });
   });
 });
 
@@ -379,8 +421,9 @@ describe('OrderService.getAdminEarnings', () => {
   it('aggregates paid INR sales, completed refunds, and pending refunds', async () => {
     const execute = jest.fn().mockResolvedValue([{
       grossPosterSales: 1000,
+      couponDiscounts: 100,
       refundedPosterSales: 200,
-      netPosterEarnings: 800,
+      netPosterEarnings: 700,
       shippingCollected: 150,
       taxCollected: 90,
       paidOrderCount: 3,
@@ -398,8 +441,9 @@ describe('OrderService.getAdminEarnings', () => {
 
     await expect(service.getAdminEarnings()).resolves.toEqual({
       grossPosterSales: 1000,
+      couponDiscounts: 100,
       refundedPosterSales: 200,
-      netPosterEarnings: 800,
+      netPosterEarnings: 700,
       shippingCollected: 150,
       taxCollected: 90,
       paidOrderCount: 3,
@@ -424,6 +468,7 @@ describe('OrderService.getAdminEarnings', () => {
     });
     expect(sourceProjection.$project['shippingCost']).toBe('$shippingCost');
     expect(sourceProjection.$project['taxAmount']).toBe('$taxAmount');
+    expect(sourceProjection.$project['couponDiscountAmount']).toBeDefined();
     const groupStage = pipeline.find(
       (stage: { $group?: Record<string, any> }) => stage.$group,
     );
@@ -440,7 +485,10 @@ describe('OrderService.getAdminEarnings', () => {
       $sum: { $cond: ['$isRefunded', '$taxAmount', 0] },
     });
     expect(groupStage.$group['pendingRefundPosterSales']).toEqual({
-      $sum: { $cond: ['$hasPendingRefund', '$posterSubtotal', 0] },
+      $sum: { $cond: ['$hasPendingRefund', '$netPosterSubtotal', 0] },
+    });
+    expect(groupStage.$group['couponDiscounts']).toEqual({
+      $sum: '$couponDiscount',
     });
   });
 
@@ -457,6 +505,7 @@ describe('OrderService.getAdminEarnings', () => {
 
     await expect(service.getAdminEarnings()).resolves.toEqual({
       grossPosterSales: 0,
+      couponDiscounts: 0,
       refundedPosterSales: 0,
       netPosterEarnings: 0,
       shippingCollected: 0,
@@ -735,6 +784,79 @@ describe('OrderService.createOrder stock reservation', () => {
     );
     expect(session.withTransaction).toHaveBeenCalledTimes(1);
     expect(session.endSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('revalidates and atomically records coupon use with the discounted order total', async () => {
+    const session = createTransactionSession();
+    let savedOrder: Record<string, unknown> | undefined;
+    class FakeOrderModel {
+      static db = {
+        startSession: jest.fn().mockResolvedValue(session),
+      };
+      _id = { toString: () => '507f1f77bcf86cd799439014' };
+      customer: Record<string, unknown>;
+
+      constructor(data: Record<string, unknown>) {
+        Object.assign(this, data);
+        this.customer = data['customer'] as Record<string, unknown>;
+      }
+
+      async save() {
+        savedOrder = this as unknown as Record<string, unknown>;
+        return this;
+      }
+    }
+    const couponValidation = {
+      couponId: '507f1f77bcf86cd799439015',
+      code: 'SAVE20',
+      discountType: 'PERCENTAGE',
+      discountValue: 20,
+      discountAmount: 20,
+    };
+    const couponService = {
+      validateCoupon: jest.fn().mockResolvedValue(couponValidation),
+      redeemCoupon: jest.fn().mockResolvedValue(undefined),
+    };
+    const posterModel = {
+      findById: jest.fn().mockReturnValue(createPosterQuery(firstPosterId)),
+      updateOne: jest.fn().mockReturnValue(updateResult(1)),
+    };
+    const service = new OrderService(
+      FakeOrderModel as unknown as ConstructorParameters<typeof OrderService>[0],
+      posterModel as unknown as ConstructorParameters<typeof OrderService>[1],
+      { findById: jest.fn().mockResolvedValue({ name: 'Customer', email: 'customer@example.com' }) } as unknown as ConstructorParameters<typeof OrderService>[2],
+      {} as ConstructorParameters<typeof OrderService>[3],
+      undefined,
+      undefined,
+      couponService as never,
+    );
+    const orderInput = {
+      ...createOrderInput([{ posterId: firstPosterId, quantity: 1 }]),
+      couponCode: 'SAVE20',
+      paymentDetails: {
+        method: 'COD',
+        amount: 144,
+        currency: 'INR',
+      },
+    };
+
+    const order = await service.createOrder(orderInput);
+
+    expect(order.totalPrice).toBe(144);
+    expect(order.taxAmount).toBe(14);
+    expect(order.coupon).toMatchObject({
+      code: 'SAVE20',
+      discountAmount: 20,
+    });
+    expect(couponService.redeemCoupon).toHaveBeenCalledWith(
+      couponValidation,
+      userId,
+      expect.anything(),
+      session,
+      true,
+    );
+    expect(savedOrder).toBeDefined();
+    expect(session.withTransaction).toHaveBeenCalledTimes(1);
   });
 
   it('rejects an online order without verified payment before reserving stock', async () => {

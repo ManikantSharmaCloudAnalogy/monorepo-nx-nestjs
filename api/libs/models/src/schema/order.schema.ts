@@ -194,6 +194,19 @@ export class Order {
   @Prop({ required: true, min: 0 })
   totalPrice!: number;
 
+  @Prop({
+    type: {
+      couponId: { type: Types.ObjectId, ref: 'Coupon', required: true },
+      code: { type: String, required: true },
+      discountAmount: { type: Number, required: true, min: 0 },
+    },
+  })
+  coupon?: {
+    couponId: Types.ObjectId | string;
+    code: string;
+    discountAmount: number;
+  };
+
   @Prop({ type: String })
   trackingNumber?: string;
 
