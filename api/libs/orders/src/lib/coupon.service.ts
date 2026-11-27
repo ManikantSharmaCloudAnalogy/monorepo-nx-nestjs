@@ -38,7 +38,6 @@ export interface AvailableCoupon {
   discountType: CouponDiscountType;
   discountValue: number;
   minimumOrderAmount: number;
-  maximumDiscount?: number;
   discountAmount: number;
   expiresAt?: Date;
 }
@@ -125,10 +124,6 @@ export class CouponService {
           coupon.discountType === CouponDiscountType.PERCENTAGE
             ? Math.round((subtotal * coupon.discountValue) / 100)
             : Math.round(coupon.discountValue);
-        const cappedDiscount = Math.min(
-          calculatedDiscount,
-          coupon.maximumDiscount ?? calculatedDiscount,
-        );
 
         return {
           couponId: coupon._id.toString(),
@@ -136,8 +131,7 @@ export class CouponService {
           discountType: coupon.discountType,
           discountValue: coupon.discountValue,
           minimumOrderAmount: coupon.minimumOrderAmount,
-          maximumDiscount: coupon.maximumDiscount,
-          discountAmount: Math.min(subtotal, Math.round(cappedDiscount)),
+          discountAmount: Math.min(subtotal, calculatedDiscount),
           expiresAt: coupon.expiresAt,
         };
       });
@@ -300,11 +294,7 @@ export class CouponService {
       coupon.discountType === CouponDiscountType.PERCENTAGE
         ? Math.round((subtotal * coupon.discountValue) / 100)
         : Math.round(coupon.discountValue);
-    const cappedDiscount = Math.min(
-      calculatedDiscount,
-      coupon.maximumDiscount ?? calculatedDiscount,
-    );
-    const discountAmount = Math.min(subtotal, Math.round(cappedDiscount));
+    const discountAmount = Math.min(subtotal, calculatedDiscount);
 
     return {
       couponId: coupon._id.toString(),

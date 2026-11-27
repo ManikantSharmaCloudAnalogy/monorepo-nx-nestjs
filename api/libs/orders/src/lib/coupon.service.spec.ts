@@ -60,7 +60,7 @@ const createService = (
 };
 
 describe('CouponService.validateCoupon', () => {
-  it('normalizes codes, applies percentage caps, and returns a rounded discount', async () => {
+  it('normalizes codes and applies the full percentage discount', async () => {
     const { service, couponModel } = createService();
 
     const result = await service.validateCoupon(' welcome20 ', userId, 500);
@@ -72,7 +72,7 @@ describe('CouponService.validateCoupon', () => {
     expect(result).toMatchObject({
       couponId,
       code: 'WELCOME20',
-      discountAmount: 50,
+      discountAmount: 100,
     });
   });
 
@@ -92,7 +92,7 @@ describe('CouponService.validateCoupon', () => {
               makeCoupon({
                 _id: { toString: () => '507f1f77bcf86cd799439014' },
                 code: 'MIN500',
-                minimumOrderAmount: 500,
+                minimumOrderAmount: 600,
               }),
             ]),
           }),
@@ -112,7 +112,7 @@ describe('CouponService.validateCoupon', () => {
         {} as never,
       );
 
-      const result = await service.listAvailableCoupons(userId, 250);
+      const result = await service.listAvailableCoupons(userId, 500);
 
       expect(couponModel.find).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -129,7 +129,7 @@ describe('CouponService.validateCoupon', () => {
         expect.objectContaining({
           couponId,
           couponCode: 'WELCOME20',
-          discountAmount: 50,
+          discountAmount: 100,
         }),
       ]);
     });

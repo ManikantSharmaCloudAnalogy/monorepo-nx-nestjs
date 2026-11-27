@@ -224,7 +224,6 @@ export interface AvailableCoupon {
   discountType: CouponDiscountType;
   discountValue: number;
   minimumOrderAmount: number;
-  maximumDiscount?: number;
   discountAmount: number;
   expiresAt?: string;
 }
