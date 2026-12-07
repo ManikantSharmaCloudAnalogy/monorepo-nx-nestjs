@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { ArrowDown, ArrowRight } from "lucide-react";
 import { animate } from "animejs";
+import RecentlyViewedPosters from "@/components/recently-viewed-posters";
 
 export default function Home() {
   const pageRef = useRef<HTMLElement | null>(null);
@@ -90,6 +91,8 @@ export default function Home() {
           </span>
         </div>
       </section>
+
+      <RecentlyViewedPosters />
 
       <section id="featured" className="border-t border-emerald-950/10 bg-[#e9e7da]">
         <div className="mx-auto flex max-w-7xl flex-col gap-8 px-5 py-14 sm:px-8 md:flex-row md:items-end md:justify-between md:py-16">

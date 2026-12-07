@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import {
   Check,
@@ -22,6 +22,7 @@ import {
   useGetInventoryItemByIdQuery,
   useGetAllInventoryQuery,
 } from "@/store/api/inventory.api";
+import { recordRecentlyViewedPoster } from "@/lib/recently-viewed-posters";
 import {
   useGetProductReviewsQuery,
   type Review,
@@ -88,6 +89,9 @@ function PosterDetails({ posterId }: { posterId: string }) {
     skip: !posterId,
     refetchOnMountOrArgChange: true,
   });
+  useEffect(() => {
+    if (poster) recordRecentlyViewedPoster(poster);
+  }, [poster]);
   const [activeImage, setActiveImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [reviewPage, setReviewPage] = useState(1);
