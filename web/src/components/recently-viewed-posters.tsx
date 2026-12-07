@@ -2,17 +2,23 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import PosterCard from "@/components/ui/posterCard";
-import type { RootState } from "@/store/slices";
+import type { AppDispatch, RootState } from "@/store/slices";
 import {
 	getRecentlyViewedPosters,
 	getRecentlyViewedPostersStorageKey,
+	replaceRecentlyViewedPosters,
 	RECENTLY_VIEWED_POSTERS_CHANGE_EVENT,
 } from "@/lib/recently-viewed-posters";
-import type { InventoryItem } from "@/store/api/inventory.api";
+import {
+	inventoryApi,
+	type InventoryItem,
+} from "@/store/api/inventory.api";
+import { isInventoryNotFoundError } from "@/features/cart/cart-availability";
 
 export default function RecentlyViewedPosters() {
+	const dispatch = useDispatch<AppDispatch>();
 	const userId = useSelector((state: RootState) => state.auth.user?.id ?? null);
 	const [history, setHistory] = useState<{ userId: string | null; posters: InventoryItem[] }>({
 		userId: null,
@@ -22,22 +28,68 @@ export default function RecentlyViewedPosters() {
 	useEffect(() => {
 		if (!userId) return;
 
-		const refreshPosters = () => setHistory({ userId, posters: getRecentlyViewedPosters(userId) });
+		let requestId = 0;
+		let isMounted = true;
+
+		const refreshPosters = () => {
+			const currentRequestId = ++requestId;
+			const storedPosters = getRecentlyViewedPosters(userId);
+
+			void Promise.all(
+				storedPosters.map(async (storedPoster) => {
+					const posterId = storedPoster._id ?? storedPoster.id;
+					if (!posterId) return null;
+
+					try {
+						const poster = await dispatch(
+							inventoryApi.endpoints.getInventoryItemById.initiate(posterId, {
+								subscribe: false,
+								forceRefetch: true,
+							}),
+						).unwrap();
+
+						return poster.isAvailable === false || poster.isPublished === false
+							? null
+							: poster;
+					} catch (error) {
+						if (isInventoryNotFoundError(error)) return null;
+
+						console.error(`Could not refresh recently viewed poster ${posterId}:`, error);
+						return storedPoster;
+					}
+				}),
+			).then((results) => {
+				if (!isMounted || currentRequestId !== requestId) return;
+
+				const posters = results.filter((poster): poster is InventoryItem => poster !== null);
+				replaceRecentlyViewedPosters(userId, posters);
+				setHistory({ userId, posters });
+			});
+		};
+
 		const handleStorage = (event: StorageEvent) => {
 			if (event.key === getRecentlyViewedPostersStorageKey(userId) || event.key === null) {
 				refreshPosters();
 			}
 		};
+		const refreshWhenVisible = () => {
+			if (document.visibilityState === "visible") refreshPosters();
+		};
 
 		refreshPosters();
 		window.addEventListener(RECENTLY_VIEWED_POSTERS_CHANGE_EVENT, refreshPosters);
 		window.addEventListener("storage", handleStorage);
+		window.addEventListener("focus", refreshPosters);
+		document.addEventListener("visibilitychange", refreshWhenVisible);
 
 		return () => {
+			isMounted = false;
 			window.removeEventListener(RECENTLY_VIEWED_POSTERS_CHANGE_EVENT, refreshPosters);
 			window.removeEventListener("storage", handleStorage);
+			window.removeEventListener("focus", refreshPosters);
+			document.removeEventListener("visibilitychange", refreshWhenVisible);
 		};
-	}, [userId]);
+	}, [dispatch, userId]);
 
 	if (!userId || history.userId !== userId || history.posters.length === 0) return null;
 

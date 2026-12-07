@@ -41,6 +41,7 @@ function normalizePoster(value: unknown): InventoryItem | null {
 		stock: typeof value.stock === "number" && Number.isFinite(value.stock) ? value.stock : 0,
 		category: typeof value.category === "string" ? value.category : undefined,
 		isAvailable: typeof value.isAvailable === "boolean" ? value.isAvailable : undefined,
+		isPublished: typeof value.isPublished === "boolean" ? value.isPublished : undefined,
 		images: image
 			? [
 					{
@@ -80,6 +81,29 @@ export function getRecentlyViewedPosters(userId: string | null): InventoryItem[]
 	} catch (error) {
 		console.error("Could not read recently viewed posters from localStorage:", error);
 		return [];
+	}
+}
+
+export function replaceRecentlyViewedPosters(
+	userId: string | null,
+	posters: InventoryItem[],
+): void {
+	if (typeof window === "undefined" || !userId) return;
+
+	try {
+		const normalizedPosters = uniquePosters(
+			posters
+				.map(normalizePoster)
+				.filter((poster): poster is InventoryItem => poster !== null),
+		).slice(0, MAX_RECENT_POSTERS);
+		const storageKey = getRecentlyViewedPostersStorageKey(userId);
+		const serializedPosters = JSON.stringify(normalizedPosters);
+
+		if (window.localStorage.getItem(storageKey) !== serializedPosters) {
+			window.localStorage.setItem(storageKey, serializedPosters);
+		}
+	} catch (error) {
+		console.error("Could not update recently viewed posters in localStorage:", error);
 	}
 }
 
