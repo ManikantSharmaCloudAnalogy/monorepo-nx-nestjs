@@ -2,21 +2,31 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSelector } from "react-redux";
 import PosterCard from "@/components/ui/posterCard";
+import type { RootState } from "@/store/slices";
 import {
 	getRecentlyViewedPosters,
+	getRecentlyViewedPostersStorageKey,
 	RECENTLY_VIEWED_POSTERS_CHANGE_EVENT,
-	RECENTLY_VIEWED_POSTERS_STORAGE_KEY,
 } from "@/lib/recently-viewed-posters";
 import type { InventoryItem } from "@/store/api/inventory.api";
 
 export default function RecentlyViewedPosters() {
-	const [posters, setPosters] = useState<InventoryItem[]>([]);
+	const userId = useSelector((state: RootState) => state.auth.user?.id ?? null);
+	const [history, setHistory] = useState<{ userId: string | null; posters: InventoryItem[] }>({
+		userId: null,
+		posters: [],
+	});
 
 	useEffect(() => {
-		const refreshPosters = () => setPosters(getRecentlyViewedPosters());
+		if (!userId) return;
+
+		const refreshPosters = () => setHistory({ userId, posters: getRecentlyViewedPosters(userId) });
 		const handleStorage = (event: StorageEvent) => {
-			if (event.key === RECENTLY_VIEWED_POSTERS_STORAGE_KEY || event.key === null) refreshPosters();
+			if (event.key === getRecentlyViewedPostersStorageKey(userId) || event.key === null) {
+				refreshPosters();
+			}
 		};
 
 		refreshPosters();
@@ -27,9 +37,9 @@ export default function RecentlyViewedPosters() {
 			window.removeEventListener(RECENTLY_VIEWED_POSTERS_CHANGE_EVENT, refreshPosters);
 			window.removeEventListener("storage", handleStorage);
 		};
-	}, []);
+	}, [userId]);
 
-	if (posters.length === 0) return null;
+	if (!userId || history.userId !== userId || history.posters.length === 0) return null;
 
 	return (
 		<section
@@ -57,7 +67,7 @@ export default function RecentlyViewedPosters() {
 					</Link>
 				</div>
 				<div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-5">
-					{posters.map((poster) => (
+					{history.posters.map((poster) => (
 						<PosterCard
 							key={poster._id ?? poster.id}
 							poster={poster}

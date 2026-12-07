@@ -4,6 +4,10 @@ export const RECENTLY_VIEWED_POSTERS_STORAGE_KEY = "recently-viewed-posters";
 export const RECENTLY_VIEWED_POSTERS_CHANGE_EVENT = "recently-viewed-posters:change";
 const MAX_RECENT_POSTERS = 5;
 
+export function getRecentlyViewedPostersStorageKey(userId: string): string {
+	return `${RECENTLY_VIEWED_POSTERS_STORAGE_KEY}:${userId}`;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null;
 }
@@ -58,11 +62,11 @@ function uniquePosters(posters: InventoryItem[]): InventoryItem[] {
 	});
 }
 
-export function getRecentlyViewedPosters(): InventoryItem[] {
-	if (typeof window === "undefined") return [];
+export function getRecentlyViewedPosters(userId: string | null): InventoryItem[] {
+	if (typeof window === "undefined" || !userId) return [];
 
 	try {
-		const stored = window.localStorage.getItem(RECENTLY_VIEWED_POSTERS_STORAGE_KEY);
+		const stored = window.localStorage.getItem(getRecentlyViewedPostersStorageKey(userId));
 		if (!stored) return [];
 
 		const parsed: unknown = JSON.parse(stored);
@@ -79,14 +83,14 @@ export function getRecentlyViewedPosters(): InventoryItem[] {
 	}
 }
 
-export function recordRecentlyViewedPoster(poster: InventoryItem): void {
-	if (typeof window === "undefined") return;
+export function recordRecentlyViewedPoster(poster: InventoryItem, userId: string | null): void {
+	if (typeof window === "undefined" || !userId) return;
 
 	const normalizedPoster = normalizePoster(poster);
 	if (!normalizedPoster) return;
 
 	try {
-		const posters = getRecentlyViewedPosters();
+		const posters = getRecentlyViewedPosters(userId);
 		const updatedPosters = [
 			normalizedPoster,
 			...posters.filter(
@@ -94,7 +98,10 @@ export function recordRecentlyViewedPoster(poster: InventoryItem): void {
 			),
 		].slice(0, MAX_RECENT_POSTERS);
 
-		window.localStorage.setItem(RECENTLY_VIEWED_POSTERS_STORAGE_KEY, JSON.stringify(updatedPosters));
+		window.localStorage.setItem(
+			getRecentlyViewedPostersStorageKey(userId),
+			JSON.stringify(updatedPosters),
+		);
 		window.dispatchEvent(new Event(RECENTLY_VIEWED_POSTERS_CHANGE_EVENT));
 	} catch (error) {
 		console.error("Could not save recently viewed posters to localStorage:", error);

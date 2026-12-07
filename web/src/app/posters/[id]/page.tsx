@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { useSelector } from "react-redux";
 import {
   Check,
   ChevronLeft,
@@ -23,6 +24,7 @@ import {
   useGetAllInventoryQuery,
 } from "@/store/api/inventory.api";
 import { recordRecentlyViewedPoster } from "@/lib/recently-viewed-posters";
+import type { RootState } from "@/store/slices";
 import {
   useGetProductReviewsQuery,
   type Review,
@@ -85,13 +87,14 @@ function PosterDetailsRoute() {
 }
 
 function PosterDetails({ posterId }: { posterId: string }) {
+  const userId = useSelector((state: RootState) => state.auth.user?.id ?? null);
   const { data: poster, isLoading, isError, refetch } = useGetInventoryItemByIdQuery(posterId, {
     skip: !posterId,
     refetchOnMountOrArgChange: true,
   });
   useEffect(() => {
-    if (poster) recordRecentlyViewedPoster(poster);
-  }, [poster]);
+    if (poster && userId) recordRecentlyViewedPoster(poster, userId);
+  }, [poster, userId]);
   const [activeImage, setActiveImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [reviewPage, setReviewPage] = useState(1);
