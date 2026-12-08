@@ -21,6 +21,7 @@ const links = [
   { label: "Home", href: "/" },
   { label: "Posters", href: "/posters" },
   { label: "Wishlist", href: "/wishlist" },
+  { label: "Collections", href: "/collections" },
   { label: "My Orders", href: "/myorder" },
 ];
 
