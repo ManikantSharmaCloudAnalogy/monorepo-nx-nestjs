@@ -5,6 +5,7 @@ export * from './schema/order.schema';
 export * from './schema/payment-checkout.schema';
 export * from './schema/review.schema';
 export * from './schema/wishlist.schema';
+export * from './schema/poster-collection.schema';
 export * from './schema/notification-outbox.schema';
 export * from './schema/coupon.schema';
 export * from './dto/user.dto';
@@ -13,4 +14,5 @@ export * from './dto/order.dto';
 export * from './dto/saved-delivery-address.dto';
 export * from './dto/review.dto';
 export * from './dto/coupon.dto';
+export * from './dto/poster-collection.dto';
 export * from './dto/order.dto'
