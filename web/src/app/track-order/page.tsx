@@ -14,7 +14,9 @@ import {
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
+import { useSelector } from "react-redux";
 import OrderTrackingMap from "@/components/order-tracking/order-tracking-map";
+import type { RootState } from "@/store/slices";
 import {
   useGetGuestOrderTrackingQuery,
   useRequestGuestOrderTrackingOtpMutation,
@@ -58,13 +60,32 @@ const errorMessage = (error: unknown, fallback: string) => {
       : fallback;
 };
 
-function TrackingTimeline({ events }: { events: OrderTrackingEvent[] }) {
+function TrackingTimeline({
+  events,
+  status,
+}: {
+  events: OrderTrackingEvent[];
+  status: OrderStatus;
+}) {
   if (events.length === 0) {
+    const isPending = status === "PENDING";
+    const isProcessing = status === "PROCESSING";
+
     return (
       <div className="rounded-lg border border-border bg-muted/30 p-5">
-        <p className="font-medium">Your order is being prepared</p>
+        <p className="font-medium">
+          {isPending
+            ? "Your order has been placed"
+            : isProcessing
+              ? "Your order is being prepared"
+              : `Current status: ${formatStatus(status)}`}
+        </p>
         <p className="mt-1 text-sm text-muted-foreground">
-          Shipment updates will appear here as soon as they are available.
+          {isPending
+            ? "Your order is waiting for the store to accept it."
+            : isProcessing
+              ? "Shipment updates will appear here as soon as they are available."
+              : "Order tracking details will appear here as soon as they are available."}
         </p>
       </div>
     );
@@ -124,11 +145,13 @@ export default function TrackOrderPage() {
 }
 
 function TrackOrderContent() {
+  const user = useSelector((state: RootState) => state.auth.user);
   const [step, setStep] = useState<TrackingStep>("lookup");
   const [orderId, setOrderId] = useState("");
   const [email, setEmail] = useState("");
   const [submittedOrderId, setSubmittedOrderId] = useState("");
   const [submittedEmail, setSubmittedEmail] = useState("");
+  const [isMapVisible, setIsMapVisible] = useState(false);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [resendCountdown, setResendCountdown] = useState(0);
@@ -143,6 +166,11 @@ function TrackOrderContent() {
     refetch: refetchTracking,
   } = useGetGuestOrderTrackingQuery(submittedOrderId, {
     skip: step !== "tracking" || !submittedOrderId,
+    pollingInterval: 15_000,
+    skipPollingIfUnfocused: true,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+    refetchOnMountOrArgChange: true,
   });
 
   useEffect(() => {
@@ -222,6 +250,11 @@ function TrackOrderContent() {
 
   const startOver = () => {
     setStep("lookup");
+    setOrderId("");
+    setEmail("");
+    setSubmittedOrderId("");
+    setSubmittedEmail("");
+    setIsMapVisible(false);
     setCode("");
     setError("");
     setResendCountdown(0);
@@ -260,12 +293,9 @@ function TrackOrderContent() {
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-400">
             Order help
           </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h3 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
             Track your order
-          </h1>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-            Check your order status securely, without signing in.
-          </p>
+          </h3>
         </header>
 
         <section
@@ -282,7 +312,6 @@ function TrackOrderContent() {
                   <h2 className="text-lg font-semibold">Find your order</h2>
                   <p className="mt-1 text-sm text-muted-foreground">
                     Enter the full order ID and the email used at checkout.
-                    The full ID is in your order confirmation email.
                   </p>
                 </div>
               </div>
@@ -305,7 +334,7 @@ function TrackOrderContent() {
                 </label>
 
                 <label className="block text-sm font-medium">
-                  Checkout email
+                  Email
                   <input
                     required
                     type="email"
@@ -336,11 +365,6 @@ function TrackOrderContent() {
                   {requestState.isLoading ? "Sending code…" : "Send verification code"}
                 </button>
               </form>
-
-              <p className="mt-5 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
-                <LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                We only show tracking details after verifying your email.
-              </p>
             </>
           )}
 
@@ -498,7 +522,9 @@ function TrackOrderContent() {
 
                   <div className="mt-7">
                     <div className="mb-4 flex items-center justify-between gap-3">
-                      <h3 className="font-semibold">Order updates</h3>
+                      <div>
+                        <h3 className="font-semibold">Order updates</h3>
+                      </div>
                       <button
                         type="button"
                         disabled={refreshingTracking}
@@ -512,19 +538,38 @@ function TrackOrderContent() {
                         Refresh updates
                       </button>
                     </div>
-                    <TrackingTimeline events={tracking.trackingEvents ?? []} />
+                    <TrackingTimeline
+                      events={tracking.trackingEvents ?? []}
+                      status={tracking.status}
+                    />
                   </div>
 
                   {latestRoutePoint && (
                     <div className="mt-7">
-                      <h3 className="mb-3 font-semibold">Shipment map</h3>
-                      <OrderTrackingMap
-                        currentLocation={latestRoutePoint}
-                        route={route}
-                      />
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        Map uses the location details included in your shipment updates.
-                      </p>
+                      <h3 className="mb-1 font-semibold">Shipment map</h3>
+                      <button
+                        type="button"
+                        aria-expanded={isMapVisible}
+                        aria-controls={`guest-order-tracking-map-${submittedOrderId}`}
+                        onClick={() => setIsMapVisible((visible) => !visible)}
+                        className="min-h-9 text-sm font-medium text-emerald-700 underline underline-offset-4 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+                      >
+                        {isMapVisible ? "Hide map" : "View on map"}
+                      </button>
+                      {isMapVisible && (
+                        <div
+                          id={`guest-order-tracking-map-${submittedOrderId}`}
+                          className="mt-3"
+                        >
+                          <OrderTrackingMap
+                            currentLocation={latestRoutePoint}
+                            route={route}
+                          />
+                          <p className="mt-2 text-xs text-muted-foreground">
+                            Map uses the location details included in your shipment updates.
+                          </p>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -533,7 +578,7 @@ function TrackOrderContent() {
                       href="/myorder"
                       className="text-sm font-medium text-emerald-800 underline underline-offset-4 hover:text-emerald-700 dark:text-emerald-300"
                     >
-                      Sign in to view all your orders
+                      {user ? "View all your orders" : "Sign in to view all your orders"}
                     </Link>
                     <button
                       type="button"
@@ -548,11 +593,6 @@ function TrackOrderContent() {
             </>
           )}
         </section>
-
-        <p className="mt-5 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
-          <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          Your order details are only shown after email verification. This tracking link expires automatically.
-        </p>
       </div>
     </main>
   );
