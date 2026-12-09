@@ -102,6 +102,7 @@ export class SmtpEmailWorker implements OnModuleInit, OnModuleDestroy {
     this.processing = true;
     try {
       const now = new Date();
+      await this.expireOutboxItems(now);
       await this.failExpiredFinalAttempts(now);
       const email = await this.claimNextEmail(now);
       if (!email) {
@@ -137,7 +138,13 @@ export class SmtpEmailWorker implements OnModuleInit, OnModuleDestroy {
                 status: NotificationOutboxStatus.SENT,
                 sentAt: new Date(),
               },
-              $unset: { lockUntil: 1, lastErrorCode: 1 },
+              $unset: {
+                lockUntil: 1,
+                lastErrorCode: 1,
+                ...(email.redactContentAfterSend
+                  ? { text: 1, html: 1 }
+                  : {}),
+              },
             },
           )
           .exec();
@@ -169,14 +176,24 @@ export class SmtpEmailWorker implements OnModuleInit, OnModuleDestroy {
       .findOneAndUpdate(
         {
           attempts: { $lt: MAX_ATTEMPTS },
-          $or: [
+          $and: [
             {
-              status: NotificationOutboxStatus.QUEUED,
-              nextAttemptAt: { $lte: now },
+              $or: [
+                { expiresAt: { $gt: now } },
+                { expiresAt: { $exists: false } },
+              ],
             },
             {
-              status: NotificationOutboxStatus.PROCESSING,
-              lockUntil: { $lte: now },
+              $or: [
+                {
+                  status: NotificationOutboxStatus.QUEUED,
+                  nextAttemptAt: { $lte: now },
+                },
+                {
+                  status: NotificationOutboxStatus.PROCESSING,
+                  lockUntil: { $lte: now },
+                },
+              ],
             },
           ],
         },
@@ -201,12 +218,39 @@ export class SmtpEmailWorker implements OnModuleInit, OnModuleDestroy {
         { status: 1, nextAttemptAt: 1, createdAt: 1 },
         { name: 'notification_outbox_due_items' },
       );
+      await this.outboxModel.collection.createIndex(
+        { expiresAt: 1 },
+        { expireAfterSeconds: 0, name: 'notification_outbox_expiry' },
+      );
     } catch (error) {
       this.logger.error(
         'Could not create the notification outbox polling index; email delivery may be slower',
         this.safeErrorCode(error),
       );
     }
+  }
+
+  private async expireOutboxItems(now: Date): Promise<void> {
+    await this.outboxModel
+      .updateMany(
+        {
+          expiresAt: { $lte: now },
+          status: {
+            $in: [
+              NotificationOutboxStatus.QUEUED,
+              NotificationOutboxStatus.PROCESSING,
+            ],
+          },
+        },
+        {
+          $set: {
+            status: NotificationOutboxStatus.FAILED,
+            lastErrorCode: 'EMAIL_EXPIRED',
+          },
+          $unset: { lockUntil: 1, text: 1, html: 1 },
+        },
+      )
+      .exec();
   }
 
   private async failExpiredFinalAttempts(now: Date): Promise<void> {

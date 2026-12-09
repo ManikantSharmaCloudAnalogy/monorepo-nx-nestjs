@@ -34,6 +34,14 @@ export default function Footer() {
           </p>
         </div>
 
+        <Link
+          data-footer-link
+          href="/track-order"
+          className="text-sm font-medium text-white/75 transition-colors hover:text-white"
+        >
+          Track an order
+        </Link>
+
         <p data-footer-link className="text-xs text-white/55">
           © 2026 Poster Parlour. All rights reserved.
         </p>

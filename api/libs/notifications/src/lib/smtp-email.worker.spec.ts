@@ -103,6 +103,71 @@ describe('SmtpEmailWorker', () => {
     worker.onModuleDestroy();
   });
 
+  it('redacts sensitive email content after successful delivery', async () => {
+    const sensitiveEmail = { ...email, redactContentAfterSend: true };
+    const updateOne = jest.fn().mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+    });
+    const model = {
+      updateMany: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ modifiedCount: 0 }),
+      }),
+      findOneAndUpdate: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue(sensitiveEmail),
+      }),
+      updateOne,
+    };
+    sendMail.mockResolvedValue({ accepted: [email.to], rejected: [] });
+    const worker = createWorker(model);
+
+    await worker.processNextEmail();
+
+    expect(updateOne).toHaveBeenCalledWith(
+      { _id: email._id, status: NotificationOutboxStatus.PROCESSING },
+      expect.objectContaining({
+        $unset: expect.objectContaining({ text: 1, html: 1 }),
+      }),
+    );
+    worker.onModuleDestroy();
+  });
+
+  it('clears expired sensitive email content and never claims expired messages', async () => {
+    const updateMany = jest.fn().mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
+    });
+    const findOneAndUpdate = jest.fn().mockReturnValue({
+      exec: jest.fn().mockResolvedValue(null),
+    });
+    const model = { updateMany, findOneAndUpdate };
+    const worker = createWorker(model);
+
+    await worker.processNextEmail();
+
+    expect(updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expiresAt: { $lte: expect.any(Date) },
+      }),
+      expect.objectContaining({
+        $unset: expect.objectContaining({ text: 1, html: 1 }),
+      }),
+    );
+    expect(findOneAndUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        $and: expect.arrayContaining([
+          {
+            $or: [
+              { expiresAt: { $gt: expect.any(Date) } },
+              { expiresAt: { $exists: false } },
+            ],
+          },
+        ]),
+      }),
+      expect.any(Object),
+      expect.any(Object),
+    );
+    worker.onModuleDestroy();
+  });
+
   it('schedules a retry after SMTP failure without exposing the error message', async () => {
     const updateOne = jest.fn().mockReturnValue({
       exec: jest.fn().mockResolvedValue({ matchedCount: 1 }),

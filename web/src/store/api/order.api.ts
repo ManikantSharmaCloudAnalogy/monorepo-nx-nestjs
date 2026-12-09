@@ -54,6 +54,15 @@ export interface OrderTrackingResponse {
   trackingEvents: OrderTrackingEvent[];
 }
 
+export interface GuestOrderTrackingLookup {
+  orderId: string;
+  email: string;
+}
+
+export interface GuestOrderTrackingVerification extends GuestOrderTrackingLookup {
+  code: string;
+}
+
 export interface UpdateOrderTrackingDto {
   message: string;
   location?: string;
@@ -392,6 +401,33 @@ export const orderApi = createApi({
       providesTags: ["Order"],
     }),
 
+    requestGuestOrderTrackingOtp: builder.mutation<
+      { accepted: boolean },
+      GuestOrderTrackingLookup
+    >({
+      query: (body) => ({
+        url: "/orders/guest-tracking/request-otp",
+        method: "POST",
+        body,
+      }),
+    }),
+
+    verifyGuestOrderTrackingOtp: builder.mutation<
+      { verified: boolean },
+      GuestOrderTrackingVerification
+    >({
+      query: (body) => ({
+        url: "/orders/guest-tracking/verify-otp",
+        method: "POST",
+        body,
+      }),
+    }),
+
+    getGuestOrderTracking: builder.query<OrderTrackingResponse, string>({
+      query: (orderId) =>
+        `/orders/guest-tracking/${encodeURIComponent(orderId)}`,
+    }),
+
     getOrderTracking: builder.query<OrderTrackingResponse, string>({
       query: (id) => `/orders/${id}/tracking`,
       providesTags: (_result, _error, id) => [{ type: "Order", id }],
@@ -553,6 +589,9 @@ export const {
   useVerifyPaymentMutation,
   useCreateOrderMutation,
   useGetOrdersQuery,
+  useRequestGuestOrderTrackingOtpMutation,
+  useVerifyGuestOrderTrackingOtpMutation,
+  useGetGuestOrderTrackingQuery,
   useGetOrderTrackingQuery,
   useCancelMyOrderMutation,
   useGetAdminOrdersQuery,
