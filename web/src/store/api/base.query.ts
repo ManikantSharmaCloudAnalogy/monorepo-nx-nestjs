@@ -57,8 +57,12 @@ export const baseQueryWithReauth: BaseQueryFn<
 	FetchBaseQueryError
 > = async (args, api, extraOptions) => {
 	let result = await baseQuery(args, api, extraOptions);
+	const requestUrl = typeof args === "string" ? args : args.url;
+	const isGuestOrderTrackingRequest = /^\/orders\/guest-tracking(?:\/|$)/.test(
+		requestUrl,
+	);
 
-	if (result.error?.status === 401) {
+	if (result.error?.status === 401 && !isGuestOrderTrackingRequest) {
 		if (refreshFailed) {
 			api.dispatch({ type: "auth/clearAuth" });
 			return result;

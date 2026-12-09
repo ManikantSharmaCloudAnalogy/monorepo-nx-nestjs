@@ -50,6 +50,12 @@ export class NotificationOutbox {
 
   @Prop({ type: String, maxlength: 100 })
   lastErrorCode?: string;
+
+  @Prop({ type: Date })
+  expiresAt?: Date;
+
+  @Prop({ type: Boolean, default: false })
+  redactContentAfterSend!: boolean;
 }
 
 export const NotificationOutboxSchema =
@@ -58,4 +64,8 @@ export const NotificationOutboxSchema =
 NotificationOutboxSchema.index(
   { status: 1, nextAttemptAt: 1, createdAt: 1 },
   { name: 'notification_outbox_due_items' },
+);
+NotificationOutboxSchema.index(
+  { expiresAt: 1 },
+  { expireAfterSeconds: 0, name: 'notification_outbox_expiry' },
 );

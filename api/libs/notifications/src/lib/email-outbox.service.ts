@@ -14,6 +14,8 @@ export interface QueueEmailInput {
   subject: string;
   text: string;
   html?: string;
+  expiresAt?: Date;
+  redactContentAfterSend?: boolean;
 }
 
 const MAX_EMAIL_BYTES = 512 * 1024;
@@ -128,6 +130,19 @@ export class EmailOutboxService {
     }
     if (input.html !== undefined && typeof input.html !== 'string') {
       throw new Error('Email HTML content must be a string');
+    }
+    if (
+      input.expiresAt !== undefined &&
+      (!(input.expiresAt instanceof Date) ||
+        Number.isNaN(input.expiresAt.getTime()))
+    ) {
+      throw new Error('Email expiry must be a valid date');
+    }
+    if (
+      input.redactContentAfterSend !== undefined &&
+      typeof input.redactContentAfterSend !== 'boolean'
+    ) {
+      throw new Error('Email redaction option must be a boolean');
     }
     const bodyBytes =
       Buffer.byteLength(input.text ?? '', 'utf8') +

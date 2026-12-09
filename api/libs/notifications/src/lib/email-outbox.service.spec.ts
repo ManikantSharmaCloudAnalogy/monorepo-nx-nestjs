@@ -104,6 +104,48 @@ describe('EmailOutboxService', () => {
     ).rejects.toThrow('Email must include text or HTML content');
   });
 
+  it('accepts expiring, redact-after-send messages for sensitive codes', async () => {
+    const findOneAndUpdate = jest.fn().mockReturnValue({
+      exec: jest.fn().mockResolvedValue({}),
+    });
+    const service = new EmailOutboxService({
+      findOneAndUpdate,
+    } as unknown as Model<NotificationOutbox>);
+    const expiresAt = new Date(Date.now() + 60_000);
+
+    await service.enqueue({
+      ...validEmail,
+      expiresAt,
+      redactContentAfterSend: true,
+    });
+
+    expect(findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: validEmail.eventKey },
+      {
+        $setOnInsert: expect.objectContaining({
+          expiresAt,
+          redactContentAfterSend: true,
+        }),
+      },
+      expect.any(Object),
+    );
+  });
+
+  it('rejects invalid expiry dates', async () => {
+    const findOneAndUpdate = jest.fn();
+    const service = new EmailOutboxService({
+      findOneAndUpdate,
+    } as unknown as Model<NotificationOutbox>);
+
+    await expect(
+      service.enqueue({
+        ...validEmail,
+        expiresAt: new Date(Number.NaN),
+      }),
+    ).rejects.toThrow('Email expiry must be a valid date');
+    expect(findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
   it('trims recipient, event key, and subject before persisting', async () => {
     const findOneAndUpdate = jest.fn().mockReturnValue({
       exec: jest.fn().mockResolvedValue({}),
