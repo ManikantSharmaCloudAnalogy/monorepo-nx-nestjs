@@ -17,6 +17,9 @@ export class PosterCollection {
 
   @Prop({ type: String, unique: true, sparse: true, select: false })
   shareToken?: string;
+
+  @Prop({ type: String, unique: true, sparse: true, select: false })
+  shareCode?: string;
 }
 
 export const PosterCollectionSchema =

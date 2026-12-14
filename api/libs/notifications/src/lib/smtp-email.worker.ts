@@ -78,6 +78,10 @@ export class SmtpEmailWorker implements OnModuleInit, OnModuleDestroy {
       );
       return;
     }
+    if (process.env['VERCEL']) {
+      this.logger.log('SMTP outbox processing is scheduled through Vercel Cron');
+      return;
+    }
     this.logger.log(
       `SMTP email worker enabled; polling every ${POLL_INTERVAL_MS} ms`,
     );

@@ -12,8 +12,10 @@ import {
 } from '@poster-parlor-api/models';
 import { NotificationsModule } from '@poster-parlor-api/notifications';
 import { CartController } from './cart.controller';
+import { CartCronController } from './cart-cron.controller';
 import { CartService } from './cart.service';
 import { CartAbandonedReminderWorker } from './cart-abandoned-reminder.worker';
+import { CronSecretGuard } from './cron-secret.guard';
 
 @Module({
   imports: [
@@ -25,8 +27,8 @@ import { CartAbandonedReminderWorker } from './cart-abandoned-reminder.worker';
       { name: Order.name, schema: OrderSchema },
     ]),
   ],
-  controllers: [CartController],
-  providers: [CartService, CartAbandonedReminderWorker],
+  controllers: [CartController, CartCronController],
+  providers: [CartService, CartAbandonedReminderWorker, CronSecretGuard],
   exports: [CartService],
 })
 export class CartModule {}

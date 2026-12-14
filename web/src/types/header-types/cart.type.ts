@@ -13,6 +13,8 @@ export interface CartState {
   revision: number;
   isDirty: boolean;
   ownerUserId: string | null;
+  removedPosterIds: string[];
+  clearServerCart: boolean;
 }
 
 export interface CartItemCardProps {

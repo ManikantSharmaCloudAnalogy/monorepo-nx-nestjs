@@ -108,6 +108,8 @@ class EnvironomentVariable {
   SMTP_USER?: string;
 
   SMTP_PASS?: string;
+
+  CRON_SECRET?: string;
 }
 const logger = new Logger('ConfigValidation');
 const formatValidationError = (errors: ValidationError[]): string => {

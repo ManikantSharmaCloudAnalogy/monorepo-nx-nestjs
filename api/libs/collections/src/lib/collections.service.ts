@@ -240,38 +240,57 @@ export class CollectionsService {
     this.validateObjectId(collectionId, 'collection');
     const existing = await this.collectionModel
       .findOne({ _id: collectionId, ownerId })
-      .select('+shareToken')
+      .select('+shareToken +shareCode')
       .exec();
 
     if (!existing) {
       throw new NotFoundException('Collection not found');
     }
-    if (existing.shareToken) {
-      return { shareToken: existing.shareToken };
+    if (existing.shareToken && existing.shareCode) {
+      return {
+        shareToken: existing.shareToken,
+        shareCode: existing.shareCode,
+      };
     }
 
-    const shareToken = randomBytes(32).toString('hex');
+    const shareToken = existing.shareToken ?? randomBytes(32).toString('hex');
+    const shareCode =
+      existing.shareCode ?? randomBytes(16).toString('base64url');
+    const filter = {
+      _id: collectionId,
+      ownerId,
+      shareCode: { $exists: false },
+      ...(existing.shareToken
+        ? { shareToken: existing.shareToken }
+        : { shareToken: { $exists: false } }),
+    };
     const updated = await this.collectionModel
       .findOneAndUpdate(
-        { _id: collectionId, ownerId, shareToken: { $exists: false } },
-        { $set: { shareToken } },
+        filter,
+        { $set: { shareToken, shareCode } },
         { returnDocument: 'after' },
       )
-      .select('+shareToken')
+      .select('+shareToken +shareCode')
       .exec();
-    if (updated?.shareToken) {
-      return { shareToken: updated.shareToken };
+    if (updated?.shareToken && updated.shareCode) {
+      return {
+        shareToken: updated.shareToken,
+        shareCode: updated.shareCode,
+      };
     }
 
     const latest = await this.collectionModel
       .findOne({ _id: collectionId, ownerId })
-      .select('+shareToken')
+      .select('+shareToken +shareCode')
       .exec();
     if (!latest) {
       throw new NotFoundException('Collection not found');
     }
-    if (latest.shareToken) {
-      return { shareToken: latest.shareToken };
+    if (latest.shareToken && latest.shareCode) {
+      return {
+        shareToken: latest.shareToken,
+        shareCode: latest.shareCode,
+      };
     }
 
     throw new ConflictException('Could not enable sharing. Please try again.');
@@ -283,7 +302,7 @@ export class CollectionsService {
     const collection = await this.collectionModel
       .findOneAndUpdate(
         { _id: collectionId, ownerId },
-        { $unset: { shareToken: 1 } },
+        { $unset: { shareToken: 1, shareCode: 1 } },
         { returnDocument: 'after' },
       )
       .exec();
@@ -296,12 +315,14 @@ export class CollectionsService {
   }
 
   async getSharedCollection(shareToken: string) {
-    if (!/^[\da-f]{64}$/i.test(shareToken)) {
+    const isLegacyToken = /^[\da-f]{64}$/i.test(shareToken);
+    const isShareCode = /^[A-Za-z0-9_-]{22}$/.test(shareToken);
+    if (!isLegacyToken && !isShareCode) {
       throw new NotFoundException('Collection not found');
     }
 
     const collection = await this.collectionModel
-      .findOne({ shareToken })
+      .findOne(isLegacyToken ? { shareToken } : { shareCode: shareToken })
       .select('+shareToken')
       .lean()
       .exec();

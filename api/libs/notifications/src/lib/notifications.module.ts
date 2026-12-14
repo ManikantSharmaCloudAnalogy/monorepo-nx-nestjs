@@ -24,6 +24,10 @@ import { SmtpEmailWorker } from './smtp-email.worker';
     OrderChangeStreamWorker,
     SmtpEmailWorker,
   ],
-  exports: [EmailOutboxService, OrderEmailNotificationsService],
+  exports: [
+    EmailOutboxService,
+    OrderEmailNotificationsService,
+    SmtpEmailWorker,
+  ],
 })
 export class NotificationsModule {}

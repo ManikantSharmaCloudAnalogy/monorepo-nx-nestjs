@@ -108,8 +108,8 @@ function CollectionDetailContent() {
 
   const handleShare = async () => {
     try {
-      const { shareToken } = await enableSharing(id).unwrap();
-      const url = `${window.location.origin}/shared/${encodeURIComponent(shareToken)}`;
+      const { shareCode } = await enableSharing(id).unwrap();
+      const url = `${window.location.origin}/shared/${encodeURIComponent(shareCode)}`;
       setShareUrl(url);
 
       if (navigator.share) {

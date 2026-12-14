@@ -12,17 +12,25 @@ const initialState: CartState = {
   revision: 0,
   isDirty: false,
   ownerUserId: null,
+  removedPosterIds: [],
+  clearServerCart: false,
 };
 
 const saveCartToStorage = (state: CartState) => {
   if (typeof window === "undefined") return;
 
   try {
-    localStorage.setItem("cart", JSON.stringify(state));
+    const storageKey = state.ownerUserId
+      ? `cart:user:${state.ownerUserId}`
+      : "cart";
+    localStorage.setItem(storageKey, JSON.stringify(state));
   } catch (error) {
     console.error("Failed to save cart to localStorage:", error);
   }
 };
+
+const normalizePosterId = (item: CartItem) =>
+  (item.posterId ?? item.id).toLowerCase();
 
 const calculateTotals = (items: CartItem[]) => {
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -51,6 +59,8 @@ const cartSlice = createSlice({
         revision?: number;
         isDirty?: boolean;
         ownerUserId?: string | null;
+        removedPosterIds?: string[];
+        clearServerCart?: boolean;
       }>,
     ) => {
       state.items = action.payload.items;
@@ -60,12 +70,16 @@ const cartSlice = createSlice({
       state.revision = action.payload.revision ?? state.revision;
       state.isDirty = action.payload.isDirty ?? false;
       state.ownerUserId = action.payload.ownerUserId ?? null;
+      state.removedPosterIds = action.payload.removedPosterIds ?? [];
+      state.clearServerCart = action.payload.clearServerCart ?? false;
       state.hasHydrated = true;
       saveCartToStorage(state);
     },
     markCartSynced: (state, action: PayloadAction<number>) => {
       if (state.revision !== action.payload) return;
       state.isDirty = false;
+      state.removedPosterIds = [];
+      state.clearServerCart = false;
       saveCartToStorage(state);
     },
     syncCartItem: (
@@ -106,8 +120,12 @@ const cartSlice = createSlice({
       saveCartToStorage(state);
     },
     addToCart: (state, action: PayloadAction<CartItem>) => {
+      const posterId = normalizePosterId(action.payload);
+      state.removedPosterIds = state.removedPosterIds.filter(
+        (removedId) => removedId !== posterId,
+      );
       const existingItem = state.items.find(
-        (item) => item.posterId === action.payload.posterId,
+        (item) => normalizePosterId(item) === posterId,
       );
 
       if (existingItem) {
@@ -131,7 +149,20 @@ const cartSlice = createSlice({
     },
 
     removeFromCart: (state, action: PayloadAction<string>) => {
-      state.items = state.items.filter((item) => item.id !== action.payload);
+      const posterId = action.payload.toLowerCase();
+      const removedItem = state.items.find(
+        (item) =>
+          item.id.toLowerCase() === posterId ||
+          normalizePosterId(item) === posterId,
+      );
+      if (removedItem && !state.removedPosterIds.includes(posterId)) {
+        state.removedPosterIds.push(posterId);
+      }
+      state.items = state.items.filter(
+        (item) =>
+          item.id.toLowerCase() !== posterId &&
+          normalizePosterId(item) !== posterId,
+      );
 
       const totals = calculateTotals(state.items);
       state.totalItems = totals.totalItems;
@@ -145,13 +176,24 @@ const cartSlice = createSlice({
       action: PayloadAction<{ id: string; quantity: number }>,
     ) => {
       const existingItem = state.items.find(
-        (item) => item.id === action.payload.id,
+        (item) =>
+          item.id.toLowerCase() === action.payload.id.toLowerCase() ||
+          normalizePosterId(item) === action.payload.id.toLowerCase(),
       );
 
       if (!existingItem) return;
 
       if (action.payload.quantity <= 0) {
-        state.items = state.items.filter((item) => item.id !== action.payload.id);
+        const posterId = normalizePosterId(existingItem);
+        if (!state.removedPosterIds.includes(posterId)) {
+          state.removedPosterIds.push(posterId);
+        }
+        const normalizedId = action.payload.id.toLowerCase();
+        state.items = state.items.filter(
+          (item) =>
+            item.id.toLowerCase() !== normalizedId &&
+            normalizePosterId(item) !== normalizedId,
+        );
       } else if (action.payload.quantity > existingItem.stock) {
         existingItem.quantity = existingItem.stock;
       } else {
@@ -166,9 +208,16 @@ const cartSlice = createSlice({
     },
 
     clearCart: (state) => {
+      for (const item of state.items) {
+        const posterId = normalizePosterId(item);
+        if (!state.removedPosterIds.includes(posterId)) {
+          state.removedPosterIds.push(posterId);
+        }
+      }
       state.items = [];
       state.totalItems = 0;
       state.subtotal = 0;
+      state.clearServerCart = true;
       markCartChanged(state);
     },
   },

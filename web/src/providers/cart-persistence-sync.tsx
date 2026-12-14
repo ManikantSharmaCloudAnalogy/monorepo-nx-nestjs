@@ -14,13 +14,16 @@ import {
   markCartSynced,
 } from "@/store/slices/cart.slice";
 import { store } from "@/store/slices";
-import type { CartItem } from "@/types/header-types";
+import type { CartItem, CartState } from "@/types/header-types";
 import {
   getCartAvailabilityIssue,
   isInventoryNotFoundError,
 } from "@/features/cart/cart-availability";
 import {
+  mergeAccountCarts,
   mergeGuestAndSavedCart,
+  readAccountCart,
+  readGuestCart,
   toSavedCartItems,
 } from "@/features/cart/cart-persistence";
 
@@ -38,6 +41,24 @@ const unavailableCartItem = (
   quantity,
   stock: localItem?.stock ?? 0,
   availabilityIssue: issue,
+});
+
+const getLocalCartSources = (
+  cart: CartState,
+  userId: string,
+  accountCart: ReturnType<typeof readAccountCart>,
+) => ({
+  accountCart:
+    cart.ownerUserId === userId
+      ? cart
+      : accountCart ?? {
+          items: [],
+          revision: 0,
+          isDirty: false,
+          removedPosterIds: [],
+          clearServerCart: false,
+        },
+  guestItems: cart.ownerUserId === null ? cart.items : [],
 });
 
 async function restoreSavedCartItems(
@@ -110,9 +131,23 @@ export function CartPersistenceSync() {
   const bootstrapGeneration = useRef(0);
   const saveInFlight = useRef(false);
   const savePending = useRef(false);
+  const bootstrapNeedsRetry = useRef(false);
 
   useEffect(() => {
-    const retrySync = () => setRetryToken((current) => current + 1);
+    const retrySync = () => {
+      const cart = store.getState().cart;
+      const hasUncheckedAvailability = cart.items.some((item) =>
+        item.availabilityIssue?.startsWith(
+          "Availability could not be checked.",
+        ),
+      );
+      if (bootstrapNeedsRetry.current || hasUncheckedAvailability) {
+        readyUserRef.current = null;
+      }
+      if (cart.isDirty || bootstrapNeedsRetry.current || hasUncheckedAvailability) {
+        setRetryToken((current) => current + 1);
+      }
+    };
     window.addEventListener("focus", retrySync);
     window.addEventListener("online", retrySync);
     return () => {
@@ -125,6 +160,20 @@ export function CartPersistenceSync() {
     if (!hasHydrated) return;
     if (!userId) {
       readyUserRef.current = null;
+      const currentCart = store.getState().cart;
+      if (currentCart.ownerUserId !== null) {
+        const guestCart = readGuestCart();
+        dispatch(
+          hydrateCart({
+            items: guestCart?.items ?? [],
+            revision: guestCart?.revision ?? currentCart.revision,
+            isDirty: false,
+            ownerUserId: null,
+            removedPosterIds: guestCart?.removedPosterIds ?? [],
+            clearServerCart: false,
+          }),
+        );
+      }
       return;
     }
     if (readyUserRef.current === userId) return;
@@ -140,17 +189,17 @@ export function CartPersistenceSync() {
 
     const bootstrap = async () => {
       const initialCart = store.getState().cart;
-      const shouldMergeLocalCart =
-        initialCart.ownerUserId === null ||
-        initialCart.ownerUserId !== userId;
+      const accountCartCache = readAccountCart(userId);
 
       if (initialCart.ownerUserId && initialCart.ownerUserId !== userId) {
         dispatch(
           hydrateCart({
-            items: [],
-            revision: initialCart.revision,
-            isDirty: false,
-            ownerUserId: null,
+            items: accountCartCache?.items ?? [],
+            revision: accountCartCache?.revision ?? initialCart.revision,
+            isDirty: accountCartCache?.isDirty ?? false,
+            ownerUserId: userId,
+            removedPosterIds: accountCartCache?.removedPosterIds ?? [],
+            clearServerCart: accountCartCache?.clearServerCart ?? false,
           }),
         );
       }
@@ -165,41 +214,68 @@ export function CartPersistenceSync() {
         if (cancelled || generation !== bootstrapGeneration.current) return;
 
         const currentCart = store.getState().cart;
-        if (currentCart.ownerUserId === userId && currentCart.isDirty) {
-          markReady();
-          return;
+        const sources = getLocalCartSources(
+          currentCart,
+          userId,
+          accountCartCache,
+        );
+        const serverPosterIds = new Set(
+          savedCart.items.map((item) => item.posterId.toLowerCase()),
+        );
+        const localItemsToRefresh = [
+          ...(sources.accountCart.isDirty ? sources.accountCart.items : []),
+          ...sources.guestItems,
+        ].filter((item) => {
+          const posterId = (item.posterId ?? item.id).toLowerCase();
+          return !serverPosterIds.has(posterId);
+        });
+        const localItemsByPosterId = new Map<string, SavedCartItem>();
+        for (const item of localItemsToRefresh) {
+          const posterId = (item.posterId ?? item.id).toLowerCase();
+          const previous = localItemsByPosterId.get(posterId);
+          localItemsByPosterId.set(posterId, {
+            posterId,
+            quantity: Math.max(previous?.quantity ?? 0, item.quantity),
+          });
         }
-
-        const localItems =
-          shouldMergeLocalCart && currentCart.ownerUserId === null
-            ? currentCart.items
-            : currentCart.ownerUserId === userId
-              ? currentCart.items
-              : [];
         const restoredItems = await restoreSavedCartItems(
-          savedCart.items,
-          localItems,
+          [
+            ...savedCart.items,
+            ...localItemsByPosterId.values(),
+          ],
+          [...sources.accountCart.items, ...sources.guestItems],
           dispatch,
         );
         if (cancelled || generation !== bootstrapGeneration.current) return;
+        bootstrapNeedsRetry.current = restoredItems.some((item) =>
+          item.availabilityIssue?.startsWith(
+            "Availability could not be checked.",
+          ),
+        );
 
         const latestCart = store.getState().cart;
-        if (latestCart.ownerUserId === userId && latestCart.isDirty) {
-          markReady();
-          return;
-        }
-
-        const latestLocalItems =
-          shouldMergeLocalCart && latestCart.ownerUserId === null
-            ? latestCart.items
-            : latestCart.ownerUserId === userId
-              ? latestCart.items
-              : [];
-        const items = shouldMergeLocalCart
-          ? mergeGuestAndSavedCart(latestLocalItems, restoredItems)
+        const latestSources = getLocalCartSources(
+          latestCart,
+          userId,
+          accountCartCache,
+        );
+        const mergedAccountItems = latestSources.accountCart.isDirty
+          ? mergeAccountCarts(
+              latestSources.accountCart.items,
+              restoredItems,
+              latestSources.accountCart.removedPosterIds,
+              latestSources.accountCart.clearServerCart,
+            )
           : restoredItems;
+        const items = latestSources.guestItems.length
+          ? mergeGuestAndSavedCart(
+              latestSources.guestItems,
+              mergedAccountItems,
+            )
+          : mergedAccountItems;
         const shouldPersistMergedCart =
-          shouldMergeLocalCart && latestLocalItems.length > 0;
+          latestSources.accountCart.isDirty ||
+          latestSources.guestItems.length > 0;
 
         dispatch(
           hydrateCart({
@@ -207,11 +283,18 @@ export function CartPersistenceSync() {
             revision: latestCart.revision,
             isDirty: shouldPersistMergedCart,
             ownerUserId: userId,
+            removedPosterIds: latestSources.accountCart.isDirty
+              ? latestSources.accountCart.removedPosterIds
+              : [],
+            clearServerCart:
+              latestSources.accountCart.isDirty &&
+              latestSources.accountCart.clearServerCart,
           }),
         );
         markReady();
       } catch (error) {
         if (cancelled || generation !== bootstrapGeneration.current) return;
+        bootstrapNeedsRetry.current = true;
         console.error("Could not load the signed-in customer's saved cart:", error);
         toast.error(
           "Your saved cart could not be loaded. Your current cart is still available on this device.",

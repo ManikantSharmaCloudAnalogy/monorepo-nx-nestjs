@@ -142,7 +142,7 @@ export const collectionApi = createApi({
     }),
 
     enableCollectionSharing: builder.mutation<
-      { shareToken: string },
+      { shareToken: string; shareCode: string },
       string
     >({
       query: (id) => ({

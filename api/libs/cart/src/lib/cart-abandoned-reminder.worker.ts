@@ -94,14 +94,29 @@ export class CartAbandonedReminderWorker
   onModuleInit(): void {
     if (!this.reminderEnabled) return;
 
+    if (process.env['VERCEL']) {
+      this.logger.log('Abandoned-cart scans are scheduled through Vercel Cron');
+      return;
+    }
+
     this.logger.log(
       `Abandoned-cart reminder worker enabled; checking every ${POLL_INTERVAL_MS} ms`,
     );
     this.timer = setInterval(() => {
-      void this.scanAbandonedCarts();
+      void this.scanAbandonedCarts().catch((error: unknown) => {
+        this.logger.error(
+          'Abandoned-cart reminder scan failed',
+          error instanceof Error ? error.stack : String(error),
+        );
+      });
     }, POLL_INTERVAL_MS);
     this.timer.unref?.();
-    void this.scanAbandonedCarts();
+    void this.scanAbandonedCarts().catch((error: unknown) => {
+      this.logger.error(
+        'Abandoned-cart reminder scan failed',
+        error instanceof Error ? error.stack : String(error),
+      );
+    });
   }
 
   onModuleDestroy(): void {
@@ -114,11 +129,6 @@ export class CartAbandonedReminderWorker
 
     try {
       await this.processEligibleCarts(now);
-    } catch (error) {
-      this.logger.error(
-        'Abandoned-cart reminder scan failed',
-        error instanceof Error ? error.stack : String(error),
-      );
     } finally {
       this.processing = false;
     }
