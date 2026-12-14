@@ -71,6 +71,12 @@ export class User {
 
   @Prop({ type: String, default: null })
   defaultAddressId!: string | null;
+
+  @Prop({ type: Boolean, default: false })
+  cartReminderEmailsEnabled!: boolean;
+
+  @Prop({ type: Date })
+  cartReminderConsentAt?: Date;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

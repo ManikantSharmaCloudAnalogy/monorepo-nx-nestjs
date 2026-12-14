@@ -10,6 +10,7 @@ export * from './schema/notification-outbox.schema';
 export * from './schema/coupon.schema';
 export * from './schema/order-tracking-otp.schema';
 export * from './schema/order-tracking-rate-limit.schema';
+export * from './schema/cart.schema';
 export * from './dto/user.dto';
 export * from './dto/poster.dto';
 export * from './dto/order.dto';

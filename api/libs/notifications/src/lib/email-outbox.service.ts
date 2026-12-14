@@ -90,6 +90,45 @@ export class EmailOutboxService {
     }
   }
 
+  async cancelQueuedCartReminders(userId: string): Promise<void> {
+    if (!/^[\da-f]{24}$/i.test(userId)) {
+      throw new Error('Cart reminder user id is invalid');
+    }
+
+    await this.outboxModel
+      .updateMany(
+        {
+          _id: { $regex: `^cart-reminder:${userId}:` },
+          status: NotificationOutboxStatus.QUEUED,
+        },
+        {
+          $set: {
+            status: NotificationOutboxStatus.FAILED,
+            lastErrorCode: 'USER_OPTED_OUT',
+          },
+        },
+      )
+      .exec();
+  }
+
+  async cancelQueuedCartReminder(eventKey: string): Promise<void> {
+    if (!/^cart-reminder:[\da-f]{24}:\d+$/i.test(eventKey)) {
+      throw new Error('Cart reminder event key is invalid');
+    }
+
+    await this.outboxModel
+      .updateOne(
+        { _id: eventKey, status: NotificationOutboxStatus.QUEUED },
+        {
+          $set: {
+            status: NotificationOutboxStatus.FAILED,
+            lastErrorCode: 'CART_NO_LONGER_ELIGIBLE',
+          },
+        },
+      )
+      .exec();
+  }
+
   private validateInput(input: QueueEmailInput): void {
     const hasControlCharacters =
       typeof input.eventKey === 'string' &&

@@ -14,7 +14,7 @@ return {
         code:isDuplicate?'DUPLICATE_KEY':'DATABASE_ERROR',
         ...(isDuplicate && keyPattern &&{
             details:{
-                field:Object.keys(keyPattern[0],
+                field:Object.keys(keyPattern,
                 )
             }
         })

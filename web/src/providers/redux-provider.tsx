@@ -7,6 +7,7 @@ import {
   setCartItemAvailabilityIssue,
   syncCartItem,
 } from "@/store/slices/cart.slice";
+import { CartPersistenceSync } from "./cart-persistence-sync";
 import { inventoryApi } from "@/store/api/inventory.api";
 import type { CartItem } from "@/types/header-types";
 import { Provider } from "react-redux";
@@ -21,17 +22,36 @@ const isCartItem = (item: unknown): item is CartItem => {
   return typeof candidate.id === "string"
     && typeof candidate.title === "string"
     && typeof candidate.price === "number"
+    && Number.isFinite(candidate.price)
+    && candidate.price >= 0
     && typeof candidate.quantity === "number"
-    && typeof candidate.stock === "number";
+    && Number.isSafeInteger(candidate.quantity)
+    && candidate.quantity > 0
+    && typeof candidate.stock === "number"
+    && Number.isFinite(candidate.stock)
+    && candidate.stock >= 0;
 };
 
 export function ReduxProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let items: CartItem[] = [];
+    let parsedCart: {
+      items?: unknown;
+      revision?: unknown;
+      isDirty?: unknown;
+      ownerUserId?: unknown;
+    } | null = null;
 
     try {
       const savedCart = localStorage.getItem("cart");
-      const parsedCart = savedCart ? JSON.parse(savedCart) as { items?: unknown } : null;
+      parsedCart = savedCart
+        ? JSON.parse(savedCart) as {
+          items?: unknown;
+          revision?: unknown;
+          isDirty?: unknown;
+          ownerUserId?: unknown;
+        }
+        : null;
       if (Array.isArray(parsedCart?.items)) {
         items = parsedCart.items.filter(isCartItem);
       }
@@ -39,7 +59,25 @@ export function ReduxProvider({ children }: { children: React.ReactNode }) {
       console.error("Failed to load cart from localStorage:", error);
     }
 
-    store.dispatch(hydrateCart(items));
+    store.dispatch(
+      hydrateCart({
+        items,
+        revision:
+          typeof parsedCart?.revision === "number" &&
+          Number.isSafeInteger(parsedCart.revision) &&
+          parsedCart.revision >= 0
+            ? parsedCart.revision
+            : 0,
+        isDirty:
+          typeof parsedCart?.isDirty === "boolean"
+            ? parsedCart.isDirty
+            : false,
+        ownerUserId:
+          typeof parsedCart?.ownerUserId === "string"
+            ? parsedCart.ownerUserId
+            : null,
+      }),
+    );
 
     let syncing = false;
     const syncCart = async () => {
@@ -103,5 +141,10 @@ export function ReduxProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  return <Provider store={store}>{children}</Provider>;
+  return (
+    <Provider store={store}>
+      <CartPersistenceSync />
+      {children}
+    </Provider>
+  );
 }

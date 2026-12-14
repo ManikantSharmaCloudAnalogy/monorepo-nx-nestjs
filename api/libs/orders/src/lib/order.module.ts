@@ -3,6 +3,8 @@ import { MongooseModule } from '@nestjs/mongoose';
 import {
   Order,
   OrderSchema,
+  Cart,
+  CartSchema,
   Coupon,
   CouponSchema,
   CouponRedemption,
@@ -31,6 +33,7 @@ import { OrderTrackingRateLimitService } from './order-tracking-rate-limit.servi
     NotificationsModule,
     MongooseModule.forFeature([
       { name: Order.name, schema: OrderSchema },
+      { name: Cart.name, schema: CartSchema },
       { name: Coupon.name, schema: CouponSchema },
       { name: CouponRedemption.name, schema: CouponRedemptionSchema },
       { name: PaymentCheckout.name, schema: PaymentCheckoutSchema },

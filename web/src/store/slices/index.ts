@@ -4,6 +4,7 @@ import { setupListeners } from "@reduxjs/toolkit/query";
 import authReducer from "./auth.slice";
 import cartReducer from "./cart.slice";
 import { authApi } from "../api/auth.api";
+import { cartApi } from "../api/cart.api";
 import "../api/address.api";
 import { inventoryApi } from "../api/inventory.api";
 import { orderApi } from "../api/order.api";
@@ -17,6 +18,7 @@ export const store = configureStore({
     auth: authReducer,
     cart: cartReducer,
     [authApi.reducerPath]: authApi.reducer,
+    [cartApi.reducerPath]: cartApi.reducer,
     [inventoryApi.reducerPath]: inventoryApi.reducer,
     [orderApi.reducerPath]: orderApi.reducer,
     [adminApi.reducerPath]: adminApi.reducer,
@@ -29,6 +31,7 @@ export const store = configureStore({
       serializableCheck: false,
     }).concat(
       authApi.middleware,
+      cartApi.middleware,
       inventoryApi.middleware,
       orderApi.middleware,
       adminApi.middleware,

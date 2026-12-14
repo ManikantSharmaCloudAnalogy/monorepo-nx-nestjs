@@ -200,4 +200,55 @@ describe('EmailOutboxService', () => {
     ).rejects.toThrow('Email content exceeds the 512 KB limit');
     expect(findOneAndUpdate).not.toHaveBeenCalled();
   });
+
+  it('cancels queued cart reminders for an opted-out account', async () => {
+    const exec = jest.fn().mockResolvedValue({ modifiedCount: 1 });
+    const updateMany = jest.fn().mockReturnValue({ exec });
+    const service = new EmailOutboxService({
+      updateMany,
+    } as unknown as Model<NotificationOutbox>);
+
+    await service.cancelQueuedCartReminders('507f1f77bcf86cd799439012');
+
+    expect(updateMany).toHaveBeenCalledWith(
+      {
+        _id: { $regex: '^cart-reminder:507f1f77bcf86cd799439012:' },
+        status: NotificationOutboxStatus.QUEUED,
+      },
+      {
+        $set: {
+          status: NotificationOutboxStatus.FAILED,
+          lastErrorCode: 'USER_OPTED_OUT',
+        },
+      },
+    );
+  });
+
+  it('only cancels a stale queued reminder for its exact cart activity version', async () => {
+    const exec = jest.fn().mockResolvedValue({ modifiedCount: 1 });
+    const updateOne = jest.fn().mockReturnValue({ exec });
+    const service = new EmailOutboxService({
+      updateOne,
+    } as unknown as Model<NotificationOutbox>);
+
+    await service.cancelQueuedCartReminder(
+      'cart-reminder:507f1f77bcf86cd799439012:3',
+    );
+
+    expect(updateOne).toHaveBeenCalledWith(
+      {
+        _id: 'cart-reminder:507f1f77bcf86cd799439012:3',
+        status: NotificationOutboxStatus.QUEUED,
+      },
+      {
+        $set: {
+          status: NotificationOutboxStatus.FAILED,
+          lastErrorCode: 'CART_NO_LONGER_ELIGIBLE',
+        },
+      },
+    );
+    await expect(
+      service.cancelQueuedCartReminder('order:507f1f77bcf86cd799439012'),
+    ).rejects.toThrow('Cart reminder event key is invalid');
+  });
 });

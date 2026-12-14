@@ -9,6 +9,9 @@ const initialState: CartState = {
   totalItems: 0,
   subtotal: 0,
   hasHydrated: false,
+  revision: 0,
+  isDirty: false,
+  ownerUserId: null,
 };
 
 const saveCartToStorage = (state: CartState) => {
@@ -31,16 +34,39 @@ const calculateTotals = (items: CartItem[]) => {
   return { totalItems, subtotal };
 };
 
+const markCartChanged = (state: CartState) => {
+  state.revision += 1;
+  state.isDirty = true;
+  saveCartToStorage(state);
+};
+
 const cartSlice = createSlice({
   name: "cart",
   initialState,
   reducers: {
-    hydrateCart: (state, action: PayloadAction<CartItem[]>) => {
-      state.items = action.payload;
+    hydrateCart: (
+      state,
+      action: PayloadAction<{
+        items: CartItem[];
+        revision?: number;
+        isDirty?: boolean;
+        ownerUserId?: string | null;
+      }>,
+    ) => {
+      state.items = action.payload.items;
       const totals = calculateTotals(state.items);
       state.totalItems = totals.totalItems;
       state.subtotal = totals.subtotal;
+      state.revision = action.payload.revision ?? state.revision;
+      state.isDirty = action.payload.isDirty ?? false;
+      state.ownerUserId = action.payload.ownerUserId ?? null;
       state.hasHydrated = true;
+      saveCartToStorage(state);
+    },
+    markCartSynced: (state, action: PayloadAction<number>) => {
+      if (state.revision !== action.payload) return;
+      state.isDirty = false;
+      saveCartToStorage(state);
     },
     syncCartItem: (
       state,
@@ -101,7 +127,7 @@ const cartSlice = createSlice({
       state.totalItems = totals.totalItems;
       state.subtotal = totals.subtotal;
 
-      saveCartToStorage(state);
+      markCartChanged(state);
     },
 
     removeFromCart: (state, action: PayloadAction<string>) => {
@@ -111,7 +137,7 @@ const cartSlice = createSlice({
       state.totalItems = totals.totalItems;
       state.subtotal = totals.subtotal;
 
-      saveCartToStorage(state);
+      markCartChanged(state);
     },
 
     updateQuantity: (
@@ -136,20 +162,21 @@ const cartSlice = createSlice({
       state.totalItems = totals.totalItems;
       state.subtotal = totals.subtotal;
 
-      saveCartToStorage(state);
+      markCartChanged(state);
     },
 
     clearCart: (state) => {
       state.items = [];
       state.totalItems = 0;
       state.subtotal = 0;
-      saveCartToStorage(state);
+      markCartChanged(state);
     },
   },
 });
 
 export const {
   hydrateCart,
+  markCartSynced,
   syncCartItem,
   setCartItemAvailabilityIssue,
   addToCart,

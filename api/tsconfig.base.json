@@ -30,6 +30,7 @@
       "@poster-parlor-api/shared": ["./libs/shared/src/index.ts"],
       "@poster-parlor-api/review": ["./libs/review/src/index.ts"],
       "@poster-parlor-api/wishlist": ["./libs/wishlist/src/index.ts"],
+      "@poster-parlor-api/cart": ["./libs/cart/src/index.ts"],
       "@poster-parlor-api/collections": ["./libs/collections/src/index.ts"],
       "@poster-parlor-api/user-addresses": [
         "./libs/user-addresses/src/index.ts"

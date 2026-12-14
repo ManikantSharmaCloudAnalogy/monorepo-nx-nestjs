@@ -3,6 +3,7 @@ jest.mock('@nestjs/mongoose', () => ({
   InjectModel: () => () => undefined,
 }));
 jest.mock('@poster-parlor-api/models', () => ({
+  Cart: { name: 'Cart' },
   Coupon: { name: 'Coupon' },
   CouponRedemption: { name: 'CouponRedemption' },
   CouponDiscountType: { PERCENTAGE: 'PERCENTAGE', FIXED: 'FIXED' },
@@ -784,6 +785,61 @@ describe('OrderService.createOrder stock reservation', () => {
     );
     expect(session.withTransaction).toHaveBeenCalledTimes(1);
     expect(session.endSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the converted cart and cancels its queued reminders after order creation', async () => {
+    const session = createTransactionSession();
+    class FakeOrderModel {
+      static db = {
+        startSession: jest.fn().mockResolvedValue(session),
+      };
+      _id = 'order-123';
+      customer: Record<string, unknown>;
+
+      constructor(data: Record<string, unknown>) {
+        Object.assign(this, data);
+        this.customer = data['customer'] as Record<string, unknown>;
+      }
+
+      async save() {
+        return this;
+      }
+    }
+    const posterModel = {
+      findById: jest.fn().mockReturnValue(createPosterQuery(firstPosterId)),
+      updateOne: jest.fn().mockReturnValue(updateResult(1)),
+    };
+    const cartModel = {
+      deleteOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ deletedCount: 1 }),
+      }),
+    };
+    const emailOutbox = {
+      cancelQueuedCartReminders: jest.fn().mockResolvedValue(undefined),
+    };
+    const service = new OrderService(
+      FakeOrderModel as unknown as ConstructorParameters<typeof OrderService>[0],
+      posterModel as unknown as ConstructorParameters<typeof OrderService>[1],
+      {
+        findById: jest.fn().mockResolvedValue({
+          name: 'Customer',
+          email: 'customer@example.com',
+        }),
+      } as unknown as ConstructorParameters<typeof OrderService>[2],
+      {} as ConstructorParameters<typeof OrderService>[3],
+      undefined,
+      undefined,
+      undefined,
+      cartModel as never,
+      emailOutbox as never,
+    );
+
+    await service.createOrder(
+      createOrderInput([{ posterId: firstPosterId, quantity: 1 }]),
+    );
+
+    expect(cartModel.deleteOne).toHaveBeenCalledWith({ userId });
+    expect(emailOutbox.cancelQueuedCartReminders).toHaveBeenCalledWith(userId);
   });
 
   it('revalidates and atomically records coupon use with the discounted order total', async () => {
