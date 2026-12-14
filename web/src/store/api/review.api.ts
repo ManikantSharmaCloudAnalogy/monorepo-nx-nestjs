@@ -52,6 +52,11 @@ export interface UpdateReviewParams {
   comment?: string;
 }
 
+export interface DeleteReviewParams {
+  reviewId: string;
+  posterId: string;
+}
+
 export const reviewApi = createApi({
   reducerPath: "reviewApi",
   baseQuery: baseQueryWithReauth,
@@ -131,6 +136,16 @@ export const reviewApi = createApi({
         { type: "Reviews", id: posterId },
       ],
     }),
+
+    deleteReview: builder.mutation<{ success: boolean }, DeleteReviewParams>({
+      query: ({ reviewId }) => ({
+        url: `/reviews/${reviewId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (_result, _error, { posterId }) => [
+        { type: "Reviews", id: posterId },
+      ],
+    }),
   }),
 });
 
@@ -139,4 +154,5 @@ export const {
   useGetProductReviewsQuery,
   useCreateReviewMutation,
   useUpdateReviewMutation,
+  useDeleteReviewMutation,
 } = reviewApi;
