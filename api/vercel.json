@@ -15,14 +15,16 @@
       "destination": "/api/main?__path=:apiPath*"
     }
   ],
-  "crons": [
-    {
+  "schedules": {
+    "cart-reminders": {
       "path": "/api/internal/cron/cart-reminders",
-      "schedule": "*/5 * * * *"
+      "schedule": "*/15 * * * *",
+      "requestMethod": "GET"
     },
-    {
+    "email-outbox": {
       "path": "/api/internal/cron/email-outbox",
-      "schedule": "* * * * *"
+      "schedule": "*/15 * * * *",
+      "requestMethod": "GET"
     }
-  ]
+  }
 }
