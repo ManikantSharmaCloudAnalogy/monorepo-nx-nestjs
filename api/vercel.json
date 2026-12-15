@@ -14,5 +14,17 @@
       "source": "/api/:apiPath*",
       "destination": "/api/main?__path=:apiPath*"
     }
-  ]
+  ],
+  "schedules": {
+    "cart-reminders": {
+      "path": "/api/internal/cron/cart-reminders",
+      "schedule": "*/15 * * * *",
+      "requestMethod": "GET"
+    },
+    "email-outbox": {
+      "path": "/api/internal/cron/email-outbox",
+      "schedule": "*/15 * * * *",
+      "requestMethod": "GET"
+    }
+  }
 }

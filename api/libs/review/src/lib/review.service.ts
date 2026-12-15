@@ -377,6 +377,14 @@ public async deleteReview(
   }
 
   await this.reviewModel.findByIdAndDelete(reviewId);
+
+  const imagePublicIds = (existingReview.images || [])
+    .map((image) => image.public_id)
+    .filter((publicId): publicId is string => Boolean(publicId));
+
+  if (imagePublicIds.length > 0) {
+    await this.cloudinaryService.deleteMultipleImages(imagePublicIds);
+  }
 }
 
 

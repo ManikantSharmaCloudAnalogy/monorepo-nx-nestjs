@@ -21,6 +21,7 @@ import { useGetCurrentUserQuery } from "@/store/api/auth.api";
 import type { RootState } from "@/store/slices";
 import {
   useCreateReviewMutation,
+  useDeleteReviewMutation,
   useGetMyReviewQuery,
   useUpdateReviewMutation,
 } from "@/store/api/review.api";
@@ -351,6 +352,7 @@ function OrderItemReview({ posterId, canReview }: { posterId: string; canReview:
   const { data: existingReview, isLoading } = useGetMyReviewQuery(posterId, { skip: !canReview });
   const [createReview, { isLoading: submitting }] = useCreateReviewMutation();
   const [updateReview, { isLoading: updating }] = useUpdateReviewMutation();
+  const [deleteReview, { isLoading: deleting }] = useDeleteReviewMutation();
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [images, setImages] = useState<File[]>([]);
@@ -383,6 +385,25 @@ function OrderItemReview({ posterId, canReview }: { posterId: string; canReview:
     }
   };
 
+  const removeReview = async () => {
+    if (!existingReview?._id) {
+      toast.error("Your review could not be identified. Please try again.");
+      return;
+    }
+    if (!window.confirm("Delete your review permanently?")) return;
+
+    try {
+      await deleteReview({
+        reviewId: existingReview._id,
+        posterId,
+      }).unwrap();
+      setIsOpen(false);
+      toast.success("Your review was deleted.");
+    } catch {
+      toast.error("Your review could not be deleted. Please try again.");
+    }
+  };
+
   if (isLoading) return <p className="mt-3 text-xs text-muted-foreground">Checking review status…</p>;
   if (existingReview && !isOpen) {
     return (
@@ -398,9 +419,18 @@ function OrderItemReview({ posterId, canReview }: { posterId: string; canReview:
             setComment(existingReview.comment ?? "");
             setIsOpen(true);
           }}
+          disabled={deleting}
           className="mt-2 min-h-8 text-xs font-semibold text-emerald-700 underline underline-offset-4 hover:text-emerald-800 dark:text-emerald-400"
         >
           Update review
+        </button>
+        <button
+          type="button"
+          onClick={() => void removeReview()}
+          disabled={deleting}
+          className="mt-2 ml-3 min-h-8 text-xs font-semibold text-destructive underline underline-offset-4 hover:text-red-800 disabled:opacity-50 dark:hover:text-red-400"
+        >
+          {deleting ? "Deleting…" : "Delete review"}
         </button>
       </div>
     );

@@ -97,13 +97,13 @@ export class ReviewController {
   }
 
   @Delete(':id')
-@Auth(UserRole.ADMIN)
-async deleteReview(
-  @Param('id') id: string,
-  @CurrentUser() user: AuthenticatedUser,
-) {
-  await this.reviewService.deleteReview(id, user.id, user.role);
+  @Auth()
+  async deleteReview(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    await this.reviewService.deleteReview(id, user.id, user.role);
 
-  return HttpResponse.deleted(undefined, 'Review deleted Successfully');
-}
+    return HttpResponse.deleted(undefined, 'Review deleted Successfully');
+  }
 }

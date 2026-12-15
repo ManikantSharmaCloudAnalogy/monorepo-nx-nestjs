@@ -141,6 +141,64 @@ describe('CollectionsService', () => {
     });
   });
 
+  it('creates a compact share code alongside a new full-strength share token', async () => {
+    const { service, collectionModel } = createService();
+    collectionModel.findOne.mockReturnValue(queryReturning({}));
+    collectionModel.findOneAndUpdate.mockImplementation((_filter, update) =>
+      queryReturning({
+        shareToken: update.$set.shareToken,
+        shareCode: update.$set.shareCode,
+      }),
+    );
+
+    const result = await service.enableSharing(userId, collectionId);
+
+    expect(result.shareToken).toMatch(/^[\da-f]{64}$/);
+    expect(result.shareCode).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(collectionModel.findOneAndUpdate).toHaveBeenCalledWith(
+      {
+        _id: collectionId,
+        ownerId: userId,
+        shareCode: { $exists: false },
+        shareToken: { $exists: false },
+      },
+      {
+        $set: {
+          shareToken: result.shareToken,
+          shareCode: result.shareCode,
+        },
+      },
+      { returnDocument: 'after' },
+    );
+  });
+
+  it('adds a compact share code to an existing legacy share link', async () => {
+    const { service, collectionModel } = createService();
+    const shareToken = 'a'.repeat(64);
+    collectionModel.findOne.mockReturnValue(queryReturning({ shareToken }));
+    collectionModel.findOneAndUpdate.mockImplementation((_filter, update) =>
+      queryReturning({
+        shareToken,
+        shareCode: update.$set.shareCode,
+      }),
+    );
+
+    const result = await service.enableSharing(userId, collectionId);
+
+    expect(result.shareToken).toBe(shareToken);
+    expect(result.shareCode).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(collectionModel.findOneAndUpdate).toHaveBeenCalledWith(
+      {
+        _id: collectionId,
+        ownerId: userId,
+        shareCode: { $exists: false },
+        shareToken,
+      },
+      { $set: { shareToken, shareCode: result.shareCode } },
+      { returnDocument: 'after' },
+    );
+  });
+
   it('hides revoked, malformed, or ownerless public links', async () => {
     const { service, collectionModel, userModel } = createService();
     await expect(service.getSharedCollection('not-a-token')).rejects.toBeInstanceOf(
@@ -151,6 +209,26 @@ describe('CollectionsService', () => {
       service.getSharedCollection('a'.repeat(64)),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(userModel.findOne).not.toHaveBeenCalled();
+  });
+
+  it('resolves a compact share code to its public collection', async () => {
+    const { service, collectionModel, userModel } = createService();
+    const shareCode = 'a'.repeat(22);
+    collectionModel.findOne.mockReturnValue(
+      queryReturning({
+        _id: collectionId,
+        name: 'Ideas',
+        ownerId: new Types.ObjectId(userId),
+        posterIds: [],
+      }),
+    );
+    userModel.findOne.mockReturnValue(queryReturning({ _id: userId }));
+
+    await expect(service.getSharedCollection(shareCode)).resolves.toEqual({
+      name: 'Ideas',
+      items: [],
+    });
+    expect(collectionModel.findOne).toHaveBeenCalledWith({ shareCode });
   });
 
   it('does not expose unpublished posters on public collections', async () => {
@@ -237,7 +315,7 @@ describe('CollectionsService', () => {
     ).resolves.toEqual({ sharingEnabled: false });
     expect(collectionModel.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: collectionId, ownerId: userId },
-      { $unset: { shareToken: 1 } },
+      { $unset: { shareToken: 1, shareCode: 1 } },
       { returnDocument: 'after' },
     );
   });

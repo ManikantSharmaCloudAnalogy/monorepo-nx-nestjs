@@ -12,6 +12,8 @@ import {
   CreateOrderDto,
   Order,
   OrderDocument,
+  Cart,
+  CartDocument,
   OrderRefundStatus,
   PaymentCheckout,
   PaymentCheckoutDocument,
@@ -30,7 +32,10 @@ import {
   UserDocument,
 } from '@poster-parlor-api/models';
 import { PaginatedOrdersResponse } from '@poster-parlor-api/shared';
-import { OrderEmailNotificationsService } from '@poster-parlor-api/notifications';
+import {
+  EmailOutboxService,
+  OrderEmailNotificationsService,
+} from '@poster-parlor-api/notifications';
 import { Model, Types } from 'mongoose';
 import { PaymentService } from './payment.service';
 import { CouponOrderSnapshot, CouponService } from './coupon.service';
@@ -77,6 +82,11 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     private readonly paymentCheckoutModel?: Model<PaymentCheckoutDocument>,
     @Optional()
     private readonly couponService?: CouponService,
+    @Optional()
+    @InjectModel(Cart.name)
+    private readonly cartModel?: Model<CartDocument>,
+    @Optional()
+    private readonly emailOutbox?: EmailOutboxService,
   ) {}
 
   public async ensureOrderPlacedNotification(
@@ -1055,6 +1065,7 @@ public async createOrder(
           throw new BadRequestException('failed to create Order');
         }
         const createdOrder = savedOrder;
+        await this.markCartConverted(createdOrder);
         await this.notifyEmailSafely(
           'order-placed',
           createdOrder,
@@ -1064,6 +1075,33 @@ public async createOrder(
       } finally {
         await session.endSession();
       }
+}
+
+private async markCartConverted(order: OrderDocument): Promise<void> {
+  const userId = order.customer?.userId;
+  if (!userId) return;
+
+  if (this.cartModel) {
+    try {
+      await this.cartModel.deleteOne({ userId }).exec();
+    } catch (error) {
+      this.logger.error(
+        `Order ${String(order._id)} was placed, but the saved cart could not be cleared`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+
+  if (this.emailOutbox) {
+    try {
+      await this.emailOutbox.cancelQueuedCartReminders(String(userId));
+    } catch (error) {
+      this.logger.error(
+        `Order ${String(order._id)} was placed, but queued cart reminders could not be cancelled`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
 }
 
 public async getAllOrders(page = 1, limit = 10): Promise<PaginatedOrdersResponse<OrderDocument>> {

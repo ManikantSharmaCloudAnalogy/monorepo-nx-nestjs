@@ -10,6 +10,11 @@ export interface CartState {
   totalItems: number;
   subtotal: number;
   hasHydrated: boolean;
+  revision: number;
+  isDirty: boolean;
+  ownerUserId: string | null;
+  removedPosterIds: string[];
+  clearServerCart: boolean;
 }
 
 export interface CartItemCardProps {

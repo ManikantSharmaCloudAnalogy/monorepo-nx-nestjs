@@ -6,6 +6,7 @@ import { Suspense, useSyncExternalStore } from "react";
 import { useGetCurrentUserQuery } from "@/store/api/auth.api";
 import type { RootState } from "@/store/slices";
 import { useSelector } from "react-redux";
+import CartReminderPreference from "@/components/account/cart-reminder-preference";
 
 export default function MyAccount() {
   return (
@@ -62,26 +63,29 @@ function MyAccountContent() {
             aria-label="Loading your account"
           />
         ) : user ? (
-          <section className="mt-6 flex flex-wrap items-center justify-between gap-5 rounded-lg border border-border bg-card p-5 text-card-foreground shadow-sm sm:p-6">
-            <div className="flex items-center gap-4">
-              <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
-                <MapPin className="size-5" aria-hidden="true" />
-              </span>
-              <div>
-                <h2 className="font-semibold">Saved addresses</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  View, add, edit, or remove your delivery addresses.
-                </p>
+          <>
+            <section className="mt-6 flex flex-wrap items-center justify-between gap-5 rounded-lg border border-border bg-card p-5 text-card-foreground shadow-sm sm:p-6">
+              <div className="flex items-center gap-4">
+                <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
+                  <MapPin className="size-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h2 className="font-semibold">Saved addresses</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    View, add, edit, or remove your delivery addresses.
+                  </p>
+                </div>
               </div>
-            </div>
-            <Link
-              href="/myaccount/adresses"
-              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90"
-            >
-              View saved addresses
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </section>
+              <Link
+                href="/myaccount/adresses"
+                className="inline-flex min-h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90"
+              >
+                View saved addresses
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </section>
+            <CartReminderPreference />
+          </>
         ) : (
           <div className="mt-6 flex flex-col items-center rounded-lg border border-border px-5 py-16 text-center">
             <MapPin className="size-10 text-muted-foreground" aria-hidden="true" />

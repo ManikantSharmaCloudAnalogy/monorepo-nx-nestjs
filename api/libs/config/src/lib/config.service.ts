@@ -73,6 +73,10 @@ export class AppConfigService {
     };
   }
 
+  get cronSecret(): string | undefined {
+    return this.configService.get<string>('CRON_SECRET')?.trim() || undefined;
+  }
+
   get isDevelopment(): boolean {
     return this.appConfig.nodeEnv === 'development';
   }
