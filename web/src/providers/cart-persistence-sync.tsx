@@ -22,7 +22,6 @@ import {
 import {
   mergeAccountCarts,
   mergeGuestAndSavedCart,
-  clearGuestCartFromStorage,
   readAccountCart,
   readGuestCart,
   toSavedCartItems,
@@ -292,7 +291,6 @@ export function CartPersistenceSync() {
               latestSources.accountCart.clearServerCart,
           }),
         );
-        clearGuestCartFromStorage();
         markReady();
       } catch (error) {
         if (cancelled || generation !== bootstrapGeneration.current) return;
