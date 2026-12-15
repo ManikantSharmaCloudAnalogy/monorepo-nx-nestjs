@@ -86,6 +86,16 @@ export const readGuestCart = () => {
   return cart?.ownerUserId === null ? cart : null;
 };
 
+export const clearGuestCartFromStorage = () => {
+  if (typeof window === "undefined") return;
+
+  try {
+    localStorage.removeItem("cart");
+  } catch (error) {
+    console.error("Could not clear the merged guest cart from localStorage:", error);
+  }
+};
+
 const addQuantities = (left: number, right: number) => {
   const total = left + right;
   if (
