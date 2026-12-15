@@ -40,6 +40,7 @@ export function useCart() {
     }
 
     dispatch(addToCartAction(item));
+    window.dispatchEvent(new Event(OPEN_CART_EVENT));
     toast.success(`${item.title} has been added to your cart.`);
     return true;
   };

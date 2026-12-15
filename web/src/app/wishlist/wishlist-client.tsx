@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Heart, RefreshCw, ShoppingCart, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useDispatch, useSelector } from "react-redux";
-import { OPEN_CART_EVENT, useCart } from "@/features/cart/use-cart";
+import { useCart } from "@/features/cart/use-cart";
 import { useGetCurrentUserQuery } from "@/store/api/auth.api";
 import type { AppDispatch, RootState } from "@/store/slices";
 import { wishlistApi } from "@/store/api/wishlist.api";
@@ -238,7 +238,7 @@ export default function WishlistPage() {
         return;
       }
 
-      const added = addToCart({
+      addToCart({
         id: latestItem.posterId,
         posterId: latestItem.posterId,
         title: poster.title,
@@ -249,9 +249,6 @@ export default function WishlistPage() {
         dimensions: poster.dimensions,
         material: poster.material,
       });
-      if (added) {
-        window.dispatchEvent(new Event(OPEN_CART_EVENT));
-      }
     } catch {
       toast.error("Could not verify the latest stock. Please try again.");
     } finally {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   Minus,
   Package,
@@ -116,22 +116,12 @@ export default function Cart() {
     items,
     totalItems,
     subtotal,
-    hasHydrated,
     incrementQuantity,
     decrementQuantity,
     removeFromCart,
     clearCart,
   } = useCart();
   const hasUnavailableItems = items.some(isCartItemUnavailable);
-  const previousTotalItems = useRef(totalItems);
-  const hasSeenHydration = useRef(false);
-
-  useEffect(() => {
-    if (!hasHydrated) return;
-    if (hasSeenHydration.current && totalItems > previousTotalItems.current) setOpen(true);
-    previousTotalItems.current = totalItems;
-    hasSeenHydration.current = true;
-  }, [hasHydrated, totalItems]);
 
   useEffect(() => {
     const openCart = () => setOpen(true);
