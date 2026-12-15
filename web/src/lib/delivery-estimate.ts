@@ -1,7 +1,7 @@
 export const DELIVERY_PINCODE_SESSION_KEY = "poster-parlor:delivery-pincode";
 const DELIVERY_PINCODE_CHANGE_EVENT = "poster-parlor:delivery-pincode-change";
 
-export const isValidIndianPincode = (pincode: string) => /^\d{6}$/.test(pincode);
+export const isValidIndianPincode = (pincode: string) => /^[1-9]\d{5}$/.test(pincode);
 
 export const subscribeToSavedDeliveryPincode = (onChange: () => void) => {
   if (typeof window === "undefined") return () => undefined;
@@ -40,7 +40,9 @@ export const readSavedDeliveryPincode = () => {
   if (typeof window === "undefined") return "";
 
   try {
-    return window.sessionStorage.getItem(DELIVERY_PINCODE_SESSION_KEY) ?? "";
+    const pincode =
+      window.sessionStorage.getItem(DELIVERY_PINCODE_SESSION_KEY) ?? "";
+    return isValidIndianPincode(pincode) ? pincode : "";
   } catch (error) {
     console.error("Could not read the delivery pincode from this session:", error);
     return "";
@@ -48,6 +50,9 @@ export const readSavedDeliveryPincode = () => {
 };
 
 export const saveDeliveryPincode = (pincode: string) => {
+  if (!isValidIndianPincode(pincode)) {
+    throw new Error("Cannot save an invalid Indian pincode.");
+  }
   if (typeof window === "undefined") return;
 
   try {

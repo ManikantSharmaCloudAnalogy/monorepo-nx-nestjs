@@ -29,7 +29,7 @@ export default function DeliveryEstimateChecker() {
 
     if (!isValidIndianPincode(normalizedPincode)) {
       setCheckedPincode("");
-      setError("Enter a valid 6-digit Indian pincode.");
+      setError("Enter a 6-digit Indian pincode starting with 1–9.");
       return;
     }
 
@@ -60,7 +60,8 @@ export default function DeliveryEstimateChecker() {
           type="text"
           inputMode="numeric"
           autoComplete="postal-code"
-          pattern="[0-9]{6}"
+          pattern="[1-9][0-9]{5}"
+          title="Enter a 6-digit Indian pincode starting with 1–9."
           maxLength={6}
           value={pincode}
           onChange={(event) => {
@@ -86,7 +87,7 @@ export default function DeliveryEstimateChecker() {
             <span>
               Estimated delivery: {getEstimatedDeliveryWindow()}.
               <span className="mt-1 block text-xs text-muted-foreground">
-                Approximate estimate; actual timing may vary by location and courier.
+                Approximate estimate; weekends are excluded, but public holidays and courier timing may affect delivery.
               </span>
             </span>
           </p>

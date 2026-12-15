@@ -446,9 +446,9 @@ function CheckoutContent() {
       !form.addressLine1.trim() ||
       !form.city.trim() ||
       !form.state ||
-      !/^\d{6}$/.test(form.postalCode.trim())
+      !isValidIndianPincode(form.postalCode.trim())
     ) {
-      toast.error("Complete the address and enter a valid 6-digit pincode before saving.");
+      toast.error("Complete the address and enter a valid 6-digit Indian pincode starting with 1-9 before saving.");
       return null;
     }
 
@@ -546,8 +546,8 @@ function CheckoutContent() {
       toast.error("Enter a valid 10-digit phone number.");
       return false;
     }
-    if (!form.addressLine1.trim() || !form.city.trim() || !form.state || !/^\d{6}$/.test(form.postalCode.trim())) {
-      toast.error("Complete your shipping address and enter a valid 6-digit pincode.");
+    if (!form.addressLine1.trim() || !form.city.trim() || !form.state || !isValidIndianPincode(form.postalCode.trim())) {
+      toast.error("Complete your shipping address and enter a valid 6-digit Indian pincode starting with 1-9.");
       return false;
     }
     if (!priceBreakdown || quoteError) {
@@ -1045,10 +1045,10 @@ function CheckoutContent() {
                   <input required autoComplete="address-level2" value={form.city} onChange={(event) => updateForm("city", event.target.value)} className={fieldClass} />
                 </label>
                 <label className="text-sm font-medium">Pincode *
-                  <input required autoComplete="postal-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={form.postalCode} onChange={(event) => updateForm("postalCode", event.target.value)} placeholder="400001" className={fieldClass} />
+                  <input required autoComplete="postal-code" inputMode="numeric" pattern="[1-9][0-9]{5}" title="Enter a 6-digit Indian pincode starting with 1–9." maxLength={6} value={form.postalCode} onChange={(event) => updateForm("postalCode", event.target.value)} placeholder="400001" className={fieldClass} />
                   {isValidIndianPincode(form.postalCode) && (
                     <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
-                      Approximate delivery: {getEstimatedDeliveryWindow()} (business days; may vary).
+                      Approximate delivery: {getEstimatedDeliveryWindow()} (weekends excluded; public holidays may affect timing).
                     </span>
                   )}
                 </label>
