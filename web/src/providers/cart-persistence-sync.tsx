@@ -20,6 +20,7 @@ import {
   isInventoryNotFoundError,
 } from "@/features/cart/cart-availability";
 import {
+  clearGuestCartFromStorage,
   mergeAccountCarts,
   mergeGuestAndSavedCart,
   readAccountCart,
@@ -291,6 +292,7 @@ export function CartPersistenceSync() {
               latestSources.accountCart.clearServerCart,
           }),
         );
+        clearGuestCartFromStorage();
         markReady();
       } catch (error) {
         if (cancelled || generation !== bootstrapGeneration.current) return;
