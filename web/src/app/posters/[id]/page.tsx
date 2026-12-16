@@ -20,6 +20,7 @@ import PosterCard from "@/components/ui/posterCard";
 import { useCart } from "@/features/cart/use-cart";
 import WishlistButton from "@/components/wishlist/wishlist-button";
 import AddToCollectionButton from "@/components/collections/add-to-collection-button";
+import DeliveryEstimateChecker from "@/components/delivery-estimate-checker";
 import {
   useGetInventoryItemByIdQuery,
   useGetAllInventoryQuery,
@@ -261,6 +262,8 @@ function PosterDetails({ posterId }: { posterId: string }) {
                 posterTitle={poster.title}
               />
             </div>
+
+            <DeliveryEstimateChecker />
 
             <div className="mt-5 grid grid-cols-3 gap-2 rounded-lg border border-border bg-card p-4 text-center">
               <div className="flex flex-col items-center gap-2"><Truck className="size-6" /><span className="text-xs font-semibold">Free Shipping</span><span className="text-[11px] text-muted-foreground">On orders over ₹250</span></div>

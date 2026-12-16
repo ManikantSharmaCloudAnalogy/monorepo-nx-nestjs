@@ -31,6 +31,13 @@ import { Dialog } from "@base-ui/react/dialog";
 import { toast } from "sonner";
 import { useCart } from "@/features/cart/use-cart";
 import {
+  getEmptyDeliveryPincode,
+  getEstimatedDeliveryWindow,
+  isValidIndianPincode,
+  readSavedDeliveryPincode,
+  subscribeToSavedDeliveryPincode,
+} from "@/lib/delivery-estimate";
+import {
   useAddSavedDeliveryAddressMutation,
   useGetSavedDeliveryAddressesQuery,
   useRemoveSavedDeliveryAddressMutation,
@@ -213,6 +220,11 @@ function CheckoutContent() {
     getClientMountSnapshot,
     getServerMountSnapshot,
   );
+  const savedDeliveryPincode = useSyncExternalStore(
+    subscribeToSavedDeliveryPincode,
+    readSavedDeliveryPincode,
+    getEmptyDeliveryPincode,
+  );
   const [createOrder, { isLoading: creatingOrder }] = useCreateOrderMutation();
   const [initiatePayment, { isLoading: startingPayment }] = useInitiatePaymentMutation();
   const [verifyPayment, { isLoading: verifyingPayment }] = useVerifyPaymentMutation();
@@ -224,6 +236,7 @@ function CheckoutContent() {
   const [checkingAvailability, setCheckingAvailability] = useState(true);
   const [needsPriceReview, setNeedsPriceReview] = useState(false);
   const [selectedSavedAddressId, setSelectedSavedAddressId] = useState("");
+  const [hasEditedPostalCode, setHasEditedPostalCode] = useState(false);
   const [isEditingSavedAddress, setIsEditingSavedAddress] = useState(false);
   const [addressLabel, setAddressLabel] = useState("Home");
   const [makeAddressDefault, setMakeAddressDefault] = useState(false);
@@ -235,7 +248,14 @@ function CheckoutContent() {
   } | null>(null);
   const itemsRef = useRef(items);
   const isNewCartAfterCompletion = Boolean(completedOrderId && items.length > 0);
-  const form = isNewCartAfterCompletion ? emptyCheckoutForm : storedForm;
+  const currentForm = isNewCartAfterCompletion ? emptyCheckoutForm : storedForm;
+  const form = {
+    ...currentForm,
+    postalCode:
+      !completedOrderId && !hasEditedPostalCode
+        ? currentForm.postalCode || savedDeliveryPincode
+        : currentForm.postalCode,
+  };
   const cartSignature = items
     .map((item) => `${item.posterId ?? item.id}:${item.quantity}`)
     .join("|");
@@ -303,6 +323,7 @@ function CheckoutContent() {
 
   const applySavedAddress = useCallback(
     (address: SavedDeliveryAddress) => {
+      setHasEditedPostalCode(true);
       setSelectedSavedAddressId(address.id);
       setIsEditingSavedAddress(false);
       setAddressLabel(address.label);
@@ -345,6 +366,7 @@ function CheckoutContent() {
   }, [cartSignature, hasMounted, validateCartAvailability]);
 
   const updateForm = <K extends keyof CheckoutForm>(key: K, value: CheckoutForm[K]) => {
+    if (key === "postalCode") setHasEditedPostalCode(true);
     setForm((current) => ({
       ...(isNewCartAfterCompletion ? emptyCheckoutForm : current),
       [key]: value,
@@ -375,6 +397,7 @@ function CheckoutContent() {
 
   const handleSavedAddressSelection = (addressId: string) => {
     if (!addressId) {
+      setHasEditedPostalCode(true);
       setSelectedSavedAddressId("");
       setIsEditingSavedAddress(false);
       setAddressLabel("Home");
@@ -423,9 +446,9 @@ function CheckoutContent() {
       !form.addressLine1.trim() ||
       !form.city.trim() ||
       !form.state ||
-      !/^\d{6}$/.test(form.postalCode.trim())
+      !isValidIndianPincode(form.postalCode.trim())
     ) {
-      toast.error("Complete the address and enter a valid 6-digit pincode before saving.");
+      toast.error("Complete the address and enter a valid 6-digit Indian pincode starting with 1-9 before saving.");
       return null;
     }
 
@@ -523,8 +546,8 @@ function CheckoutContent() {
       toast.error("Enter a valid 10-digit phone number.");
       return false;
     }
-    if (!form.addressLine1.trim() || !form.city.trim() || !form.state || !/^\d{6}$/.test(form.postalCode.trim())) {
-      toast.error("Complete your shipping address and enter a valid 6-digit pincode.");
+    if (!form.addressLine1.trim() || !form.city.trim() || !form.state || !isValidIndianPincode(form.postalCode.trim())) {
+      toast.error("Complete your shipping address and enter a valid 6-digit Indian pincode starting with 1-9.");
       return false;
     }
     if (!priceBreakdown || quoteError) {
@@ -1022,7 +1045,12 @@ function CheckoutContent() {
                   <input required autoComplete="address-level2" value={form.city} onChange={(event) => updateForm("city", event.target.value)} className={fieldClass} />
                 </label>
                 <label className="text-sm font-medium">Pincode *
-                  <input required autoComplete="postal-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={form.postalCode} onChange={(event) => updateForm("postalCode", event.target.value)} placeholder="400001" className={fieldClass} />
+                  <input required autoComplete="postal-code" inputMode="numeric" pattern="[1-9][0-9]{5}" title="Enter a 6-digit Indian pincode starting with 1–9." maxLength={6} value={form.postalCode} onChange={(event) => updateForm("postalCode", event.target.value)} placeholder="400001" className={fieldClass} />
+                  {isValidIndianPincode(form.postalCode) && (
+                    <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
+                      Approximate delivery: {getEstimatedDeliveryWindow()} (weekends excluded; public holidays may affect timing).
+                    </span>
+                  )}
                 </label>
                 <label className="text-sm font-medium sm:col-span-2">State *
                   <select required autoComplete="address-level1" value={form.state} onChange={(event) => updateForm("state", event.target.value)} className={fieldClass}>
