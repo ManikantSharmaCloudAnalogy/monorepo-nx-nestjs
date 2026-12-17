@@ -40,7 +40,7 @@ function NavigationItems({ pathname = "" }: { pathname?: string }) {
               <Link
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "text-sm font-medium transition-colors text",
+                  "text-base font-medium transition-colors text",
                   isActive  ? "!text-white"
                     : "!text-white/70 hover:text-white",
                 )}

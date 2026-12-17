@@ -31,7 +31,7 @@ export default function Footer() {
           <Link href="/" className="text-lg font-black uppercase tracking-[0.08em]">
             Poster Parlour
           </Link>
-          <p className="mt-2 max-w-xs text-sm text-white/65">
+          <p className="mt-2 max-w-xs text-base text-white/65">
             Art for the walls you live with.
           </p>
         </div>
@@ -40,7 +40,7 @@ export default function Footer() {
           <TrackOrderFooterLink />
         </Suspense>
 
-        <p data-footer-link className="text-xs text-white/55">
+        <p data-footer-link className="text-base text-white/55">
           © 2026 Poster Parlour. All rights reserved.
         </p>
       </div>
@@ -57,7 +57,7 @@ function TrackOrderFooterLink() {
   return (
     <Link
       href="/track-order"
-      className="group inline-flex items-center gap-2 text-sm font-medium text-white/75 transition-colors duration-200 hover:text-white focus-visible:text-white"
+      className="group inline-flex items-center gap-2 text-base font-medium text-white/75 transition-colors duration-200 hover:text-white focus-visible:text-white"
     >
       <Truck
         className="size-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5 motion-reduce:transition-none"

@@ -1,14 +1,39 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { UserRound } from "lucide-react";
 import type { ProfileProps } from "@/types/profile-type";
 
 export default function Profile({ user, isSigningOut, onSignOut }: ProfileProps) {
   const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
   const isAdmin =
     user?.role === "ADMIN" && user.email.toLowerCase().endsWith("@cloudanalogy.com");
+
+  useEffect(() => {
+    if (!profileOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!profileRef.current?.contains(event.target as Node)) {
+        setProfileOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setProfileOpen(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [profileOpen]);
 
   if (!user) {
     return (
@@ -23,7 +48,15 @@ export default function Profile({ user, isSigningOut, onSignOut }: ProfileProps)
   }
 
   return (
-    <div className="relative">
+    <div
+      ref={profileRef}
+      className="relative"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setProfileOpen(false);
+        }
+      }}
+    >
       <button
         type="button"
         aria-label={`Account menu: ${user.name}`}
