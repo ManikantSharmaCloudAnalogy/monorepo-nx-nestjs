@@ -17,6 +17,7 @@ import {
   Truck,
 } from "lucide-react";
 import PosterCard from "@/components/ui/posterCard";
+import PosterRoomPreview from "@/components/poster-room-preview";
 import { useCart } from "@/features/cart/use-cart";
 import WishlistButton from "@/components/wishlist/wishlist-button";
 import AddToCollectionButton from "@/components/collections/add-to-collection-button";
@@ -214,6 +215,16 @@ function PosterDetails({ posterId }: { posterId: string }) {
                     <Image src={posterImage.url} alt={`${poster.title}, image ${index + 1}`} fill unoptimized sizes="100px" className="object-contain p-1" />
                   </button>
                 ))}
+              </div>
+            )}
+            {image?.url && (
+              <div className="mt-3">
+                <PosterRoomPreview
+                  posterTitle={poster.title}
+                  posterImageUrl={image.url}
+                  posterImageWidth={image.width}
+                  posterImageHeight={image.height}
+                />
               </div>
             )}
           </div>
