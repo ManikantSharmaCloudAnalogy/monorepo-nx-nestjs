@@ -32,6 +32,7 @@ import {
   useGetProductReviewsQuery,
   type Review,
 } from "@/store/api/review.api";
+import PosterQuestions from "@/components/poster-questions";
 
 const formatPrice = (price: number) =>
   new Intl.NumberFormat("en-IN", {
@@ -384,6 +385,8 @@ function PosterDetails({ posterId }: { posterId: string }) {
             </nav>
           )}
         </section>
+
+        <PosterQuestions posterId={posterId} />
 
         {relatedPosters.length > 0 && (
           <section className="mt-12 lg:mt-16">

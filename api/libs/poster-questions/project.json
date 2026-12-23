@@ -1,0 +1,7 @@
+{
+  "name": "poster-questions",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/poster-questions/src",
+  "projectType": "library",
+  "tags": []
+}

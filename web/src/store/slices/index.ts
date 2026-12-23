@@ -12,6 +12,7 @@ import { adminApi } from "../api/admin.api";
 import { reviewApi } from "../api/review.api";
 import { wishlistApi } from "../api/wishlist.api";
 import { collectionApi } from "../api/collection.api";
+import { posterQuestionApi } from "../api/poster-question.api";
 
 export const store = configureStore({
   reducer: {
@@ -25,6 +26,7 @@ export const store = configureStore({
     [reviewApi.reducerPath]: reviewApi.reducer,
     [wishlistApi.reducerPath]: wishlistApi.reducer,
     [collectionApi.reducerPath]: collectionApi.reducer,
+    [posterQuestionApi.reducerPath]: posterQuestionApi.reducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
@@ -38,6 +40,7 @@ export const store = configureStore({
       reviewApi.middleware,
       wishlistApi.middleware,
       collectionApi.middleware,
+      posterQuestionApi.middleware,
     ),
 });
 

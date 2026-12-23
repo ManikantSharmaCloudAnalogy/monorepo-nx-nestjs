@@ -35,7 +35,8 @@
       "@poster-parlor-api/user-addresses": [
         "./libs/user-addresses/src/index.ts"
       ],
-      "@poster-parlor-api/notifications": ["./libs/notifications/src/index.ts"]
+      "@poster-parlor-api/notifications": ["./libs/notifications/src/index.ts"],
+      "@poster-parlor-api/poster-questions": ["./libs/poster-questions/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]
